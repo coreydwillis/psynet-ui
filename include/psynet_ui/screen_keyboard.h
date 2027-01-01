@@ -1,12 +1,11 @@
 #pragma once
 
-// On-screen controller keyboard drawn as lines of text inside a text input panel.
-// Shown while a controller is in use; a physical keyboard works alongside it.
+// The keyboard a controller types with, drawn as lines of text inside the panel that wants the text.
+// It only shows while a controller is in use, and a real keyboard keeps working beside it.
 
 #include "psynet_ui/pad_input.h"
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -20,9 +19,9 @@ public:
         bool erase = false;
         bool done = false;
     };
-
     static constexpr const char* kHint = "D-PAD MOVE | A TYPE | X DELETE | Y SPACE | B BACK";
 
+    // Call when a panel that takes text opens
     void reset() {
         row_ = 1;
         col_ = 0;
@@ -31,16 +30,14 @@ public:
         held_sec_ = 0.0f;
     }
 
-    // `pad` and `before` are the PadButton bitmasks held now and on the previous frame.
+    // `pad` and `before` are the PadButton bits held now and on the last frame
     Result tick(std::uint32_t pad, std::uint32_t before, float dt) {
         Result out;
         move(pad & (kPadUp | kPadDown | kPadLeft | kPadRight), before, dt);
         const std::uint32_t pressed = pad & ~before;
-        if (pressed & kPadX) {
-            out.erase = true;
-        } else if (pressed & kPadY) {
-            out.typed = ' ';
-        } else if (pressed & kPadA) {
+        if (pressed & kPadX) out.erase = true;
+        else if (pressed & kPadY) out.typed = ' ';
+        else if (pressed & kPadA) {
             if (row_ < kLetterRows) {
                 out.typed = key(row_, col_);
             } else {
@@ -59,14 +56,12 @@ public:
         std::vector<std::string> out;
         for (int r = 0; r < kLetterRows; ++r) {
             std::string line;
-            for (int c = 0; c < kColumns; ++c) {
-                line += mark(std::string(1, key(r, c)), r == row_ && c == col_);
-            }
+            for (int c = 0; c < kColumns; ++c) line += mark(std::string(1, key(r, c)), r == row_ && c == col_);
             out.push_back(line);
         }
         std::string last;
         for (int c = 0; c < kActions; ++c) {
-            const std::string name = (c == 0 && shift_) ? "SHIFT ON" : kActionNames[static_cast<std::size_t>(c)];
+            const std::string name = c == 0 && shift_ ? "SHIFT ON" : kActionNames[static_cast<std::size_t>(c)];
             last += mark(name, row_ == kLetterRows && c == col_);
         }
         out.push_back(last);
@@ -82,9 +77,8 @@ private:
     static constexpr std::array<const char*, 4> kActionNames{"SHIFT", "SPACE", "DELETE", "DONE"};
 
     char key(int row, int col) const {
-        return (shift_ ? kUpper : kLower)[static_cast<std::size_t>(row)][static_cast<std::size_t>(col)];
+        return (shift_ ? kUpper : kLower)[static_cast<std::size_t>(row)][col];
     }
-
     static std::string mark(const std::string& text, bool on) { return on ? "[" + text + "]" : " " + text + " "; }
 
     void move(std::uint32_t way, std::uint32_t before, float dt) {
@@ -105,11 +99,9 @@ private:
         const int before = row_;
         if (way & kPadUp) row_ = (row_ + rows - 1) % rows;
         if (way & kPadDown) row_ = (row_ + 1) % rows;
-        if (before != kLetterRows && row_ == kLetterRows) {
-            col_ = col_ * kActions / kColumns;
-        } else if (before == kLetterRows && row_ != kLetterRows) {
-            col_ = (col_ * kColumns + kColumns / 2) / kActions;
-        }
+        // The four wide keys at the bottom sit under the ten letters
+        if (before != kLetterRows && row_ == kLetterRows) col_ = col_ * kActions / kColumns;
+        else if (before == kLetterRows && row_ != kLetterRows) col_ = (col_ * kColumns + kColumns / 2) / kActions;
         const int n = row_ == kLetterRows ? kActions : kColumns;
         if (way & kPadLeft) col_ = (col_ + n - 1) % n;
         if (way & kPadRight) col_ = (col_ + 1) % n;

@@ -3,7 +3,7 @@
 An in-game multiplayer overlay shared by PsyNet games on Windows, macOS and Linux.
 
 > [!NOTE]
-> `psynet-ui` is under active development. Today it includes the headless C++17 core (`ui_scale`, `mode_hud_types`, data-driven `SafeZones`, input/controller-keyboard primitives, layered JSON theming with WCAG 2.1 contrast validation, token-based `DrawList`, deterministic layout engine and `TriangleRecorder`), unit and golden tests, and headless sample renders. Native OS graphics backends and the C ABI are planned next.
+> `psynet-ui` is under active development. Today it includes the headless C++17 core (`psynet_ui::core`: `ui_scale`, `mode_hud_types`, data-driven `SafeZones`, input/controller-keyboard primitives, layered JSON theming with WCAG 2.1 contrast validation, token-based `DrawList`, deterministic layout engine and `TriangleRecorder`), the optional OS clipboard helper (`psynet_ui::clipboard`), unit and golden tests, and headless sample renders. Native OS graphics backends and the C ABI are planned next.
 
 ## What Is psynet-ui?
 

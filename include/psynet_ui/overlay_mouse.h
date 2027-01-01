@@ -1,9 +1,15 @@
 #pragma once
 
-// Mouse and key capture filter for overlay wheels and panels, shared by Windows, Linux and macOS hooks.
+// Mouse input for the emote wheel and the panels, shared by the Windows, Linux and macOS hooks. It
+// also decides when to hide input, so keys like Esc reach only the panel and not the game behind it.
 //
-// While a wheel or panel is open, new presses and movement go to the overlay and are hidden from the
-// game. Releases always reach the game so buttons or keys never get stuck held.
+// The game takes over the mouse (the cursor never moves), so the wheel can't use a cursor
+// position. Each platform hook passes the game's own mouse events through here instead. While
+// the wheel or a panel is open, the hook also hides new presses and movement from the game. Releases always
+// reach the game, so it never thinks a button or key is still held.
+//
+// First person is the other use. While it's on, movement turns the view and the left button is the mode's,
+// so those two are hidden and everything else still reaches the game. An open panel comes first.
 
 #include <array>
 #include <atomic>
@@ -17,43 +23,48 @@ namespace psynet_ui {
 
 struct MouseInput {
     float dx = 0.0f;
-    float dy = 0.0f;        // Down is positive
-    bool clicked = false;   // Left button went down
-    bool cancelled = false; // Right button went down
-    bool lost_focus = false;
-    int scroll = 0;         // Wheel steps, down is positive
-    bool held = false;      // Left button is down now
+    float dy = 0.0f; // down is positive
+    bool clicked = false;   // left button went down
+    bool cancelled = false; // right button went down
+    bool lost_focus = false; // another window came in front
+    int scroll = 0;         // wheel steps, down is positive
+    bool held = false;      // left button is down now
 };
 
+// What first person takes from the mouse
 struct LookInput {
     float dx = 0.0f;
-    float dy = 0.0f; // Down is positive
-    bool held = false;
+    float dy = 0.0f;   // down is positive
+    bool held = false; // left button
 };
 
 class OverlayMouse {
 public:
-    void set_capturing(bool cap) {
-        if (cap) last_frame_ms_.store(now_ms(), std::memory_order_relaxed);
-        if (capturing_.exchange(cap, std::memory_order_acq_rel) != cap) (void)take();
+    // Called every frame with whether the wheel is open.
+    void set_capturing(bool capturing) {
+        if (capturing) last_frame_ms_.store(now_ms(), std::memory_order_relaxed);
+        if (capturing_.exchange(capturing, std::memory_order_acq_rel) != capturing) (void)take();
     }
 
-    // Turns itself off automatically if frames stop so input cannot stay blocked.
+    // Whether to hide input from the game. Turns itself off if frames stop, so input can't stay blocked.
     bool capturing() const {
         return capturing_.load(std::memory_order_acquire) &&
                now_ms() - last_frame_ms_.load(std::memory_order_relaxed) < 500;
     }
 
-    void set_looking(bool look) {
-        if (look) last_look_ms_.store(now_ms(), std::memory_order_relaxed);
-        if (looking_.exchange(look, std::memory_order_acq_rel) != look) (void)take_look();
+    // Called every frame with whether first person is on.
+    void set_looking(bool looking) {
+        if (looking) last_look_ms_.store(now_ms(), std::memory_order_relaxed);
+        if (looking_.exchange(looking, std::memory_order_acq_rel) != looking) (void)take_look();
     }
 
+    // Turns itself off like capturing()
     bool looking() const {
         return looking_.load(std::memory_order_acquire) && !capturing() &&
                now_ms() - last_look_ms_.load(std::memory_order_relaxed) < 500;
     }
 
+    // Movement since the last call
     LookInput take_look() {
         LookInput in;
         in.dx = static_cast<float>(look_dx_.exchange(0, std::memory_order_relaxed));
@@ -62,6 +73,8 @@ public:
         return in;
     }
 
+    // Linux can give the same movement twice, as an event and when the game asks for the total. The view
+    // takes the total when the game asks for it.
     void note_relative() { last_relative_ms_.store(now_ms(), std::memory_order_relaxed); }
     bool relative_in_use() const { return now_ms() - last_relative_ms_.load(std::memory_order_relaxed) < 500; }
 
@@ -75,12 +88,10 @@ public:
         dx_.fetch_add(dx, std::memory_order_relaxed);
         dy_.fetch_add(dy, std::memory_order_relaxed);
     }
-
     void left_button(bool down) {
         held_.store(down, std::memory_order_relaxed);
         if (down && capturing()) clicked_.store(true, std::memory_order_relaxed);
     }
-
     void right_button(bool down) {
         if (down && capturing()) cancelled_.store(true, std::memory_order_relaxed);
     }
@@ -89,11 +100,13 @@ public:
         if (capturing()) scroll_.fetch_add(steps, std::memory_order_relaxed);
     }
 
+    // Closes the wheel. Button and key releases may never arrive once another window is in front.
     void focus_lost() {
         focused_.store(false, std::memory_order_relaxed);
         held_.store(false, std::memory_order_relaxed);
         hidden_keys_.fill(false);
         clear_ns_keys();
+        // Not capturing(): the wheel is still open if the game has only stopped drawing.
         if (capturing_.load(std::memory_order_acquire)) lost_focus_.store(true, std::memory_order_relaxed);
     }
 
@@ -104,7 +117,9 @@ public:
         bool recent_input = false;
     };
 
-    void note_ns_input() { last_ns_input_ms_.store(now_ms(), std::memory_order_relaxed); }
+    void note_ns_input() {
+        last_ns_input_ms_.store(now_ms(), std::memory_order_relaxed);
+    }
 
     void record_ns_key(std::size_t key, bool down) {
         note_ns_input();
@@ -153,9 +168,11 @@ public:
     }
 
     void focus_gained() { focused_.store(true, std::memory_order_relaxed); }
+    // Whether the game window has the keyboard, as far as its focus events have said. Linux only.
     bool app_focused() const { return focused_.load(std::memory_order_relaxed); }
 
-    // A key hidden once stays hidden while it repeats, even after capture closes.
+    // For key events on Linux and macOS, from the thread that reads them. Returns whether to hide a
+    // key press. A key hidden once stays hidden while it repeats, even after the wheel closes.
     bool key_down(std::size_t key, bool hide, bool repeat) {
         if (key >= hidden_keys_.size()) return hide;
         if (!repeat) hidden_keys_[key] = hide;
@@ -166,6 +183,7 @@ public:
         if (key < hidden_keys_.size()) hidden_keys_[key] = false;
     }
 
+    // Returns what happened since the last call.
     MouseInput take() {
         MouseInput in;
         in.dx = static_cast<float>(dx_.exchange(0, std::memory_order_relaxed));
@@ -181,8 +199,7 @@ public:
 private:
     static std::int64_t now_ms() {
         return std::chrono::duration_cast<std::chrono::milliseconds>(
-                   std::chrono::steady_clock::now().time_since_epoch())
-            .count();
+                   std::chrono::steady_clock::now().time_since_epoch()).count();
     }
 
     std::atomic<bool> capturing_{false};
@@ -200,7 +217,7 @@ private:
     std::atomic<bool> lost_focus_{false};
     std::atomic<int> scroll_{0};
     std::atomic<bool> held_{false};
-    std::array<bool, 512> hidden_keys_{};
+    std::array<bool, 512> hidden_keys_{}; // more than SDL 1.2 or macOS has
     std::array<std::atomic<bool>, 256> ns_down_keys_{};
     std::array<std::atomic<bool>, 256> ns_pressed_keys_{};
     std::atomic<bool> ns_shift_{false};
@@ -215,20 +232,17 @@ inline OverlayMouse& overlay_mouse() {
     return mouse;
 }
 
-// Converts relative mouse movement into a radial wheel slot. Slot 0 is at the top, clockwise.
+// Turns mouse movement into a wheel slot. Slot 0 is at the top and slots run clockwise.
 class WheelPointer {
 public:
-    void reset() {
-        x_ = 0.0f;
-        y_ = 0.0f;
-    }
+    void reset() { x_ = y_ = 0.0f; }
 
     int move(float dx, float dy, int slots, int current) {
         if (slots <= 0 || (dx == 0.0f && dy == 0.0f)) return current;
         x_ += dx;
         y_ += dy;
         float len = std::sqrt(x_ * x_ + y_ * y_);
-        if (len > kMaxReach) {
+        if (len > kMaxReach) { // keep the pointer close, so turning back is immediate
             x_ *= kMaxReach / len;
             y_ *= kMaxReach / len;
             len = kMaxReach;
@@ -236,11 +250,11 @@ public:
         if (len < kDeadZone) return current;
         constexpr float kTurn = 6.28318530717958647692f;
         const float slice = kTurn / static_cast<float>(slots);
-        float angle = std::atan2(x_, -y_);
+        float angle = std::atan2(x_, -y_); // 0 = up, clockwise
         if (angle < 0.0f) angle += kTurn;
         float off = std::fabs(angle - static_cast<float>(current) * slice);
         if (off > kTurn * 0.5f) off = kTurn - off;
-        if (off < slice * 0.58f) return current;
+        if (off < slice * 0.58f) return current; // a little past the edge, so it doesn't flicker
         return static_cast<int>(std::lround(angle / slice)) % slots;
     }
 
@@ -251,7 +265,8 @@ private:
     float y_ = 0.0f;
 };
 
-// Windows DirectInput mouse event filter (20-byte DIDEVICEOBJECTDATA records).
+// Windows: DirectInput games read the mouse as 20-byte DIDEVICEOBJECTDATA events and the keyboard as a
+// 256-byte state. Drops hidden events in place and returns the number left.
 inline std::uint32_t filter_dinput_mouse_events(OverlayMouse& mouse, std::uint8_t* events, std::size_t size,
                                                 std::uint32_t count) {
     const bool hide = mouse.capturing();
@@ -260,8 +275,8 @@ inline std::uint32_t filter_dinput_mouse_events(OverlayMouse& mouse, std::uint8_
     for (std::uint32_t i = 0; i < count; ++i) {
         std::uint32_t offset = 0;
         std::uint32_t data = 0;
-        std::memcpy(&offset, events + i * size, sizeof(offset));
-        std::memcpy(&data, events + i * size + 4, sizeof(data));
+        std::memcpy(&offset, events + i * size, 4);
+        std::memcpy(&data, events + i * size + 4, 4);
         const bool button = offset >= 12;
         const bool down = (data & 0x80u) != 0;
         if (offset == 0) mouse.move(static_cast<std::int32_t>(data), 0);
@@ -277,7 +292,7 @@ inline std::uint32_t filter_dinput_mouse_events(OverlayMouse& mouse, std::uint8_
     return kept;
 }
 
-// Filters a 256-byte DirectInput keyboard state. Keys pressed while hiding stay hidden until released.
+// A key pressed while the wheel is open stays hidden until it's released. Keys already held keep working.
 class KeyboardStateFilter {
 public:
     void apply(bool hide, std::uint8_t* keys) {
@@ -295,7 +310,7 @@ private:
     std::array<bool, 256> hidden_{};
 };
 
-// Linux SDL 1.2 event filter. Returns whether to hide the event from the game.
+// Linux: reads one SDL 1.2 event. Returns whether to hide it from the game.
 inline bool filter_sdl12_event(OverlayMouse& mouse, const std::uint8_t* event) {
     const bool hide = mouse.capturing();
     switch (event[0]) {
@@ -305,7 +320,7 @@ inline bool filter_sdl12_event(OverlayMouse& mouse, const std::uint8_t* event) {
             else mouse.focus_gained();
         }
         return false;
-    case 2: // SDL_KEYDOWN
+    case 2:   // SDL_KEYDOWN: type, which, state, pad, scancode, pad, key at 8
     case 3: { // SDL_KEYUP
         std::uint32_t key = 0;
         std::memcpy(&key, event + 8, sizeof(key));
@@ -313,42 +328,40 @@ inline bool filter_sdl12_event(OverlayMouse& mouse, const std::uint8_t* event) {
             mouse.key_up(key);
             return false;
         }
+        // SDL doesn't mark repeats, but a hidden key can only come down again after its release.
         return mouse.key_down(key, hide, mouse.key_hidden(key));
     }
-    case 4: { // SDL_MOUSEMOTION
-        std::int16_t rel[2] = {};
+    case 4: { // SDL_MOUSEMOTION: type, which, state, pad, x, y, xrel, yrel
+        std::int16_t rel[2];
         std::memcpy(rel, event + 8, sizeof(rel));
         const bool look = mouse.looking();
         if (!look || !mouse.relative_in_use()) mouse.move(rel[0], rel[1]);
         return hide || look;
     }
-    case 5: // SDL_MOUSEBUTTONDOWN
+    case 5: // SDL_MOUSEBUTTONDOWN: type, which, button
     case 6: // SDL_MOUSEBUTTONUP
         if (event[2] == 1) mouse.left_button(event[0] == 5);
         if (event[2] == 3) mouse.right_button(event[0] == 5);
-        if (event[0] == 5 && (event[2] == 4 || event[2] == 5)) mouse.scroll(event[2] == 4 ? -1 : 1);
+        if (event[0] == 5 && (event[2] == 4 || event[2] == 5)) mouse.scroll(event[2] == 4 ? -1 : 1); // the wheel
         return event[0] == 5 && (hide || (event[2] == 1 && mouse.looking()));
     default:
         return false;
     }
 }
 
-// macOS NSEvent filter by numeric type. Command shortcuts always pass through.
+// macOS: the same for one NSEvent, by its type. Command shortcuts always go through.
 inline bool filter_ns_event(OverlayMouse& mouse, std::uint64_t type, double dx, double dy, bool command_held,
                             bool repeat, std::size_t key = 0, bool shift_held = false, bool option_held = false) {
     const bool hide = mouse.capturing();
     switch (type) {
-    case 1: mouse.note_ns_input(); mouse.left_button(true); return hide || mouse.looking();
-    case 2: mouse.note_ns_input(); mouse.left_button(false); return false;
-    case 3: mouse.note_ns_input(); mouse.right_button(true); return hide;
-    case 5:
-    case 6:
-    case 7:
-    case 27:
+    case 1: mouse.note_ns_input(); mouse.left_button(true); return hide || mouse.looking();   // left down
+    case 2: mouse.note_ns_input(); mouse.left_button(false); return false; // left up
+    case 3: mouse.note_ns_input(); mouse.right_button(true); return hide;  // right down
+    case 5: case 6: case 7: case 27:                // moved, or dragged with any button
         mouse.note_ns_input();
         mouse.move(static_cast<int>(std::lround(dx)), static_cast<int>(std::lround(dy)));
         return hide || mouse.looking();
-    case 22:
+    case 22: // scroll wheel, with the distance in dy. Trackpads send many small ones.
         mouse.note_ns_input();
         if (dy >= 0.5 || dy <= -0.5) mouse.scroll(dy > 0 ? -1 : 1);
         return hide;
@@ -361,11 +374,10 @@ inline bool filter_ns_event(OverlayMouse& mouse, std::uint64_t type, double dx, 
         mouse.record_ns_modifiers(shift_held, option_held);
         mouse.key_up(key);
         return false;
-    case 12:
+    case 12: // NSEventTypeFlagsChanged
         mouse.record_ns_modifiers(shift_held, option_held);
         return false;
-    default:
-        return false;
+    default: return false;
     }
 }
 

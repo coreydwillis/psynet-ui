@@ -33,11 +33,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows x86, os: windows-latest, bits: 32, args: -A Win32 }
-          - { name: Windows x64, os: windows-latest, bits: 64, args: -A x64 }
+          - { name: Windows x86, os: windows-latest, bits: 32, args: -A Win32 -DPSYNET_UI_TEST_SYSTEM_CLIPBOARD=ON }
+          - { name: Windows x64, os: windows-latest, bits: 64, args: -A x64 -DPSYNET_UI_TEST_SYSTEM_CLIPBOARD=ON }
           - { name: Linux 32-bit, os: ubuntu-24.04, bits: 32, args: -DCMAKE_CXX_FLAGS=-m32 }
           - { name: Linux 64-bit, os: ubuntu-24.04, bits: 64, args: "" }
-          - { name: macOS, os: macos-latest, bits: 64, args: "" }
+          - { name: macOS, os: macos-latest, bits: 64, args: -DPSYNET_UI_TEST_SYSTEM_CLIPBOARD=ON }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

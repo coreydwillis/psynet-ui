@@ -32,9 +32,10 @@ Backend             OpenGL 2.1, Direct3D 9, Metal/Vulkan host, or TriangleRecord
 | :--- | :--- | :--- |
 | `psynet_ui::core` (`version.h`, `ui_scale.h`) | Version constants and 1280x720 scaling (`50%` to `200%`, minimum `640x420` layout room) | Built today |
 | `psynet_ui::core` (`mode_hud_types.h`, `hud_layout.h`) | Token-free HUD/menu/radar/chat data structures, `Rect`, data-driven `SafeZones`, overlap helpers | Built today |
-| `psynet_ui::core` (`pad_input.h`, `screen_keyboard.h`, `overlay_mouse.h`, `clipboard.h`) | Input capture/filter primitives, controller on-screen keyboard, clipboard callback interface | Built today |
+| `psynet_ui::core` (`pad_input.h`, `screen_keyboard.h`, `overlay_mouse.h`) | Input capture/filter primitives and controller on-screen keyboard | Built today |
 | `psynet_ui::core` (`theme.h`, `theme_defaults.cpp`, `theme.cpp`) | Layered JSON theme resolution, override serialization, WCAG 2.1 contrast validator | Built today |
 | `psynet_ui::core` (`draw_list.h`, `layout.h`, `triangle_recorder.h`) | Token-based `DrawList`, deterministic layout engine, canonical text formatter, clipped triangle tessellation | Built today |
+| `psynet_ui::clipboard` (`clipboard.h`, `src/clipboard/clipboard.cpp`) | Optional OS clipboard helper (Windows API, or system tools on Linux/macOS) | Built today |
 | `psynet_ui_render_samples` (`tools/render_samples.cpp`) | Headless software preview renderer (`DrawList` -> `TriangleRecorder` -> PPM/PNG) | Built today |
 | Platform backends | OpenGL 2.1, Direct3D 9, Metal/Vulkan host bridge | Planned ([#18](https://github.com/coreydwillis/psynet-ui/issues/18), [#19](https://github.com/coreydwillis/psynet-ui/issues/19), [#20](https://github.com/coreydwillis/psynet-ui/issues/20)) |
 
