@@ -1,5 +1,7 @@
 # Project Guidance
 
+Read [Notes for Agents](docs/agent-notes.md) first. It has what others have learned, and where unfinished work is. Add to it when you learn something the next agent needs.
+
 ## Build and Test
 
 ```sh
@@ -24,7 +26,7 @@ CI runs the same commands on Windows (x86 and x64), Linux (32-bit and 64-bit) an
 
 ## Claim an Issue
 
-1. Check that the issue has no `claimed:` label and no open pull request.
+1. Check that the issue has no `claimed:` label and no open pull request, right before you start.
 2. Add your label, such as `claimed: Antigravity` or `claimed: Codex`, and comment that you're starting.
 3. Work on a branch, and open a pull request.
 4. Comment `Linked PR: #N` on the issue.
