@@ -1,0 +1,40 @@
+draw_list screen=1920x1080 scale=1.5 layout=1280.0x720.0 count=39
+fill_rect rect=0.0,0.0,1280.0,720.0 color=surface.scrim@1.0 role=quick_menu_scrim
+fill_rect rect=320.0,115.2,640.0,263.4 color=surface.panel@1.0 role=quick_menu
+outline_rect rect=320.0,115.2,640.0,263.4 w=1.0 color=border.default@1.0 role=quick_menu
+fill_rect rect=320.0,115.2,3.5,263.4 color=accent.lime@1.0 role=quick_menu
+push_clip rect=320.0,115.2,640.0,263.4 role=quick_menu
+fill_rect rect=323.5,116.2,635.5,77.4 color=surface.header@1.0 role=quick_menu
+line p=320.0,192.6->960.0,192.6 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=331.8,119.2,618.3,22.0 size=15.7 bold "QUICK MENU" color=accent.lime@1.0 role=quick_menu
+fill_rect rect=331.8,141.2,44.3,22.5 color=selection.fill@1.0 role=menu_tab
+fill_rect rect=331.8,161.6,44.3,2.0 color=selection.indicator@1.0 role=menu_tab
+text rect=338.8,143.2,30.3,16.5 size=11.8 bold "Play" color=text.primary@1.0 role=menu_tab
+text rect=387.1,143.2,45.5,16.5 size=11.8 "Invite" color=text.secondary@1.0 role=menu_tab
+text rect=450.6,143.2,37.9,16.5 size=11.8 "Rules" color=text.secondary@1.0 role=menu_tab
+text rect=331.8,167.6,618.3,16.5 size=11.8 "Room SKY-482" color=text.secondary@1.0 role=quick_menu
+text rect=331.8,197.1,618.3,16.5 size=11.8 bold "SESSION" color=accent.lime@1.0 role=menu_section
+line p=392.8,206.1->950.0,206.1 w=1.0 color=border.subtle@1.0 role=menu_section
+text rect=331.8,218.2,618.3,19.6 size=14.0 "1. Read the Rules" color=text.primary@1.0 role=menu_row
+text rect=331.8,242.0,618.3,16.5 size=11.8 bold "OPTIONS" color=accent.lime@1.0 role=menu_section
+line p=392.8,251.1->950.0,251.1 w=1.0 color=border.subtle@1.0 role=menu_section
+fill_rect rect=323.0,259.5,634.0,19.6 color=selection.fill@1.0 role=menu_row
+fill_rect rect=323.0,259.5,3.0,19.6 color=selection.indicator@1.0 role=menu_row
+fill_rect rect=923.0,261.0,27.0,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=923.0,261.0,27.0,16.5 w=1.0 color=status.bad@1.0 role=menu_pill
+text rect=930.0,264.9,13.0,16.5 size=10.1 bold "ON" color=status.bad@1.0 role=menu_pill
+text rect=331.8,263.1,583.3,19.6 size=14.0 bold "2. Friendly Fire" color=text.primary@1.0 role=menu_row
+fill_rect rect=916.5,280.6,33.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=916.5,280.6,33.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=923.5,284.5,19.5,16.5 size=10.1 bold "OFF" color=status.neutral@1.0 role=menu_pill
+text rect=331.8,282.7,576.8,19.6 size=14.0 "3. Compass Radar" color=text.primary@1.0 role=menu_row
+text rect=331.8,306.5,618.3,16.5 size=11.8 bold "EXIT" color=accent.lime@1.0 role=menu_section
+line p=370.1,315.6->950.0,315.6 w=1.0 color=border.subtle@1.0 role=menu_section
+fill_rect rect=323.0,324.0,634.0,19.6 color=surface.row_alt@1.0 role=menu_row
+fill_rect rect=903.5,325.6,46.5,16.5 color=surface.input@1.0 role=menu_badge
+outline_rect rect=903.5,325.6,46.5,16.5 w=1.0 color=border.default@1.0 role=menu_badge
+text rect=910.5,329.4,32.5,16.5 size=10.1 bold "[ESC]" color=text.secondary@1.0 role=menu_badge
+text rect=331.8,327.7,563.8,19.6 size=14.0 "4. Leave Session" color=text.primary@1.0 role=menu_row
+line p=320.0,354.1->960.0,354.1 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=331.8,357.6,618.3,16.5 size=11.8 "UP/DOWN SELECT | ENTER PICK | F2 CLOSE" color=text.secondary@1.0 role=quick_menu
+pop_clip

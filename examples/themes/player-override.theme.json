@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "Player Override Example",
+  "description": "Small player-layer override showing accent, font scale and reduced pulse preferences.",
+  "colors": {
+    "accent.lime": "#78FFB4FF",
+    "selection.indicator": "#78FFB4FF"
+  },
+  "typography": {
+    "scale": 1.1
+  },
+  "motion": {
+    "pulse_period_ms": 0.0
+  }
+}
