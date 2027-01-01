@@ -1,0 +1,14 @@
+build/
+build-*/
+out/
+.vs/
+.vscode/
+.idea/
+.DS_Store
+__pycache__/
+compile_commands.json
+CMakeUserPresets.json
+
+# Game files and settings never belong here
+*.log
+*.ini
