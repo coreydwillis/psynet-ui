@@ -50,7 +50,14 @@ DirectoryEvent execute_list3(const DirectoryConfig& cfg, std::uint64_t req_id, c
         return make_error_event(DirectoryEventKind::ListResult, req_id, server_addr, DirectoryErrorKind::InvalidInput);
     }
 
-    const auto addrs = resolve_udp_addresses(host, port);
+    const int timeout_ms = clamp_ms(cfg.timeout_ms, 50, 30000);
+    const int challenge_ms = clamp_ms(cfg.challenge_timeout_ms, 50, 4000);
+    const int max_attempts = clamp_ms(cfg.max_retries, 0, 3) + 1;
+
+    const auto addrs = resolve_udp_addresses(host, port, timeout_ms, &cancel);
+    if (cancel.load(std::memory_order_relaxed)) {
+        return make_error_event(DirectoryEventKind::ListResult, req_id, server_addr, DirectoryErrorKind::Cancelled);
+    }
     if (addrs.empty()) {
         return make_error_event(DirectoryEventKind::ListResult, req_id, server_addr, DirectoryErrorKind::Offline);
     }
@@ -59,10 +66,6 @@ DirectoryEvent execute_list3(const DirectoryConfig& cfg, std::uint64_t req_id, c
     if (initial_req.empty()) {
         return make_error_event(DirectoryEventKind::ListResult, req_id, server_addr, DirectoryErrorKind::InvalidInput);
     }
-
-    const int timeout_ms = clamp_ms(cfg.timeout_ms, 50, 30000);
-    const int challenge_ms = clamp_ms(cfg.challenge_timeout_ms, 50, 4000);
-    const int max_attempts = clamp_ms(cfg.max_retries, 0, 3) + 1;
 
     DirectoryEvent last_ev =
         make_error_event(DirectoryEventKind::ListResult, req_id, server_addr, DirectoryErrorKind::Offline);
@@ -226,7 +229,16 @@ DirectoryEvent execute_lookup3(const DirectoryConfig& cfg, std::uint64_t req_id,
         return ev;
     }
 
-    const auto addrs = resolve_udp_addresses(host, port);
+    const int timeout_ms = clamp_ms(cfg.timeout_ms, 50, 30000);
+    const int challenge_ms = clamp_ms(cfg.challenge_timeout_ms, 50, 4000);
+
+    const auto addrs = resolve_udp_addresses(host, port, timeout_ms, &cancel);
+    if (cancel.load(std::memory_order_relaxed)) {
+        DirectoryEvent ev =
+            make_error_event(DirectoryEventKind::LookupResult, req_id, server_addr, DirectoryErrorKind::Cancelled);
+        ev.query_code = code;
+        return ev;
+    }
     if (addrs.empty()) {
         DirectoryEvent ev =
             make_error_event(DirectoryEventKind::LookupResult, req_id, server_addr, DirectoryErrorKind::Offline);
@@ -235,8 +247,6 @@ DirectoryEvent execute_lookup3(const DirectoryConfig& cfg, std::uint64_t req_id,
     }
 
     const std::string initial_req = build_lookup3_request(cfg.game_id, code);
-    const int timeout_ms = clamp_ms(cfg.timeout_ms, 50, 30000);
-    const int challenge_ms = clamp_ms(cfg.challenge_timeout_ms, 50, 4000);
 
     DirectoryEvent last_ev =
         make_error_event(DirectoryEventKind::LookupResult, req_id, server_addr, DirectoryErrorKind::Offline);
@@ -395,13 +405,16 @@ DirectoryEvent execute_ping(const DirectoryConfig& cfg, std::uint64_t req_id, co
         return make_error_event(DirectoryEventKind::PingResult, req_id, server_addr, DirectoryErrorKind::InvalidInput);
     }
 
-    const auto addrs = resolve_udp_addresses(host, port);
+    const int timeout_ms = clamp_ms(cfg.timeout_ms, 50, 30000);
+    const auto addrs = resolve_udp_addresses(host, port, timeout_ms, &cancel);
+    if (cancel.load(std::memory_order_relaxed)) {
+        return make_error_event(DirectoryEventKind::PingResult, req_id, server_addr, DirectoryErrorKind::Cancelled);
+    }
     if (addrs.empty()) {
         return make_error_event(DirectoryEventKind::PingResult, req_id, server_addr, DirectoryErrorKind::Offline);
     }
 
     const std::string req = build_ping_request(cfg.game_id);
-    const int timeout_ms = clamp_ms(cfg.timeout_ms, 50, 30000);
     DirectoryEvent last_ev =
         make_error_event(DirectoryEventKind::PingResult, req_id, server_addr, DirectoryErrorKind::Offline);
 
@@ -477,6 +490,7 @@ struct DirectoryClient::Impl {
         std::uint64_t request_id = 0u;
         std::string server_address;
         std::string room_code;
+        bool forced = false;
     };
 
     explicit Impl(DirectoryConfig cfg) : config(std::move(cfg)) {
@@ -492,6 +506,7 @@ struct DirectoryClient::Impl {
     void ensure_worker_locked() {
         if (!worker.joinable()) {
             stop_requested = false;
+            stop_flag.store(false, std::memory_order_relaxed);
             worker = std::thread([this]() { run(); });
         }
     }
@@ -527,6 +542,7 @@ struct DirectoryClient::Impl {
         while (true) {
             Job job;
             bool has_job = false;
+            bool suppress_list = false;
             bool do_menu = false;
             bool menu_leave = false;
             MenuPresenceConfig menu_cfg_copy;
@@ -564,7 +580,13 @@ struct DirectoryClient::Impl {
                 if (!jobs.empty()) {
                     job = std::move(jobs.front());
                     jobs.pop_front();
-                    has_job = true;
+                    if (job.kind == JobKind::List && !job.forced && !join_panel_open && !bg_polling_enabled) {
+                        suppress_list = true;
+                    } else {
+                        has_job = true;
+                        active_list_unforced = (job.kind == JobKind::List && !job.forced);
+                        cancel_flag.store(false, std::memory_order_relaxed);
+                    }
                 } else {
                     now = SteadyClock::now();
                     if (!menu_enabled && menu_active) {
@@ -578,8 +600,15 @@ struct DirectoryClient::Impl {
                         do_bg_poll = true;
                         bg_server_copy = bg_server;
                         next_bg_poll = now + std::chrono::milliseconds(config.background_poll_interval_ms);
+                        cancel_flag.store(false, std::memory_order_relaxed);
                     }
                 }
+            }
+
+            if (suppress_list) {
+                push_event(make_error_event(DirectoryEventKind::ListResult, job.request_id, job.server_address,
+                                            DirectoryErrorKind::Cancelled));
+                continue;
             }
 
             if (menu_leave) {
@@ -589,7 +618,6 @@ struct DirectoryClient::Impl {
             }
 
             if (has_job) {
-                cancel_flag.store(false, std::memory_order_relaxed);
                 DirectoryEvent ev;
                 if (job.kind == JobKind::List) {
                     ev = execute_list3(config, job.request_id, job.server_address, cancel_flag);
@@ -598,12 +626,15 @@ struct DirectoryClient::Impl {
                 } else {
                     ev = execute_ping(config, job.request_id, job.server_address, cancel_flag);
                 }
+                {
+                    std::lock_guard<std::mutex> lock(mu);
+                    active_list_unforced = false;
+                }
                 push_event(std::move(ev));
                 continue;
             }
 
             if (do_bg_poll) {
-                cancel_flag.store(false, std::memory_order_relaxed);
                 DirectoryEvent ev = execute_list3(config, 0u, bg_server_copy, cancel_flag);
                 push_event(std::move(ev));
                 continue;
@@ -617,7 +648,7 @@ struct DirectoryClient::Impl {
                     std::string host;
                     std::uint16_t port = kDefaultPort;
                     if (parse_endpoint(menu_cfg_copy.server_address, host, port)) {
-                        const auto addrs = resolve_udp_addresses(host, port);
+                        const auto addrs = resolve_udp_addresses(host, port, config.timeout_ms, &stop_flag);
                         if (!addrs.empty() && menu_sock.open_for_family(addrs.front().family)) {
                             menu_target = addrs.front();
                             menu_has_target = true;
@@ -645,7 +676,7 @@ struct DirectoryClient::Impl {
                 }
                 SocketAddress from;
                 std::string buf;
-                const int rc = menu_sock.recv_from(from, buf, kMaxPacketBytes + 64u, 200, &cancel_flag);
+                const int rc = menu_sock.recv_from(from, buf, kMaxPacketBytes + 64u, 200, &stop_flag);
                 if (rc > 0 && from.matches(menu_target)) {
                     const ParsedPacket pkt = parse_server_packet(buf);
                     if (pkt.kind == PacketKind::ListChallenge) {
@@ -655,7 +686,7 @@ struct DirectoryClient::Impl {
                                                menu_cfg_copy.state, menu_token);
                         if (!ch_req.empty()) {
                             menu_sock.send_to(menu_target, ch_req.data(), ch_req.size());
-                            const int rc2 = menu_sock.recv_from(from, buf, kMaxPacketBytes + 64u, 300, &cancel_flag);
+                            const int rc2 = menu_sock.recv_from(from, buf, kMaxPacketBytes + 64u, 300, &stop_flag);
                             if (rc2 > 0 && from.matches(menu_target)) {
                                 const ParsedPacket pkt2 = parse_server_packet(buf);
                                 if (pkt2.kind == PacketKind::Menu) {
@@ -705,6 +736,7 @@ struct DirectoryClient::Impl {
         {
             std::lock_guard<std::mutex> lock(mu);
             stop_requested = true;
+            stop_flag.store(true, std::memory_order_relaxed);
             cancel_flag.store(true, std::memory_order_relaxed);
             jobs.clear();
             menu_enabled = false;
@@ -724,7 +756,9 @@ struct DirectoryClient::Impl {
     std::condition_variable cv;
     std::thread worker;
     bool stop_requested = false;
+    std::atomic<bool> stop_flag{false};
     std::atomic<bool> cancel_flag{false};
+    bool active_list_unforced = false;
 
     bool join_panel_open = false;
     bool bg_polling_enabled = false;
@@ -745,8 +779,21 @@ DirectoryClient::DirectoryClient(DirectoryConfig config) : impl_(std::make_uniqu
 DirectoryClient::~DirectoryClient() = default;
 
 void DirectoryClient::set_join_panel_open(bool open) {
-    std::lock_guard<std::mutex> lock(impl_->mu);
-    impl_->join_panel_open = open;
+    {
+        std::lock_guard<std::mutex> lock(impl_->mu);
+        impl_->join_panel_open = open;
+        if (!open && !impl_->bg_polling_enabled) {
+            impl_->jobs.erase(std::remove_if(impl_->jobs.begin(), impl_->jobs.end(),
+                                             [](const Impl::Job& j) {
+                                                 return j.kind == Impl::JobKind::List && !j.forced;
+                                             }),
+                              impl_->jobs.end());
+            if (impl_->active_list_unforced) {
+                impl_->cancel_flag.store(true, std::memory_order_relaxed);
+            }
+        }
+    }
+    impl_->cv.notify_all();
 }
 
 bool DirectoryClient::join_panel_open() const {
@@ -801,7 +848,7 @@ std::uint64_t DirectoryClient::request_list(const std::string& server_address, b
         impl_->ensure_worker_locked();
         id = impl_->next_id++;
         ++impl_->queued_count;
-        impl_->jobs.push_back(Impl::Job{Impl::JobKind::List, id, server_address, {}});
+        impl_->jobs.push_back(Impl::Job{Impl::JobKind::List, id, server_address, {}, force});
     }
     impl_->cv.notify_all();
     return id;

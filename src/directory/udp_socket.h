@@ -12,7 +12,7 @@
 namespace psynet_directory {
 
 struct SocketAddress {
-    std::uint8_t storage[128] = {};
+    alignas(16) std::uint8_t storage[128] = {};
     std::size_t length = 0u;
     int family = 0;
     std::uint16_t port = 0u;
@@ -21,7 +21,11 @@ struct SocketAddress {
 };
 
 // Resolves host:port to one or more IPv4/IPv6 UDP addresses.
-std::vector<SocketAddress> resolve_udp_addresses(const std::string& host, std::uint16_t port);
+// Numeric IPv4/IPv6 literals bypass getaddrinfo. Hostname lookups run on a
+// bounded helper thread so timeout_ms and cancel are always honored.
+std::vector<SocketAddress> resolve_udp_addresses(const std::string& host, std::uint16_t port,
+                                                 int timeout_ms = 2000,
+                                                 const std::atomic<bool>* cancel = nullptr);
 
 class UdpSocket {
 public:

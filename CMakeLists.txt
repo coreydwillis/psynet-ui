@@ -226,7 +226,7 @@ if (PSYNET_UI_BUILD_DIRECTORY)
     add_library(psynet_directory_shared SHARED ${dir_headers} ${dir_sources})
     add_library(psynet_ui::directory_shared ALIAS psynet_directory_shared)
     target_include_directories(psynet_directory_shared PUBLIC include PRIVATE src/directory)
-    target_compile_features(psynet_directory_shared PRIVATE cxx_std_17)
+    target_compile_features(psynet_directory_shared PUBLIC cxx_std_17)
     target_compile_definitions(psynet_directory_shared PUBLIC PSYNET_DIR_SHARED PRIVATE PSYNET_DIR_EXPORTS)
     set_target_properties(psynet_directory_shared PROPERTIES
         OUTPUT_NAME psynet_directory

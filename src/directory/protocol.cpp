@@ -141,11 +141,10 @@ bool is_valid_hostname_chars(std::string_view host) noexcept {
 bool parse_lobby_fields(const std::vector<std::string_view>& parts, ParsedLobby& out) {
     if (parts.size() < 13u) return false;
 
-    const std::string code = sanitize_protocol_text(parts[2], 32u);
-    if (!is_valid_room_code(code)) return false;
-
-    const std::string host_ip = sanitize_protocol_text(parts[3], 64u);
-    if (!is_valid_host_address(host_ip)) return false;
+    std::string code;
+    std::string host_ip;
+    if (!sanitize_utf8_exact(parts[2], 32u, code) || !is_valid_room_code(code)) return false;
+    if (!sanitize_utf8_exact(parts[3], 64u, host_ip) || !is_valid_host_address(host_ip)) return false;
 
     int port = 0;
     int players = 0;
@@ -180,8 +179,8 @@ bool parse_lobby_fields(const std::vector<std::string_view>& parts, ParsedLobby&
         }
     }
 
-    out.code = code;
-    out.host_ip = host_ip;
+    out.code = std::move(code);
+    out.host_ip = std::move(host_ip);
     out.port = static_cast<std::uint16_t>(port);
     out.players = players;
     out.max_players = max_players;
@@ -199,9 +198,10 @@ bool parse_room_fields(const std::vector<std::string_view>& parts, ParsedRoom& o
     // ROOM|code|game|version|players|max|password|mode|level|host|server_name[|host_ping_ms]
     if (parts.size() < 12u) return false;
 
-    const std::string code = sanitize_protocol_text(parts[2], 32u);
-    const std::string game = sanitize_protocol_text(parts[3], 16u);
-    if (!is_valid_room_code(code) || !is_valid_game_id(game)) return false;
+    std::string code;
+    std::string game;
+    if (!sanitize_utf8_exact(parts[2], 32u, code) || !is_valid_room_code(code)) return false;
+    if (!sanitize_utf8_exact(parts[3], 16u, game) || !is_valid_game_id(game)) return false;
 
     std::uint32_t version = 0u;
     int players = 0;

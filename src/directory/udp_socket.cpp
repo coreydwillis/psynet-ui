@@ -2,8 +2,12 @@
 
 #include <algorithm>
 #include <chrono>
+#include <condition_variable>
 #include <cstring>
+#include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifdef _WIN32
@@ -80,38 +84,103 @@ bool SocketAddress::matches(const SocketAddress& other) const noexcept {
     return address_bytes_equal(*this, other);
 }
 
-std::vector<SocketAddress> resolve_udp_addresses(const std::string& host, std::uint16_t port) {
+std::vector<SocketAddress> resolve_udp_addresses(const std::string& host, std::uint16_t port, int timeout_ms,
+                                                 const std::atomic<bool>* cancel) {
     ensure_winsock();
     std::vector<SocketAddress> out;
     if (host.empty() || port == 0u) return out;
+    if (cancel && cancel->load(std::memory_order_relaxed)) return out;
 
-    addrinfo hints{};
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_DGRAM;
-    hints.ai_protocol = IPPROTO_UDP;
+    // Fast path: numeric IPv4 literal (no DNS stall).
+    {
+        sockaddr_in sin{};
+        if (::inet_pton(AF_INET, host.c_str(), &sin.sin_addr) == 1) {
+            sin.sin_family = AF_INET;
+            sin.sin_port = htons(port);
+            SocketAddress addr;
+            std::memcpy(addr.storage, &sin, sizeof(sin));
+            addr.length = sizeof(sin);
+            addr.family = AF_INET;
+            addr.port = port;
+            out.push_back(addr);
+            return out;
+        }
+    }
+    // Fast path: numeric IPv6 literal (no DNS stall).
+    {
+        sockaddr_in6 sin6{};
+        if (::inet_pton(AF_INET6, host.c_str(), &sin6.sin6_addr) == 1) {
+            sin6.sin6_family = AF_INET6;
+            sin6.sin6_port = htons(port);
+            SocketAddress addr;
+            std::memcpy(addr.storage, &sin6, sizeof(sin6));
+            addr.length = sizeof(sin6);
+            addr.family = AF_INET6;
+            addr.port = port;
+            out.push_back(addr);
+            return out;
+        }
+    }
 
+    struct ResolveState {
+        std::mutex mu;
+        std::condition_variable cv;
+        bool done = false;
+        std::vector<SocketAddress> results;
+    };
+    auto state = std::make_shared<ResolveState>();
+    const std::string host_copy = host;
     const std::string port_str = std::to_string(port);
-    addrinfo* res = nullptr;
-    if (::getaddrinfo(host.c_str(), port_str.c_str(), &hints, &res) != 0 || res == nullptr) {
-        return out;
-    }
 
-    for (addrinfo* p = res; p != nullptr; p = p->ai_next) {
-        if ((p->ai_family != AF_INET && p->ai_family != AF_INET6) || p->ai_addr == nullptr) {
-            continue;
+    std::thread([state, host_copy, port_str]() {
+        addrinfo hints{};
+        hints.ai_family = AF_UNSPEC;
+        hints.ai_socktype = SOCK_DGRAM;
+        hints.ai_protocol = IPPROTO_UDP;
+
+        addrinfo* res = nullptr;
+        std::vector<SocketAddress> local;
+        if (::getaddrinfo(host_copy.c_str(), port_str.c_str(), &hints, &res) == 0 && res != nullptr) {
+            for (addrinfo* p = res; p != nullptr; p = p->ai_next) {
+                if ((p->ai_family != AF_INET && p->ai_family != AF_INET6) || p->ai_addr == nullptr) {
+                    continue;
+                }
+                if (static_cast<std::size_t>(p->ai_addrlen) > sizeof(SocketAddress::storage)) {
+                    continue;
+                }
+                SocketAddress addr;
+                std::memcpy(addr.storage, p->ai_addr, static_cast<std::size_t>(p->ai_addrlen));
+                addr.length = static_cast<std::size_t>(p->ai_addrlen);
+                addr.family = p->ai_family;
+                addr.port = extract_port(p->ai_addr);
+                local.push_back(addr);
+            }
+            ::freeaddrinfo(res);
         }
-        if (static_cast<std::size_t>(p->ai_addrlen) > sizeof(SocketAddress::storage)) {
-            continue;
+        {
+            std::lock_guard<std::mutex> lock(state->mu);
+            state->results = std::move(local);
+            state->done = true;
         }
-        SocketAddress addr;
-        std::memcpy(addr.storage, p->ai_addr, static_cast<std::size_t>(p->ai_addrlen));
-        addr.length = static_cast<std::size_t>(p->ai_addrlen);
-        addr.family = p->ai_family;
-        addr.port = extract_port(p->ai_addr);
-        out.push_back(addr);
+        state->cv.notify_one();
+    }).detach();
+
+    using Clock = std::chrono::steady_clock;
+    const auto deadline = Clock::now() + std::chrono::milliseconds(std::max(1, timeout_ms));
+    std::unique_lock<std::mutex> lock(state->mu);
+    while (!state->done) {
+        if (cancel && cancel->load(std::memory_order_relaxed)) {
+            return {};
+        }
+        const auto now = Clock::now();
+        if (now >= deadline) {
+            return {};
+        }
+        const auto rem = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
+        const auto slice = std::chrono::milliseconds(std::min<long long>(rem, 25));
+        state->cv.wait_for(lock, slice, [&state]() { return state->done; });
     }
-    ::freeaddrinfo(res);
-    return out;
+    return state->results;
 }
 
 UdpSocket::~UdpSocket() {

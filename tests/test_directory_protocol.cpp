@@ -144,6 +144,17 @@ void test_other_packets_and_builders() {
     CHECK(parse_server_packet("PSYRELAY1|BLOCKED_NAME|ABC1").error_kind == DirectoryErrorKind::BlockedName);
     CHECK(parse_server_packet("PSYRELAY1|FUTURE_OP|1").kind == PacketKind::Unknown);
 
+    // Overlong identifier fields must be rejected instead of silently truncated.
+    CHECK(parse_server_packet("PSYRELAY1|LOBBY|" + std::string(33u, 'A') +
+                              "|198.51.100.10|27777|1|4|coop|hub|Alice|0|Srv|1")
+              .kind == PacketKind::Invalid);
+    CHECK(parse_server_packet("PSYRELAY1|ROOM|" + std::string(33u, 'A') +
+                              "|demo_game|1|1|4|0|coop|hub|Alice|Srv")
+              .kind == PacketKind::Invalid);
+    CHECK(parse_server_packet("PSYRELAY1|ROOM|CODE9|" + std::string(17u, 'g') +
+                              "|1|1|4|0|coop|hub|Alice|Srv")
+              .kind == PacketKind::Invalid);
+
     // Endpoint parsing IPv4 + IPv6
     std::string host;
     std::uint16_t port = 0u;
