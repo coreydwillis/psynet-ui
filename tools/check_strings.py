@@ -34,8 +34,12 @@ HEX_ESCAPE = re.compile(r"\\x[0-9A-Fa-f]{2}")
 UI_SOURCE_FILES = (
     "src/core/layout.cpp",
     "src/core/host_interface.cpp",
+    "src/core/quick_menu.cpp",
+    "src/core/rules_viewer.cpp",
     "src/core/screen_keyboard.cpp",
     "include/psynet_ui/mode_hud_types.h",
+    "include/psynet_ui/quick_menu.h",
+    "include/psynet_ui/rules_viewer.h",
     "include/psynet_ui/screen_keyboard.h",
 )
 
@@ -45,16 +49,31 @@ ALLOWED_LITERALS = {
     "hotkey_strip", "roster", "chat", "chat_input", "chat_caret", "chat_chip",
     "quick_menu", "quick_menu_scrim", "menu_tab", "menu_section", "menu_row",
     "menu_badge", "menu_pill", "notice_bullet", "scrollbar", "emote_wheel",
-    "emote_slice", "emote_label", "emote_center",
-    # Host service and catalog/action identifiers
+    "emote_slice", "emote_label", "emote_center", "rules_popup", "rules_popup_row",
+    # Host service and catalog/action/tab identifiers
     "clipboard", "clipboard_read", "settings", "open_link", "log",
     "modes", "worlds", "characters", "save_slots", "rules",
     "mode.select", "world.select", "character.pick", "save.select", "rule.change",
+    "room", "invite", "host", "how_to_play", "changed", "this_mode", "everyone",
+    "mute", "unmute", "kick", "ban", "pick", "true", "false", "tab:", "player:",
+    "psynet.open_players", "psynet.open_rules", "psynet.open_chat", "psynet.leave",
+    "psynet.copy_invite", "psynet.copy_invite_with_password", "psynet.theme_settings",
+    "psynet.ui_settings", "psynet.toggle_rules_popup", "psynet.show_rules_all",
+    "psynet.player.mute", "psynet.player.unmute", "psynet.player.kick", "psynet.player.ban",
+    "psynet.room.players", "psynet.room.rules", "psynet.room.chat", "psynet.room.leave",
+    "psynet.invite.copy", "psynet.invite.copy_with_password",
+    "psynet.settings.theme", "psynet.settings.ui", "psynet.settings.rules_popup",
+    "psynet.host.show_rules", "psynet.players.empty",
+    "psynet.rules.how.", "psynet.rules.how.none", "psynet.rules.extra", "psynet.rules.extra.",
+    "psynet.rules.item", "psynet.rules.changed", "psynet.rules.changed.extra",
+    "psynet.rules.changed.extra.", "psynet.rules.changed.none",
+    "psynet.rules.this_mode.none", "psynet.rules.everyone.none", "psynet.rules.popup.more",
     # Command prefixes parsed in mask_chat_input_text
     "/password ", "/pass ",
     # Template parameter names used with StringCatalog::format
     "left", "right", "code", "players", "max", "ms", "reason", "detail",
     "service", "item", "min", "value", "start", "end", "total", "hint", "meters",
+    "mode", "normal", "help", "count", "player", "name", "tag",
 }
 
 
