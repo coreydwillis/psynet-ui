@@ -262,10 +262,14 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             break;
         }
     }
+    const bool has_theme_preview = state.theme_preview.visible;
     if (fps <= 0 && status.empty() && toasts.empty() && roster.empty() && !panel.visible && !chat.open &&
-        !has_menu && !has_wheel && !has_radial_wheel && !has_rules_popup && !has_custom_panels) {
+        !has_menu && !has_wheel && !has_radial_wheel && !has_rules_popup && !has_custom_panels && !has_theme_preview) {
         return list;
     }
+
+    Rect qmenu_drawn_rect{};
+    bool qmenu_drawn = false;
 
     const ColorToken accent = panel.visible ? accent_color_token(panel.accent) : ColorToken::AccentLime;
     const float br_reserved = state.safe_zones.bottom_right_reserved_w(vw);
@@ -1094,6 +1098,8 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         const float qy = std::max(kEdgeMargin, qmenu.steady ? std::min(middle_y, vh * 0.16f) : middle_y) +
                          (1.0f - modal_t) * 6.0f;
         const Rect qrect = clamp_rect(Rect{qx, qy, qw, qh}, vw, vh);
+        qmenu_drawn_rect = qrect;
+        qmenu_drawn = true;
 
         if (!qmenu.dock_left) {
             list.fill_rect(Rect{0.0f, 0.0f, vw, vh}, ColorToken::SurfaceScrim, modal_t, "quick_menu_scrim");
@@ -1820,6 +1826,180 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             }
             list.pop_clip();
         }
+    }
+
+    // 13. Live theme settings preview panel (message, card, selected row, font sample, sliders, contrast, revert).
+    if (has_theme_preview) {
+        const ThemePreviewOverlayState& tp = state.theme_preview;
+        const float max_right_w = qmenu_drawn ? (vw - kEdgeMargin - (qmenu_drawn_rect.right() + gap))
+                                              : (vw - kEdgeMargin * 2.0f);
+        float px = kEdgeMargin;
+        float pw = std::min(460.0f, std::max(0.0f, vw - kEdgeMargin * 2.0f));
+        if (qmenu_drawn && max_right_w >= 220.0f) {
+            pw = std::min(460.0f, max_right_w);
+            px = qmenu_drawn_rect.right() + gap;
+        } else {
+            px = std::max(kEdgeMargin, (vw - pw) * 0.5f);
+        }
+
+        const float bar_w = theme.shape.accent_bar_width;
+        const float p_hdr_h = small_lh + pad * 0.7f;
+        const float p_msg_h = tp.message_text.empty() ? 0.0f : (small_lh + pad * 0.6f + 6.0f);
+        const float p_card_h =
+            (tp.card_title.empty() && tp.card_body.empty()) ? 0.0f : (small_lh * 2.0f + pad * 1.1f + 12.0f);
+        const float p_row_h = tp.selected_row_label.empty() ? 0.0f : (line_h + 6.0f);
+        const float p_font_h = tp.font_sample.empty() ? 0.0f : (line_h + 6.0f);
+        const float p_editor_h = tp.show_color_editor ? (small_lh + 4.0f * (small_lh + 5.0f) + 12.0f) : 0.0f;
+        const float p_contrast_h = tp.contrast_summary.empty() ? 0.0f : (small_lh + pad * 0.6f + 4.0f);
+        const float p_revert_h = tp.revert_banner.empty() ? 0.0f : (small_lh + pad * 0.7f + 4.0f);
+        const float wanted_h =
+            p_hdr_h + p_msg_h + p_card_h + p_row_h + p_font_h + p_editor_h + p_contrast_h + p_revert_h + pad * 1.6f;
+        const float ph = std::min(std::max(0.0f, vh - kEdgeMargin * 2.0f), wanted_h);
+        const float py = qmenu_drawn ? std::clamp(qmenu_drawn_rect.y, kEdgeMargin, std::max(kEdgeMargin, vh - kEdgeMargin - ph))
+                                     : std::max(kEdgeMargin, (vh - ph) * 0.5f);
+
+        const Rect prect = clamp_rect(Rect{px, py, pw, ph}, vw, vh);
+        draw_framed_panel(list, prect, theme, ColorToken::AccentCyan, 1.0f, "theme_preview");
+        list.push_clip(prect, "theme_preview");
+
+        list.fill_rect(Rect{prect.x + bar_w, prect.y + bw, std::max(0.0f, prect.w - bar_w - bw), p_hdr_h},
+                       ColorToken::SurfaceHeader, 1.0f, "theme_preview");
+        list.line(prect.x, prect.y + p_hdr_h, prect.right(), prect.y + p_hdr_h, bw, ColorToken::BorderSubtle, 1.0f,
+                  "theme_preview");
+        const float ix = prect.x + pad + bar_w * 0.5f;
+        const float iw = std::max(0.0f, prect.right() - ix - pad);
+        draw_clipped_text(list, Rect{ix, prect.y + pad * 0.35f, iw, small_lh}, apply_text_case(tp.title, upper),
+                          small_sz, true, true, ColorToken::AccentCyan, 1.0f, measurer, "theme_preview");
+
+        float cy = prect.y + p_hdr_h + pad * 0.55f;
+
+        if (!tp.message_text.empty() && cy + small_lh + pad * 0.5f <= prect.bottom()) {
+            const float mh = small_lh + pad * 0.5f;
+            const Rect mrect{ix, cy, iw, mh};
+            const ColorToken mtok = message_color_token(tp.message_kind);
+            list.fill_rect(mrect, ColorToken::SurfaceCard, 1.0f, "theme_preview");
+            list.outline_rect(mrect, bw, ColorToken::BorderSubtle, 1.0f, "theme_preview");
+            list.fill_rect(Rect{mrect.x, mrect.y, std::min(3.0f, mrect.w), mrect.h}, mtok, 1.0f, "theme_preview");
+            draw_clipped_text(list,
+                              Rect{mrect.x + pad * 0.7f + 3.0f, mrect.y + pad * 0.25f,
+                                   std::max(0.0f, mrect.w - pad * 1.4f - 3.0f), small_lh},
+                              tp.message_text, small_sz, false, true, mtok, 1.0f, measurer, "theme_preview");
+            cy += mh + 6.0f;
+        }
+
+        if ((!tp.card_title.empty() || !tp.card_body.empty()) && cy + small_lh * 2.0f + pad * 0.7f <= prect.bottom()) {
+            const float ch = small_lh * 2.0f + pad * 0.9f + 6.0f;
+            const Rect crect{ix, cy, iw, ch};
+            list.fill_rect(crect, ColorToken::SurfaceCard, 1.0f, "theme_preview");
+            list.outline_rect(crect, bw, ColorToken::BorderDefault, 1.0f, "theme_preview");
+            const float cix = crect.x + pad * 0.7f;
+            const float ciw = std::max(0.0f, crect.w - pad * 1.4f);
+            draw_clipped_text(list, Rect{cix, crect.y + pad * 0.35f, ciw, small_lh},
+                              apply_text_case(tp.card_title, upper), small_sz, true, true, ColorToken::TextPrimary,
+                              1.0f, measurer, "theme_preview");
+            draw_clipped_text(list, Rect{cix, crect.y + pad * 0.35f + small_lh, ciw, small_lh}, tp.card_body,
+                              tiny_sz, false, true, ColorToken::TextSecondary, 1.0f, measurer, "theme_preview");
+            static constexpr ColorToken kSwatches[4] = {ColorToken::AccentLime, ColorToken::AccentRed,
+                                                        ColorToken::AccentCyan, ColorToken::AccentGold};
+            const float sw = std::min(36.0f, std::max(8.0f, (ciw - 12.0f) * 0.25f));
+            for (int si = 0; si < 4; ++si) {
+                list.fill_rect(Rect{cix + static_cast<float>(si) * (sw + 4.0f), crect.bottom() - 7.0f, sw, 4.0f},
+                               kSwatches[si], 1.0f, "theme_preview");
+            }
+            cy += ch + 6.0f;
+        }
+
+        if (!tp.selected_row_label.empty() && cy + line_h <= prect.bottom()) {
+            const Rect rrect{ix, cy, iw, line_h};
+            list.fill_rect(rrect, ColorToken::SelectionFill, 1.0f, "theme_preview");
+            list.outline_rect(rrect, bw, ColorToken::BorderFocus, 1.0f, "theme_preview");
+            list.fill_rect(Rect{rrect.x, rrect.y, std::min(3.0f, rrect.w), rrect.h}, ColorToken::SelectionIndicator,
+                           1.0f, "theme_preview");
+            const float val_w = tp.selected_row_value.empty()
+                                    ? 0.0f
+                                    : std::min(iw * 0.4f, text_width(measurer, tp.selected_row_value, tiny_sz, true) +
+                                                              8.0f);
+            draw_clipped_text(list,
+                              Rect{rrect.x + 8.0f, rrect.y + 1.0f, std::max(0.0f, rrect.w - val_w - 14.0f), line_h},
+                              tp.selected_row_label, small_sz, true, true, ColorToken::TextPrimary, 1.0f, measurer,
+                              "theme_preview");
+            if (val_w > 0.0f) {
+                draw_clipped_text(list, Rect{rrect.right() - val_w - 4.0f, rrect.y + 2.0f, val_w, small_lh},
+                                  tp.selected_row_value, tiny_sz, true, true, ColorToken::TextSecondary, 1.0f, measurer,
+                                  "theme_preview");
+            }
+            cy += line_h + 6.0f;
+        }
+
+        if (!tp.font_sample.empty() && cy + line_h <= prect.bottom()) {
+            draw_clipped_text(list, Rect{ix, cy, iw, line_h}, tp.font_sample, body_sz, false, true,
+                              ColorToken::TextPrimary, 1.0f, measurer, "theme_preview");
+            cy += line_h + 6.0f;
+        }
+
+        if (tp.show_color_editor && cy + small_lh <= prect.bottom()) {
+            const float hex_w = std::min(iw * 0.45f, text_width(measurer, tp.editing_hex, small_sz, true) + 6.0f);
+            draw_clipped_text(list, Rect{ix, cy, std::max(0.0f, iw - hex_w - 6.0f), small_lh}, tp.editing_label,
+                              small_sz, true, true, ColorToken::TextPrimary, 1.0f, measurer, "theme_preview");
+            draw_clipped_text(list, Rect{ix + iw - hex_w, cy, hex_w, small_lh}, tp.editing_hex, small_sz, true, true,
+                              ColorToken::AccentGold, 1.0f, measurer, "theme_preview");
+            cy += small_lh + 4.0f;
+            static constexpr const char* kChanLabels[4] = {"R", "G", "B", "A"};
+            const int vals[4] = {tp.slider_r, tp.slider_g, tp.slider_b, tp.slider_a};
+            for (int ci = 0; ci < 4; ++ci) {
+                if (cy + small_lh > prect.bottom()) break;
+                const bool active = (tp.active_slider == ci);
+                draw_clipped_text(list, Rect{ix, cy, 14.0f, small_lh}, kChanLabels[ci], tiny_sz, active, true,
+                                  active ? ColorToken::AccentCyan : ColorToken::TextSecondary, 1.0f, measurer,
+                                  "theme_preview");
+                const float val_box_w = 30.0f;
+                const float track_x = ix + 16.0f;
+                const float track_w = std::max(10.0f, iw - 16.0f - val_box_w - 6.0f);
+                const Rect track{track_x, cy + 2.0f, track_w, std::max(6.0f, small_lh - 4.0f)};
+                list.fill_rect(track, ColorToken::SurfaceInput, 1.0f, "theme_preview");
+                const float frac = std::clamp(static_cast<float>(vals[ci]) / 255.0f, 0.0f, 1.0f);
+                if (frac > 0.005f) {
+                    list.fill_rect(Rect{track.x, track.y, track.w * frac, track.h},
+                                   active ? ColorToken::SelectionIndicator : ColorToken::AccentCyan, 0.9f,
+                                   "theme_preview");
+                }
+                list.outline_rect(track, bw, active ? ColorToken::BorderFocus : ColorToken::BorderDefault, 1.0f,
+                                  "theme_preview");
+                draw_clipped_text(list, Rect{track.right() + 6.0f, cy, val_box_w, small_lh}, std::to_string(vals[ci]),
+                                  tiny_sz, active, true, ColorToken::TextPrimary, 1.0f, measurer, "theme_preview");
+                cy += small_lh + 5.0f;
+            }
+            cy += 4.0f;
+        }
+
+        if (!tp.contrast_summary.empty() && cy + small_lh + pad * 0.4f <= prect.bottom()) {
+            const float bh = small_lh + pad * 0.45f;
+            const Rect brect{ix, cy, iw, bh};
+            const ColorToken ctok = tp.contrast_warning ? ColorToken::StatusBad : ColorToken::StatusGood;
+            list.fill_rect(brect, ColorToken::SurfaceCard, 1.0f, "theme_preview");
+            list.outline_rect(brect, bw, ctok, 1.0f, "theme_preview");
+            draw_clipped_text(list,
+                              Rect{brect.x + pad * 0.5f, brect.y + pad * 0.2f,
+                                   std::max(0.0f, brect.w - pad), small_lh},
+                              tp.contrast_summary, tiny_sz, true, true, ctok, 1.0f, measurer, "theme_preview");
+            cy += bh + 4.0f;
+        }
+
+        if (!tp.revert_banner.empty() && cy + small_lh + pad * 0.5f <= prect.bottom()) {
+            const float rh = small_lh + pad * 0.55f;
+            const Rect rrect{ix, cy, iw, rh};
+            list.fill_rect(rrect, ColorToken::SurfaceCard, 1.0f, "theme_preview");
+            list.fill_rect(Rect{rrect.x, rrect.y, std::min(3.5f, rrect.w), rrect.h}, ColorToken::StatusBad, 1.0f,
+                           "theme_preview");
+            list.outline_rect(rrect, bw, ColorToken::StatusBad, 1.0f, "theme_preview");
+            draw_clipped_text(list,
+                              Rect{rrect.x + pad * 0.6f + 3.0f, rrect.y + pad * 0.25f,
+                                   std::max(0.0f, rrect.w - pad * 1.2f - 3.0f), small_lh},
+                              tp.revert_banner, tiny_sz, true, true, ColorToken::StatusBad, 1.0f, measurer,
+                              "theme_preview");
+        }
+
+        list.pop_clip();
     }
 
     return list;

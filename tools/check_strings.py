@@ -40,6 +40,7 @@ UI_SOURCE_FILES = (
     "src/core/radial_wheel.cpp",
     "src/core/rules_viewer.cpp",
     "src/core/screen_keyboard.cpp",
+    "src/core/theme_settings.cpp",
     "include/psynet_ui/chat_console.h",
     "include/psynet_ui/hud_controller.h",
     "include/psynet_ui/mode_hud_types.h",
@@ -47,6 +48,7 @@ UI_SOURCE_FILES = (
     "include/psynet_ui/radial_wheel.h",
     "include/psynet_ui/rules_viewer.h",
     "include/psynet_ui/screen_keyboard.h",
+    "include/psynet_ui/theme_settings.h",
 )
 
 ALLOWED_LITERALS = {
@@ -58,6 +60,7 @@ ALLOWED_LITERALS = {
     "emote_slice", "emote_label", "emote_center", "rules_popup", "rules_popup_row",
     "radial_wheel", "radial_wheel_scrim", "radial_slice", "radial_slice_label",
     "radial_slice_badge", "radial_center", "radial_footer", "custom_panel", "custom_panel_row",
+    "theme_preview",
     # Host service and catalog/action/tab identifiers
     "clipboard", "clipboard_read", "settings", "open_link", "log",
     "modes", "worlds", "characters", "save_slots", "rules",
@@ -65,6 +68,14 @@ ALLOWED_LITERALS = {
     "selection_wheel", "wheel.select", "chat.send", "chat.command",
     "room", "invite", "host", "how_to_play", "changed", "this_mode", "everyone",
     "mute", "unmute", "kick", "ban", "pick", "true", "false", "tab:", "player:",
+    "game", "default", "high_contrast", "preset:", "theme", "colors", "font_size", "manage",
+    "color.surface_panel", "color.surface_card", "color.text_primary", "color.text_secondary",
+    "color.accent_lime", "color.accent_red", "color.accent_cyan", "color.accent_gold", "color.border_focus",
+    "panel_opacity", "font_family", "ui_scale", "text_size", "text_scale", "uppercase_labels",
+    "export_theme", "import_theme", "reset_all_game", "reset_all_default",
+    "slider_r", "slider_g", "slider_b", "slider_a", "type_hex", "contrast", "use_nearest",
+    "reset_color", "apply_color", "keep", "revert", "kb", "typography.fonts",
+    "psynet-theme-override.json", "psynet.ui.theme.preset", "psynet.ui.theme.overrides", "psynet.ui.scale",
     "psynet.open_players", "psynet.open_rules", "psynet.open_chat", "psynet.leave",
     "psynet.copy_invite", "psynet.copy_invite_with_password", "psynet.theme_settings",
     "psynet.ui_settings", "psynet.toggle_rules_popup", "psynet.show_rules_all",
@@ -84,6 +95,7 @@ ALLOWED_LITERALS = {
     "service", "item", "min", "value", "start", "end", "total", "hint", "meters",
     "mode", "normal", "help", "count", "player", "name", "tag",
     "used", "match", "more", "index", "cmd", "usage", "commands",
+    "font", "ratio", "seconds",
 }
 
 

@@ -362,4 +362,41 @@ struct CustomHudPanel {
     bool operator!=(const CustomHudPanel& o) const { return !(*this == o); }
 };
 
+struct ThemePreviewOverlayState {
+    bool visible = false;
+    bool text_input_active = false;
+    std::string title;
+    std::string message_text;
+    MessageKind message_kind = MessageKind::Success;
+    std::string card_title;
+    std::string card_body;
+    std::string selected_row_label;
+    std::string selected_row_value;
+    std::string font_sample;
+    std::string contrast_summary;
+    bool contrast_warning = false;
+    std::string revert_banner;
+    bool show_color_editor = false;
+    std::string editing_label;
+    std::string editing_hex;
+    int slider_r = 0;
+    int slider_g = 0;
+    int slider_b = 0;
+    int slider_a = 255;
+    int active_slider = -1;
+
+    bool operator==(const ThemePreviewOverlayState& o) const {
+        return visible == o.visible && text_input_active == o.text_input_active && title == o.title &&
+               message_text == o.message_text && message_kind == o.message_kind && card_title == o.card_title &&
+               card_body == o.card_body && selected_row_label == o.selected_row_label &&
+               selected_row_value == o.selected_row_value && font_sample == o.font_sample &&
+               contrast_summary == o.contrast_summary && contrast_warning == o.contrast_warning &&
+               revert_banner == o.revert_banner && show_color_editor == o.show_color_editor &&
+               editing_label == o.editing_label && editing_hex == o.editing_hex && slider_r == o.slider_r &&
+               slider_g == o.slider_g && slider_b == o.slider_b && slider_a == o.slider_a &&
+               active_slider == o.active_slider;
+    }
+    bool operator!=(const ThemePreviewOverlayState& o) const { return !(*this == o); }
+};
+
 } // namespace psynet_ui

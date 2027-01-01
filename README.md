@@ -81,7 +81,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [ ] [#11](https://github.com/coreydwillis/psynet-ui/issues/11) Join, Host, Profile and Server panels
 - [x] [#12](https://github.com/coreydwillis/psynet-ui/issues/12) Quick menu and rules
 - [x] [#13](https://github.com/coreydwillis/psynet-ui/issues/13) Chat, commands and HUD
-- [ ] [#14](https://github.com/coreydwillis/psynet-ui/issues/14) Theme settings
+- [x] [#14](https://github.com/coreydwillis/psynet-ui/issues/14) Theme settings
 - [x] [#15](https://github.com/coreydwillis/psynet-ui/issues/15) Untrusted text and passwords
 - [x] [#16](https://github.com/coreydwillis/psynet-ui/issues/16) Translations
 - [ ] [#17](https://github.com/coreydwillis/psynet-ui/issues/17) Accessibility

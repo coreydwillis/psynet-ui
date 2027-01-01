@@ -133,10 +133,11 @@ InputCaptureRequest compute_input_capture(const OverlayFrameState& frame) {
     const bool has_menu = frame.quick_menu.open && (!frame.quick_menu.rows.empty() || !frame.quick_menu.items.empty());
     const bool has_wheel = (frame.quick_menu.emote_wheel.open && !frame.quick_menu.emote_wheel.labels.empty()) ||
                            (frame.radial_wheel.open && !frame.radial_wheel.items.empty());
-    req.text_input = frame.chat_overlay.open;
-    req.keyboard = frame.chat_overlay.open || has_menu || has_wheel;
-    req.mouse = frame.chat_overlay.open || has_menu || has_wheel;
-    req.controller = has_menu || has_wheel;
+    const bool has_theme_preview = frame.theme_preview.visible;
+    req.text_input = frame.chat_overlay.open || (has_theme_preview && frame.theme_preview.text_input_active);
+    req.keyboard = frame.chat_overlay.open || has_menu || has_wheel || has_theme_preview;
+    req.mouse = frame.chat_overlay.open || has_menu || has_wheel || has_theme_preview;
+    req.controller = has_menu || has_wheel || has_theme_preview;
     return req;
 }
 
