@@ -175,6 +175,19 @@ void test_invite_parser() {
     const auto ipv6 = parse_invite("[::1]:7777");
     CHECK(ipv6.ok && ipv6.kind == InviteKind::DirectAddress && ipv6.host == "::1" && ipv6.port == 7777u);
 
+    const auto at_fp = parse_invite("SKY-482@play.example.org:27779#SHA256:abcd_1234");
+    CHECK(at_fp.ok && at_fp.kind == InviteKind::CodeAtHost);
+    CHECK(at_fp.room_code == "SKY-482" && at_fp.host == "play.example.org" && at_fp.port == 27779u);
+    CHECK(at_fp.fingerprint == "SHA256:abcd_1234");
+
+    const auto dir_v4_fp = parse_invite("198.51.100.10:27777#ABCD-1234");
+    CHECK(dir_v4_fp.ok && dir_v4_fp.kind == InviteKind::DirectAddress);
+    CHECK(dir_v4_fp.host == "198.51.100.10" && dir_v4_fp.port == 27777u && dir_v4_fp.fingerprint == "ABCD-1234");
+
+    const auto dir_v6_fp = parse_invite("[2001:db8::1]:27778#FPRINT-01");
+    CHECK(dir_v6_fp.ok && dir_v6_fp.kind == InviteKind::DirectAddress);
+    CHECK(dir_v6_fp.host == "2001:db8::1" && dir_v6_fp.port == 27778u && dir_v6_fp.fingerprint == "FPRINT-01");
+
     // Rejected inputs.
     CHECK(!parse_invite("").ok);
     CHECK(!parse_invite(std::string(kMaxInviteBytes + 1u, 'A')).ok);
@@ -184,6 +197,42 @@ void test_invite_parser() {
     CHECK(!parse_invite("javascript://alert/1").ok);
     CHECK(!parse_invite("host:0").ok);
     CHECK(!parse_invite("host:70000").ok);
+    CHECK(!parse_invite("SKY-482@play.example.org:27779#").ok);
+    CHECK(!parse_invite("198.51.100.10:27777#bad!fp").ok);
+    CHECK(!parse_invite("SKY-482#ABCD").ok);
+    CHECK(!parse_invite("#ABCD").ok);
+    CHECK(!parse_invite("host:27777#a#b").ok);
+
+    // Lobby snapshot caps and untrusted text sanitization.
+    LobbySnapshot raw_lobby;
+    raw_lobby.server_ping_ms = 50000;
+    raw_lobby.online_rooms.resize(kMaxRooms + 12u);
+    for (std::size_t i = 0u; i < raw_lobby.online_rooms.size(); ++i) {
+        raw_lobby.online_rooms[i].code = "RM-" + std::to_string(i);
+        raw_lobby.online_rooms[i].name = std::string("Room\xE2\x80\xAE") + "\x07" + std::to_string(i);
+        raw_lobby.online_rooms[i].host_name = "Host\nLine";
+        raw_lobby.online_rooms[i].players = 10;
+        raw_lobby.online_rooms[i].max_players = 4;
+        raw_lobby.online_rooms[i].host_ping_ms = 25000;
+    }
+    raw_lobby.local_rooms.resize(kMaxRooms + 5u);
+    raw_lobby.servers.resize(kMaxServers + 4u);
+    raw_lobby.servers[0].address = "relay.example.org:27779\r\n";
+    raw_lobby.servers[0].ping_ms = -5;
+    raw_lobby.servers[0].public_rooms = 100;
+    const LobbySnapshot clean_lobby = sanitize_lobby_snapshot(raw_lobby);
+    CHECK(clean_lobby.server_ping_ms == kMaxPingMs);
+    CHECK(clean_lobby.online_rooms.size() == kMaxRooms);
+    CHECK(clean_lobby.local_rooms.size() == kMaxRooms);
+    CHECK(clean_lobby.local_rooms[0].is_local);
+    CHECK(clean_lobby.servers.size() == kMaxServers);
+    CHECK(clean_lobby.online_rooms[0].name == "Room0");
+    CHECK(clean_lobby.online_rooms[0].host_name == "HostLine");
+    CHECK(clean_lobby.online_rooms[0].players == 4);
+    CHECK(clean_lobby.online_rooms[0].host_ping_ms == kMaxPingMs);
+    CHECK(clean_lobby.servers[0].address == "relay.example.org:27779");
+    CHECK(clean_lobby.servers[0].ping_ms == -1);
+    CHECK(clean_lobby.servers[0].public_rooms == static_cast<int>(kMaxRooms));
 }
 
 void test_secrets_privacy_and_redaction() {

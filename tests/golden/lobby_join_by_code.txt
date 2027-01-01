@@ -1,0 +1,22 @@
+draw_list screen=1280x720 scale=1.0 layout=1280.0x720.0 count=21
+fill_rect rect=0.0,0.0,1280.0,720.0 color=surface.scrim@1.0 role=quick_menu_scrim
+fill_rect rect=290.0,115.2,700.0,148.2 color=surface.panel@1.0 role=quick_menu
+outline_rect rect=290.0,115.2,700.0,148.2 w=1.0 color=border.default@1.0 role=quick_menu
+fill_rect rect=290.0,115.2,3.5,148.2 color=accent.lime@1.0 role=quick_menu
+push_clip rect=290.0,115.2,700.0,148.2 role=quick_menu
+fill_rect rect=293.5,116.2,695.5,50.9 color=surface.header@1.0 role=quick_menu
+line p=290.0,166.1->990.0,166.1 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,119.2,678.3,22.0 size=15.7 bold "Join by code or invite" color=accent.lime@1.0 role=quick_menu
+text rect=301.8,141.2,678.3,16.5 size=11.8 "Enter a room code, code@host:port, invite link, or host:port." color=text.secondary@1.0 role=quick_menu
+fill_rect rect=293.0,169.6,694.0,19.6 color=selection.fill@1.0 role=menu_row
+fill_rect rect=293.0,169.6,3.0,19.6 color=selection.indicator@1.0 role=menu_row
+fill_rect rect=764.5,171.2,215.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=764.5,171.2,215.5,16.5 w=1.0 color=status.warning@1.0 role=menu_pill
+text rect=771.5,175.0,201.5,16.5 size=10.1 bold "code, code@host:port, or invite" color=status.warning@1.0 role=menu_pill
+text rect=301.8,173.3,454.8,19.6 size=14.0 bold "Code, invite, or address" color=text.primary@1.0 role=menu_row
+fill_rect rect=293.0,189.2,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+text rect=301.8,192.9,678.3,19.6 size=14.0 "Use invite from clipboard" color=text.primary@1.0 role=menu_row
+text rect=301.8,212.5,678.3,19.6 size=14.0 "Look up and join" color=text.primary@1.0 role=menu_row
+line p=290.0,238.9->990.0,238.9 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,242.4,678.3,16.5 size=11.8 "[Enter] Submit | [Esc] Back" color=text.secondary@1.0 role=quick_menu
+pop_clip

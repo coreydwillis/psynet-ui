@@ -767,6 +767,87 @@ HudSnapshot sanitize_hud_snapshot(const HudSnapshot& in) {
     return out;
 }
 
+namespace {
+
+std::string sanitize_single_line_token(std::string_view input, std::size_t max_cp = 128u) {
+    TextSanitizeOptions opts;
+    opts.max_codepoints = max_cp;
+    opts.max_combining_marks = 2;
+    opts.allow_newlines = false;
+    opts.strip_zero_width = true;
+    opts.trim_whitespace = true;
+    return sanitize_untrusted_text(input, opts);
+}
+
+RoomEntry sanitize_room_entry(const RoomEntry& in) {
+    RoomEntry out = in;
+    out.code = sanitize_single_line_token(in.code, 32u);
+    out.name = sanitize_room_name(in.name);
+    out.host_name = sanitize_player_name(in.host_name);
+    out.mode = sanitize_single_line_token(in.mode, 48u);
+    out.world = sanitize_single_line_token(in.world, 48u);
+    out.server_address = sanitize_single_line_token(in.server_address, 260u);
+    out.direct_address = sanitize_single_line_token(in.direct_address, 260u);
+    out.fingerprint = sanitize_single_line_token(in.fingerprint, 128u);
+    const PlayerCountBounds counts = clamp_player_counts(in.players, in.max_players);
+    out.players = counts.players;
+    out.max_players = counts.max_players;
+    out.host_ping_ms = clamp_ping_ms(in.host_ping_ms);
+    out.direct_ping_ms = clamp_ping_ms(in.direct_ping_ms);
+    out.protocol_version = std::max(0, in.protocol_version);
+    out.version_label = sanitize_single_line_token(in.version_label, 32u);
+    return out;
+}
+
+} // namespace
+
+LobbySnapshot sanitize_lobby_snapshot(const LobbySnapshot& in) {
+    LobbySnapshot out;
+    out.online_status = in.online_status;
+    out.online_error_code = sanitize_single_line_token(in.online_error_code, 64u);
+    out.online_error_message = sanitize_single_line_token(in.online_error_message, 160u);
+    out.local_status = in.local_status;
+    out.active_server = sanitize_single_line_token(in.active_server, 260u);
+    out.server_ping_ms = clamp_ping_ms(in.server_ping_ms);
+    out.local_protocol_version = std::max(0, in.local_protocol_version);
+    out.local_version_label = sanitize_single_line_token(in.local_version_label, 32u);
+
+    const std::size_t online_n = std::min(in.online_rooms.size(), kMaxRooms);
+    out.online_rooms.reserve(online_n);
+    for (std::size_t i = 0u; i < online_n; ++i) {
+        out.online_rooms.push_back(sanitize_room_entry(in.online_rooms[i]));
+    }
+
+    const std::size_t local_n = std::min(in.local_rooms.size(), kMaxRooms);
+    out.local_rooms.reserve(local_n);
+    for (std::size_t i = 0u; i < local_n; ++i) {
+        RoomEntry r = sanitize_room_entry(in.local_rooms[i]);
+        r.is_local = true;
+        out.local_rooms.push_back(std::move(r));
+    }
+
+    const std::size_t srv_n = std::min(in.servers.size(), kMaxServers);
+    out.servers.reserve(srv_n);
+    for (std::size_t i = 0u; i < srv_n; ++i) {
+        ServerEntry s = in.servers[i];
+        s.address = sanitize_single_line_token(s.address, 260u);
+        s.name = sanitize_room_name(s.name);
+        s.ping_ms = clamp_ping_ms(s.ping_ms);
+        s.public_rooms = (s.public_rooms < 0) ? -1 : std::min(s.public_rooms, static_cast<int>(kMaxRooms));
+        s.total_rooms = (s.total_rooms < 0) ? -1 : std::min(s.total_rooms, 9999);
+        out.servers.push_back(std::move(s));
+    }
+
+    out.lookup.request_id = in.lookup.request_id;
+    out.lookup.state = in.lookup.state;
+    out.lookup.query_code = sanitize_single_line_token(in.lookup.query_code, 32u);
+    out.lookup.server_address = sanitize_single_line_token(in.lookup.server_address, 260u);
+    out.lookup.room = sanitize_room_entry(in.lookup.room);
+    out.lookup.error_code = sanitize_single_line_token(in.lookup.error_code, 64u);
+    out.lookup.error_message = sanitize_single_line_token(in.lookup.error_message, 160u);
+    return out;
+}
+
 OverlayFrameState sanitize_overlay_frame(const OverlayFrameState& in, const PrivacyOptions& privacy) {
     OverlayFrameState out = in;
     out.fps = std::clamp(in.fps, 0, kMaxFps);
@@ -1079,10 +1160,34 @@ InviteParseResult parse_invite(std::string_view input) {
         return res;
     }
 
+    std::string_view base = input;
+    std::string_view fragment;
+    bool has_fragment = false;
+    const std::size_t hash = input.find('#');
+    if (hash != std::string_view::npos) {
+        has_fragment = true;
+        fragment = input.substr(hash + 1u);
+        base = input.substr(0u, hash);
+        if (fragment.empty() || fragment.size() > 128u) {
+            res.error = "Invite fingerprint fragment is invalid.";
+            return res;
+        }
+        for (char ch : fragment) {
+            if (!is_ascii_alnum(ch) && ch != '-' && ch != '_' && ch != ':') {
+                res.error = "Invite fingerprint contains invalid characters.";
+                return res;
+            }
+        }
+        if (base.empty()) {
+            res.error = "Invite input is empty.";
+            return res;
+        }
+    }
+
     // URI form: <scheme>://host[:port]/CODE[#FINGERPRINT]
-    const std::size_t sep = input.find("://");
+    const std::size_t sep = base.find("://");
     if (sep != std::string_view::npos) {
-        const std::string_view scheme = input.substr(0u, sep);
+        const std::string_view scheme = base.substr(0u, sep);
         if (scheme.empty() || !is_ascii_alpha(scheme.front())) {
             res.error = "Invite URI scheme is invalid.";
             return res;
@@ -1098,24 +1203,7 @@ InviteParseResult parse_invite(std::string_view input) {
             return res;
         }
 
-        std::string_view rest = input.substr(sep + 3u);
-        std::string_view fragment;
-        const std::size_t hash = rest.find('#');
-        if (hash != std::string_view::npos) {
-            fragment = rest.substr(hash + 1u);
-            rest = rest.substr(0u, hash);
-            if (fragment.empty() || fragment.size() > 128u) {
-                res.error = "Invite fingerprint fragment is invalid.";
-                return res;
-            }
-            for (char ch : fragment) {
-                if (!is_ascii_alnum(ch) && ch != '-' && ch != '_' && ch != ':') {
-                    res.error = "Invite fingerprint contains invalid characters.";
-                    return res;
-                }
-            }
-        }
-
+        const std::string_view rest = base.substr(sep + 3u);
         const std::size_t slash = rest.find('/');
         if (slash == std::string_view::npos || slash == 0u || slash + 1u >= rest.size()) {
             res.error = "Invite URI must include host and room code.";
@@ -1149,15 +1237,15 @@ InviteParseResult parse_invite(std::string_view input) {
         return res;
     }
 
-    // CODE@host[:port]
-    const std::size_t at = input.find('@');
+    // CODE@host[:port][#FINGERPRINT]
+    const std::size_t at = base.find('@');
     if (at != std::string_view::npos) {
-        if (input.find('@', at + 1u) != std::string_view::npos) {
+        if (base.find('@', at + 1u) != std::string_view::npos) {
             res.error = "Invite contains multiple '@' separators.";
             return res;
         }
-        const std::string_view code = input.substr(0u, at);
-        const std::string_view authority = input.substr(at + 1u);
+        const std::string_view code = base.substr(0u, at);
+        const std::string_view authority = base.substr(at + 1u);
         if (code.empty() || code.size() > 32u) {
             res.error = "Invite room code length is invalid.";
             return res;
@@ -1179,14 +1267,15 @@ InviteParseResult parse_invite(std::string_view input) {
         res.room_code.assign(code);
         res.host = std::move(host);
         res.port = port;
+        res.fingerprint.assign(fragment);
         return res;
     }
 
-    // Direct address: host:port or [ipv6]:port
-    if (input.find(':') != std::string_view::npos) {
+    // Direct address: host:port[#FINGERPRINT] or [ipv6]:port[#FINGERPRINT]
+    if (base.find(':') != std::string_view::npos) {
         std::string host;
         std::uint16_t port = 0u;
-        if (!parse_host_and_optional_port(input, true, host, port)) {
+        if (!parse_host_and_optional_port(base, true, host, port)) {
             res.error = "Direct address host or port is invalid.";
             return res;
         }
@@ -1194,15 +1283,20 @@ InviteParseResult parse_invite(std::string_view input) {
         res.kind = InviteKind::DirectAddress;
         res.host = std::move(host);
         res.port = port;
+        res.fingerprint.assign(fragment);
         return res;
     }
 
-    // Plain room code.
-    if (input.size() > 32u) {
+    // Plain room code (no fragment allowed without host or invite URI).
+    if (has_fragment) {
+        res.error = "Room code cannot include a fingerprint fragment without a host.";
+        return res;
+    }
+    if (base.size() > 32u) {
         res.error = "Room code exceeds maximum length.";
         return res;
     }
-    for (char ch : input) {
+    for (char ch : base) {
         if (!is_valid_code_char(ch)) {
             res.error = "Room code contains invalid characters.";
             return res;
@@ -1210,7 +1304,7 @@ InviteParseResult parse_invite(std::string_view input) {
     }
     res.ok = true;
     res.kind = InviteKind::RoomCode;
-    res.room_code.assign(input);
+    res.room_code.assign(base);
     return res;
 }
 
