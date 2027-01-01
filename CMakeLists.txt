@@ -33,23 +33,51 @@ else()
 endif()
 
 # The core has no graphics, window or game code. See docs/architecture.md
-add_library(psynet_ui_core STATIC
-    include/psynet_ui/ui_scale.h
-    include/psynet_ui/version.h
-    src/core/version.cpp)
+set(core_headers hud_layout mode_hud_types overlay_mouse pad_input screen_keyboard triangle_recorder ui_scale version)
+list(TRANSFORM core_headers PREPEND include/psynet_ui/ OUTPUT_VARIABLE core_header_files)
+list(TRANSFORM core_header_files APPEND .h)
+add_library(psynet_ui_core STATIC ${core_header_files} src/core/version.cpp)
 add_library(psynet_ui::core ALIAS psynet_ui_core)
 target_include_directories(psynet_ui_core PUBLIC include)
 target_compile_features(psynet_ui_core PUBLIC cxx_std_17)
 set_target_properties(psynet_ui_core PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(psynet_ui_core PRIVATE $<BUILD_INTERFACE:psynet_ui_warnings>)
 
+# Optional, for games without their own clipboard code. It calls Windows, or runs the system's clipboard tools
+add_library(psynet_ui_clipboard STATIC include/psynet_ui/clipboard.h src/clipboard/clipboard.cpp)
+add_library(psynet_ui::clipboard ALIAS psynet_ui_clipboard)
+target_include_directories(psynet_ui_clipboard PUBLIC include)
+target_compile_features(psynet_ui_clipboard PUBLIC cxx_std_17)
+set_target_properties(psynet_ui_clipboard PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(psynet_ui_clipboard PRIVATE $<BUILD_INTERFACE:psynet_ui_warnings>)
+if (WIN32)
+    target_compile_definitions(psynet_ui_clipboard PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_link_libraries(psynet_ui_clipboard PRIVATE user32)
+endif()
+
 if (PSYNET_UI_BUILD_TESTS)
     enable_testing()
-    foreach (name IN ITEMS test_version test_ui_scale)
+    set(tests test_hud_layout test_mode_hud_types test_overlay_mouse test_pad_input test_screen_keyboard test_triangle_recorder
+        test_ui_scale test_version)
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        list(APPEND tests test_clipboard) # it stands in for wl-copy, so your own clipboard isn't touched
+    endif()
+    foreach (name IN LISTS tests)
         add_executable(${name} tests/${name}.cpp)
         target_link_libraries(${name} PRIVATE psynet_ui::core psynet_ui_warnings)
         set_target_properties(${name} PROPERTIES CXX_EXTENSIONS OFF)
         add_test(NAME ${name} COMMAND ${name})
     endforeach()
     target_compile_definitions(test_version PRIVATE PSYNET_UI_CMAKE_VERSION="${PROJECT_VERSION}")
+    if (TARGET test_clipboard)
+        target_link_libraries(test_clipboard PRIVATE psynet_ui::clipboard)
+    endif()
+
+    # Each header has to compile by itself, whatever was included before it
+    add_library(header_check OBJECT)
+    foreach (name IN LISTS core_headers ITEMS clipboard)
+        file(CONFIGURE OUTPUT header_check/${name}.cpp CONTENT "#include \"psynet_ui/${name}.h\"\n" @ONLY)
+        target_sources(header_check PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/header_check/${name}.cpp")
+    endforeach()
+    target_link_libraries(header_check PRIVATE psynet_ui::core psynet_ui_warnings)
 endif()
