@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "game_id": "skyline_sample",
+  "display_name": "Skyline Sample",
+  "protocol_version": 1,
+  "max_players": 8,
+  "invite_format": {
+    "scheme": "skyline",
+    "style": "uri_with_fingerprint",
+    "supports_fingerprint": true
+  },
+  "default_theme": "examples/themes/skyline-sample.theme.json",
+  "hosting_options": "examples/hosting/demo-game.hosting-options.json",
+  "safe_zones": [
+    {
+      "kind": "bottom_left_hud",
+      "x": 0.0,
+      "y": 0.6667,
+      "w": 0.16,
+      "h": 0.3333
+    },
+    {
+      "kind": "bottom_right_hud",
+      "x": 0.72,
+      "y": 0.72,
+      "w": 0.28,
+      "h": 0.28
+    }
+  ],
+  "default_keys": {
+    "quick_menu": "F2",
+    "chat": "F3",
+    "invite": "F4",
+    "roster": "Tab"
+  },
+  "features": {
+    "lobby_browser": true,
+    "host_panel": true,
+    "quick_menu": true,
+    "rules_viewer": true,
+    "chat": true,
+    "slash_commands": true,
+    "radar": true,
+    "roster": true,
+    "controller_keyboard": true,
+    "theme_settings": true
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "game_id": "skyline_sample",
+  "protocol_version": 1,
+  "action": "host",
+  "created_at_unix": 1767225600,
+  "ttl_seconds": 300,
+  "server": "play.example.org:27015",
+  "room_code": "SKY-482",
+  "room_name": "Skyline Weekend Patrol",
+  "mode_id": "coop",
+  "world_id": "station_hub",
+  "rules": {
+    "friendly_fire": false,
+    "weather_mode": "clear"
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/coreydwillis/psynet-ui/schemas/overlay-manifest.schema.json",
+  "title": "PsyNet UI Overlay Manifest",
+  "description": "Describes a game's multiplayer overlay identity, theme, safe zones, default keys, features, and limits.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schemaVersion",
+    "game_id",
+    "display_name",
+    "protocol_version",
+    "max_players"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "game_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,31}$"
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "protocol_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_players": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+    },
+    "invite_format": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "uri_with_fingerprint",
+            "code_at_server",
+            "code_only"
+          ]
+        },
+        "supports_fingerprint": {
+          "type": "boolean"
+        }
+      }
+    },
+    "default_theme": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "hosting_options": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "safe_zones": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "kind",
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "bottom_left_hud",
+              "bottom_right_hud",
+              "custom"
+            ]
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "w": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "h": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "default_keys": {
+      "type": "object",
+      "maxProperties": 32,
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      }
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "lobby_browser": { "type": "boolean" },
+        "host_panel": { "type": "boolean" },
+        "quick_menu": { "type": "boolean" },
+        "rules_viewer": { "type": "boolean" },
+        "chat": { "type": "boolean" },
+        "slash_commands": { "type": "boolean" },
+        "radar": { "type": "boolean" },
+        "roster": { "type": "boolean" },
+        "controller_keyboard": { "type": "boolean" },
+        "theme_settings": { "type": "boolean" }
+      }
+    }
+  }
+}

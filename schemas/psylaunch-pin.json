@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "source": "coreydwillis/Psylaunch",
+  "commit": "fcc7f6297029c64b2329a9a5dbf95b3efa62df67",
+  "files": [
+    {
+      "local": "schemas/hosting-options.schema.json",
+      "upstream": "schemas/hosting-options.schema.json",
+      "sha256": "ce4d9b892659c70631cf3e7ae12f91b97e4fb0baa98ec44c6287709eb4d3d636"
+    },
+    {
+      "local": "examples/hosting/demo-game.hosting-options.json",
+      "upstream": "demo-game/hosting-options.json",
+      "sha256": "4865e92d892df863bc2cfb4f2676130d7d4788b8f76c9a1486b6d0fd9693fade"
+    },
+    {
+      "local": "examples/hosting/stress-strings.hosting-options.json",
+      "upstream": "tests/fixtures/stress-strings/hosting-options.json",
+      "sha256": "07806ebfa3999665a495ce8a89007ce3ab91f912797547d0613cf49245370b38"
+    }
+  ]
+}

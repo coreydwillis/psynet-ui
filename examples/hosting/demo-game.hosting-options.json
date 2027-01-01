@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "groups": [
+    { "id": "match", "titleKey": "hosting.group.match" }
+  ],
+  "modes": [
+    { "id": "coop", "nameKey": "hosting.mode.coop.name", "helpKey": "hosting.mode.coop.help", "picksWorld": true },
+    { "id": "time_trial", "nameKey": "hosting.mode.time_trial.name", "helpKey": "hosting.mode.time_trial.help", "picksWorld": true }
+  ],
+  "worlds": [
+    { "id": "station_hub", "nameKey": "hosting.world.station_hub", "groupKey": "hosting.group.match" },
+    { "id": "cloud_deck", "nameKey": "hosting.world.cloud_deck", "groupKey": "hosting.group.match" }
+  ],
+  "rules": [
+    {
+      "key": "friendly_fire",
+      "labelKey": "hosting.rule.friendly_fire",
+      "groupKey": "hosting.group.match",
+      "type": "toggle",
+      "default": false,
+      "modes": ["coop"]
+    },
+    {
+      "key": "round_seconds",
+      "labelKey": "hosting.rule.round_seconds",
+      "groupKey": "hosting.group.match",
+      "type": "number",
+      "default": 180,
+      "min": 60,
+      "max": 300,
+      "whole": true,
+      "choices": [
+        { "value": 60, "labelKey": "hosting.rule.round_60" },
+        { "value": 180, "labelKey": "hosting.rule.round_180" }
+      ],
+      "modes": ["time_trial"]
+    },
+    {
+      "key": "weather_mode",
+      "labelKey": "hosting.rule.weather",
+      "groupKey": "hosting.group.match",
+      "type": "choice",
+      "default": "clear",
+      "choices": [
+        { "value": "clear", "labelKey": "hosting.rule.weather.clear" },
+        {
+          "value": "volumetric",
+          "labelKey": "hosting.rule.weather.volumetric",
+          "platforms": ["windows", "linux"],
+          "platformReason": "Requires desktop shader path in the sample fixture."
+        }
+      ]
+    }
+  ]
+}
