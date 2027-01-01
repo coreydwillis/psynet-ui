@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/coreydwillis/psynet-ui/schemas/psynet-status.schema.json",
+  "title": "PsyNet Session Status (Provisional v1)",
+  "description": "Provisional game-to-launcher status file aligned with Psylaunch#31. Must never contain passwords or secrets.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schemaVersion",
+    "game_id",
+    "state",
+    "players",
+    "max_players",
+    "updated_at_unix"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "game_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,31}$"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "disconnected",
+        "connecting",
+        "connected",
+        "failed"
+      ]
+    },
+    "room_code": {
+      "type": "string",
+      "maxLength": 32
+    },
+    "players": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_players": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "error_code": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "updated_at_unix": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

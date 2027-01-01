@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "groups": [
+    { "id": "match", "titleKey": "hosting.group.match" }
+  ],
+  "modes": [
+    { "id": "coop", "nameKey": "hosting.mode.coop.name", "helpKey": "hosting.mode.coop.help", "picksWorld": true }
+  ],
+  "worlds": [
+    { "id": "hub", "nameKey": "hosting.world.hub", "groupKey": "hosting.group.match" }
+  ],
+  "rules": [
+    {
+      "key": "friendly_fire",
+      "labelKey": "hosting.rule.friendly",
+      "groupKey": "hosting.group.match",
+      "type": "toggle",
+      "default": false,
+      "modes": ["coop"]
+    }
+  ]
+}

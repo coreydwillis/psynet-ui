@@ -273,6 +273,52 @@ def check_themes():
     return problems
 
 
+def check_json_and_pins():
+    import hashlib
+
+    problems = 0
+    secret_needles = ("password", "passwd", "secret", "token", "passphrase", "auth_key", "api_key")
+    json_paths = sorted(ROOT.glob("schemas/*.json")) + sorted(ROOT.glob("examples/**/*.json"))
+    for path in json_paths:
+        rel = path.relative_to(ROOT).as_posix()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            print(f"{rel}: invalid JSON: {exc}")
+            problems += 1
+            continue
+        if rel.startswith("examples/session/") and isinstance(data, dict):
+            for key in data:
+                low = key.lower()
+                if any(needle in low for needle in secret_needles):
+                    print(f"{rel}: forbidden secret key '{key}'")
+                    problems += 1
+            rules = data.get("rules")
+            if isinstance(rules, dict):
+                for key in rules:
+                    low = key.lower()
+                    if any(needle in low for needle in secret_needles):
+                        print(f"{rel}: forbidden secret key 'rules.{key}'")
+                        problems += 1
+
+    pin_path = ROOT / "schemas" / "psylaunch-pin.json"
+    if pin_path.is_file():
+        pin = json.loads(pin_path.read_text(encoding="utf-8"))
+        for entry in pin.get("files", []):
+            local_rel = entry.get("local", "")
+            expected = entry.get("sha256", "")
+            local_file = ROOT / local_rel
+            if not local_file.is_file():
+                print(f"{local_rel}: missing pinned Psylaunch file")
+                problems += 1
+                continue
+            actual = hashlib.sha256(local_file.read_bytes()).hexdigest()
+            if actual != expected:
+                print(f"{local_rel}: SHA-256 mismatch against schemas/psylaunch-pin.json")
+                problems += 1
+    return problems
+
+
 def main():
     problems = 0
     names = files()
@@ -289,6 +335,7 @@ def main():
             print(f"{name}:{number}: {problem}")
             problems += 1
     problems += check_themes()
+    problems += check_json_and_pins()
     print(f"Checked {len(names)} files, {problems} problem(s)")
     return 1 if problems else 0
 

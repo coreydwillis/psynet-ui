@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/coreydwillis/Psylaunch/schemas/hosting-options.schema.json",
+  "title": "Psylaunch Hosting Options",
+  "description": "Defines game modes, worlds, and mode-filtered rules for the optional in_game_lobby Hosting tab.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "modes",
+    "worlds",
+    "rules"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/group"
+      }
+    },
+    "modes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/mode"
+      }
+    },
+    "worlds": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/world"
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    }
+  },
+  "$defs": {
+    "stringKey": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.]*$"
+    },
+    "platformList": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "windows",
+          "macos",
+          "linux"
+        ]
+      }
+    },
+    "environmentList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "native",
+          "flatpak",
+          "steam_deck"
+        ]
+      }
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "titleKey"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "titleKey": {
+          "$ref": "#/$defs/stringKey"
+        }
+      }
+    },
+    "mode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "nameKey"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,24}$"
+        },
+        "nameKey": {
+          "$ref": "#/$defs/stringKey"
+        },
+        "helpKey": {
+          "$ref": "#/$defs/stringKey"
+        },
+        "picksWorld": {
+          "type": "boolean"
+        }
+      }
+    },
+    "world": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "nameKey"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$"
+        },
+        "nameKey": {
+          "$ref": "#/$defs/stringKey"
+        },
+        "groupKey": {
+          "$ref": "#/$defs/stringKey"
+        }
+      }
+    },
+    "ruleChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "labelKey"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "labelKey": {
+          "$ref": "#/$defs/stringKey"
+        },
+        "platforms": {
+          "$ref": "#/$defs/platformList"
+        },
+        "environments": {
+          "$ref": "#/$defs/environmentList"
+        },
+        "platformReason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "if": {
+        "required": [
+          "platforms"
+        ],
+        "properties": {
+          "platforms": {
+            "maxItems": 2
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "platformReason"
+        ]
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "labelKey",
+        "type",
+        "default"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "labelKey": {
+          "$ref": "#/$defs/stringKey"
+        },
+        "helpKey": {
+          "$ref": "#/$defs/stringKey"
+        },
+        "groupKey": {
+          "$ref": "#/$defs/stringKey"
+        },
+        "type": {
+          "enum": [
+            "toggle",
+            "choice",
+            "number",
+            "text"
+          ]
+        },
+        "default": {
+          "type": [
+            "boolean",
+            "number",
+            "string"
+          ]
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "whole": {
+          "type": "boolean"
+        },
+        "choices": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/ruleChoice"
+          }
+        },
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,24}$"
+          }
+        },
+        "platforms": {
+          "$ref": "#/$defs/platformList"
+        },
+        "environments": {
+          "$ref": "#/$defs/environmentList"
+        },
+        "platformReason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "if": {
+        "required": [
+          "platforms"
+        ],
+        "properties": {
+          "platforms": {
+            "maxItems": 2
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "platformReason"
+        ]
+      }
+    }
+  }
+}

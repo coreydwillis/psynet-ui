@@ -16,10 +16,12 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | :--- | :--- | :--- |
 | Build, docs and CI | [#27](https://github.com/coreydwillis/psynet-ui/pull/27) | Merged |
 | Headers moved from Brain Tumbler | [#28](https://github.com/coreydwillis/psynet-ui/pull/28) | Merged |
-| Draw list, themes, panels and sample pictures | [#29](https://github.com/coreydwillis/psynet-ui/pull/29), by Antigravity | In review. This is the version to keep |
+| Draw list, themes, panels and sample pictures | [#29](https://github.com/coreydwillis/psynet-ui/pull/29), by Antigravity | Merged (`33af30a`) |
+| Structured message/status/row kinds and host interface (`#3`, `#8`) | [#31](https://github.com/coreydwillis/psynet-ui/pull/31), by Antigravity | Merged (`9445f0e`) |
+| Overlay manifest, pinned `hosting-options.json`, provisional session/status files (`#4`) | Branch `feat/manifest-hosting-session`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
-## Findings on #29
+## Findings Carried Forward from #29
 
 Tested at `d13f526`. The details are in [this comment](https://github.com/coreydwillis/psynet-ui/pull/29#issuecomment-8270670403).
 
@@ -37,16 +39,18 @@ To change the golden files on that branch, run `test_status_messages --update` a
 ## Decisions
 
 - **Messages have a kind that the game sets.** Never guess it from the text. "Sam: I am shopping" isn't someone joining, and names and translations break any guess ([#8](https://github.com/coreydwillis/psynet-ui/issues/8)).
-- **Time is an input.** Layout never reads a clock, so the same input gives the same draw list.
+- **Time is an input.** Layout and session validation never read a clock, so the same input gives the same output.
 - **Layout only asks a font for widths.** The font and colors on `core/draw-list` are stand-ins for [#6](https://github.com/coreydwillis/psynet-ui/issues/6) and [#5](https://github.com/coreydwillis/psynet-ui/issues/5).
 - **`RadarBlip` leaves `dist_meters` out of its comparison on purpose.** In Brain Tumbler nothing draws it. It only builds the radar's text, which is compared.
-- **The function pointer casts in `triangle_recorder.h` stayed as they were in #28.** They pass the strict builds on Linux and macOS. #29 changes them.
+- **Hosting options reuse Psylaunch's schema verbatim.** `schemas/hosting-options.schema.json` and the two example fixtures are pinned from `coreydwillis/Psylaunch` at `fcc7f62` in `schemas/psylaunch-pin.json`. `tools/check_psylaunch_schema.py` verifies SHA-256 checksums offline and checks upstream drift in CI.
+- **Passwords never appear in `psynet-session.json` or `psynet-status.json`.** Parsers reject forbidden secret keys at top level and inside `rules`.
 
 ## Things to Know
 
 - `main` needs a pull request, and every review comment must be resolved before it can merge. Copilot reviews each push, and can add comments after the other checks pass.
 - `tests/golden` is compared byte for byte. `.gitattributes` keeps its line endings the same on Windows.
 - Don't use `printf` for numbers in text that's compared. It writes a comma in some languages once a game has set its locale.
+- `write_session_status_file()` writes atomically using a unique same-directory `.tmp.<seq>` file, owner-only permissions where supported by the OS, and `std::filesystem::rename`.
 - `PSYNET_UI_TEST_SYSTEM_CLIPBOARD` replaces what's on your clipboard. It's off unless you turn it on, and CI uses it on Windows and macOS.
 - Brain Tumbler still uses its own copies of the moved headers. Players see no change until [#25](https://github.com/coreydwillis/psynet-ui/issues/25).
 - Brain Tumbler has two overlay layouts, one for Windows and one for OpenGL, and they differ. #2 lists how.
@@ -55,10 +59,11 @@ To change the golden files on that branch, run `test_status_messages --update` a
 
 - The macOS clipboard tool's one-second limit has no test, because the tool paths are fixed in the code.
 - Nothing here has been drawn in a game.
-- For #29, only the status line and messages were tested. The other panels, the theme code and Copilot's open comments weren't.
+- `psynet-session.json` and `psynet-status.json` schemas are provisional until `Psylaunch#31` and `Psylaunch#24` agree on the final contract.
 
 ## Related Articles
 
 - [Project Guidance](../AGENTS.md)
 - [Architecture](architecture.md)
+- [Manifest and Session](manifest-and-session.md)
 - [Theming](theming.md)

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "game_id": "skyline_sample",
+  "state": "connected",
+  "room_code": "SKY-482",
+  "players": 4,
+  "max_players": 8,
+  "updated_at_unix": 1767225615
+}

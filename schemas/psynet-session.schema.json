@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/coreydwillis/psynet-ui/schemas/psynet-session.schema.json",
+  "title": "PsyNet Session Request (Provisional v1)",
+  "description": "Provisional launcher-to-game session handoff aligned with Psylaunch#31 and Psylaunch#24. Must never contain passwords or secrets.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schemaVersion",
+    "game_id",
+    "protocol_version",
+    "action",
+    "created_at_unix"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "game_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,31}$"
+    },
+    "protocol_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "host",
+        "join",
+        "menu"
+      ]
+    },
+    "created_at_unix": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ttl_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400,
+      "default": 300
+    },
+    "server": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "room_code": {
+      "type": "string",
+      "maxLength": 32
+    },
+    "room_name": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "mode_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,24}$"
+    },
+    "world_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,32}$"
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "boolean",
+          "number",
+          "string"
+        ]
+      }
+    }
+  }
+}
