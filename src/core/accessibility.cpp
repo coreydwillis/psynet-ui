@@ -106,6 +106,24 @@ void replace_keyboard_bindings(InputBindings& bindings, UiAction action,
     bindings.keys[idx] = std::move(kept);
 }
 
+std::string read_env_var(const char* name) {
+#if defined(_MSC_VER)
+    char* raw = nullptr;
+    std::size_t len = 0u;
+    if (_dupenv_s(&raw, &len, name) != 0 || raw == nullptr) {
+        return {};
+    }
+    std::string out(raw);
+    std::free(raw);
+    return out;
+#else
+    if (const char* v = std::getenv(name)) {
+        return std::string(v);
+    }
+    return {};
+#endif
+}
+
 } // namespace
 
 int valid_message_duration_sec(int seconds) noexcept {
@@ -119,12 +137,10 @@ bool detect_system_reduced_motion_env(std::string_view env_override) {
     if (!env_override.empty()) {
         return is_truthy_env(env_override);
     }
-    if (const char* v = std::getenv("PSYNET_UI_REDUCED_MOTION")) {
-        if (*v != '\0') return is_truthy_env(v);
-    }
-    if (const char* gtk = std::getenv("GTK_ENABLE_ANIMATIONS")) {
-        if (*gtk != '\0') return is_falsy_env(gtk);
-    }
+    const std::string v = read_env_var("PSYNET_UI_REDUCED_MOTION");
+    if (!v.empty()) return is_truthy_env(v);
+    const std::string gtk = read_env_var("GTK_ENABLE_ANIMATIONS");
+    if (!gtk.empty()) return is_falsy_env(gtk);
     return false;
 }
 
