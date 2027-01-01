@@ -159,6 +159,21 @@ std::string format_action_error(const ActionStatus& st, const StringCatalog& tr,
 
 } // namespace
 
+QuickMenuOptions QuickMenuOptions::single_player() {
+    QuickMenuOptions opts;
+    opts.include_players_row = false;
+    opts.include_rules_row = false;
+    opts.include_invite_rows = false;
+    opts.include_chat_row = false;
+    opts.include_theme_settings_row = true;
+    opts.include_ui_settings_row = true;
+    opts.include_rules_popup_toggle = false;
+    opts.include_leave_row = false;
+    opts.include_host_show_rules_row = false;
+    opts.show_offline_status = false;
+    return opts;
+}
+
 const StringCatalog& QuickMenuController::effective_strings() const {
     return strings_ ? *strings_ : default_english_catalog();
 }
@@ -1100,8 +1115,13 @@ OverlayFrameState QuickMenuController::build_frame(const OverlayHostSnapshot& sn
     frame.modal_open_sec = 1.0f;
     frame.fps = snapshot.hud.fps;
     frame.status_state = to_status_state(snapshot.session.connection);
-    frame.status_line = snapshot.hud.status_text.empty() ? format_status_line(snapshot.session, tr)
-                                                        : snapshot.hud.status_text;
+    if (!snapshot.hud.status_text.empty()) {
+        frame.status_line = snapshot.hud.status_text;
+    } else if (!options_.show_offline_status && snapshot.session.connection == ConnectionState::Disconnected) {
+        frame.status_line.clear();
+    } else {
+        frame.status_line = format_status_line(snapshot.session, tr);
+    }
     frame.toasts = snapshot.hud.toasts;
     frame.mode_panel = snapshot.hud.mode_panel;
     frame.chat_overlay = snapshot.hud.chat;
@@ -1122,7 +1142,7 @@ OverlayFrameState QuickMenuController::build_frame(const OverlayHostSnapshot& sn
 
     if (view_ == QuickMenuView::Tabs) {
         const std::vector<MenuTab> tabs = resolve_tabs(snapshot, rules, bindings);
-        qm.title = tr.get(str_id::kQmenuTitle);
+        qm.title = options_.title_override.empty() ? tr.get(str_id::kQmenuTitle) : options_.title_override;
         if (!tabs.empty()) {
             for (const MenuTab& t : tabs) {
                 qm.tabs.push_back(t.label);

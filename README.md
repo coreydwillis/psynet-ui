@@ -85,6 +85,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [x] [#15](https://github.com/coreydwillis/psynet-ui/issues/15) Untrusted text and passwords
 - [x] [#16](https://github.com/coreydwillis/psynet-ui/issues/16) Translations
 - [ ] [#17](https://github.com/coreydwillis/psynet-ui/issues/17) Accessibility
+- [x] [#39](https://github.com/coreydwillis/psynet-ui/issues/39) Single-player UI and radial selection wheel
 
 ### Phase 3: Backends and Parity
 
@@ -110,6 +111,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [Manifest and Session](docs/manifest-and-session.md)
 - [Quick Menu and Rules Viewer](docs/quick-menu-and-rules.md)
 - [Untrusted Text, Secrets, and Privacy](docs/security-and-privacy.md)
+- [Single-Player UI and Radial Selection Wheel](docs/single-player-and-wheel.md)
 - [Theming](docs/theming.md)
 - [Translations](docs/translations.md)
 - [Security](SECURITY.md)

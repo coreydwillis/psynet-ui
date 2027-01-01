@@ -234,6 +234,15 @@ inline constexpr const char* kQmenuPlayerMuted = "qmenu.player.muted";
 inline constexpr const char* kQmenuPlayerUnmuted = "qmenu.player.unmuted";
 inline constexpr const char* kQmenuPlayerSelfActionDisabled = "qmenu.player.self_action_disabled";
 
+inline constexpr const char* kWheelTitleDefault = "wheel.title.default";
+inline constexpr const char* kWheelCenterCancel = "wheel.center.cancel";
+inline constexpr const char* kWheelCenterMoveToPick = "wheel.center.move_to_pick";
+inline constexpr const char* kWheelStatusEquipped = "wheel.status.equipped";
+inline constexpr const char* kWheelStatusUnavailable = "wheel.status.unavailable";
+inline constexpr const char* kWheelFooterHold = "wheel.footer.hold";
+inline constexpr const char* kWheelFooterToggle = "wheel.footer.toggle";
+inline constexpr const char* kWheelFooterDisabled = "wheel.footer.disabled";
+
 } // namespace str_id
 
 struct StringEntry {

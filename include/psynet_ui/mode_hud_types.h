@@ -289,4 +289,75 @@ struct RulesPopupOverlayState {
     bool operator!=(const RulesPopupOverlayState& o) const { return !(*this == o); }
 };
 
+struct RadialWheelItem {
+    std::string id;
+    std::string label;
+    std::string subtitle;
+    std::string badge;
+    std::string shortcut;
+    MenuRowTone tone = MenuRowTone::None;
+    bool equipped = false;
+    bool disabled = false;
+    std::string disabled_reason;
+    std::string action_id;
+    std::string action_arg;
+
+    bool operator==(const RadialWheelItem& o) const {
+        return id == o.id && label == o.label && subtitle == o.subtitle && badge == o.badge && shortcut == o.shortcut &&
+               tone == o.tone && equipped == o.equipped && disabled == o.disabled &&
+               disabled_reason == o.disabled_reason && action_id == o.action_id && action_arg == o.action_arg;
+    }
+    bool operator!=(const RadialWheelItem& o) const { return !(*this == o); }
+};
+
+struct RadialWheelOverlayState {
+    bool open = false;
+    std::string title;
+    std::string center_subtitle;
+    std::string footer_hint;
+    int selected_index = -1;
+    bool show_scrim = true;
+    bool show_slot_numbers = false;
+    ModeHudAccent accent = ModeHudAccent::Cyan;
+    bool use_custom_accent = false;
+    std::vector<RadialWheelItem> items;
+
+    bool operator==(const RadialWheelOverlayState& o) const {
+        return open == o.open && title == o.title && center_subtitle == o.center_subtitle &&
+               footer_hint == o.footer_hint && selected_index == o.selected_index && show_scrim == o.show_scrim &&
+               show_slot_numbers == o.show_slot_numbers && accent == o.accent &&
+               use_custom_accent == o.use_custom_accent && items == o.items;
+    }
+    bool operator!=(const RadialWheelOverlayState& o) const { return !(*this == o); }
+};
+
+enum class CustomHudAnchor : std::uint8_t {
+    TopLeft = 0,
+    TopRight = 1,
+    BottomLeft = 2,
+    BottomRight = 3,
+};
+
+struct CustomHudPanel {
+    std::string id;
+    bool visible = false;
+    CustomHudAnchor anchor = CustomHudAnchor::BottomRight;
+    ModeHudAccent accent = ModeHudAccent::Cyan;
+    std::string title;
+    std::string subtitle;
+    float progress_fraction = -1.0f; // [0, 1] when active; < 0 hides bar
+    std::string progress_label;
+    std::vector<MenuRow> rows;
+    bool persist_in_photo_mode = false;
+
+    bool operator==(const CustomHudPanel& o) const {
+        return id == o.id && visible == o.visible && anchor == o.anchor && accent == o.accent && title == o.title &&
+               subtitle == o.subtitle &&
+               static_cast<int>(progress_fraction * 100.0f) == static_cast<int>(o.progress_fraction * 100.0f) &&
+               progress_label == o.progress_label && rows == o.rows &&
+               persist_in_photo_mode == o.persist_in_photo_mode;
+    }
+    bool operator!=(const CustomHudPanel& o) const { return !(*this == o); }
+};
+
 } // namespace psynet_ui

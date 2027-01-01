@@ -24,7 +24,8 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | Bundled Liberation Mono font (`stb_truetype`), strict UTF-8, LRU atlas (`#6`) | [#35](https://github.com/coreydwillis/psynet-ui/pull/35), by Antigravity | Merged (`652f7cb`) |
 | Untrusted text sanitizer, invite parser, secrets, privacy, and fuzzing (`#15`) | [#36](https://github.com/coreydwillis/psynet-ui/pull/36), by Antigravity | Merged (`23cdb2b`) |
 | Translated string catalog, Psylaunch `strings.schema.json`, `qps-ploc`, and CI string guard (`#16`) | [#37](https://github.com/coreydwillis/psynet-ui/pull/37), by Antigravity | Merged (`b602896`) |
-| Quick menu, player list/actions, 4-tab rules viewer, and non-interactive rules pop-up (`#12`) | Branch `feat/quick-menu-and-rules`, by Antigravity | In progress |
+| Quick menu, player list/actions, 4-tab rules viewer, and non-interactive rules pop-up (`#12`) | [#38](https://github.com/coreydwillis/psynet-ui/pull/38), by Antigravity | Merged (`dc6bf8f`) |
+| Single-player overlay preset, `CustomHudPanel`, and reusable `RadialWheelController` (`#39`) | Branch `feat/single-player-and-wheel`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings Carried Forward from #29
@@ -54,6 +55,7 @@ To change the golden files on that branch, run `test_status_messages --update` a
 - **Text metrics use `int64_t` 1/64th-pixel units.** `FontAtlas` embeds Liberation Mono 2.1.5 Regular/Bold (SIL OFL 1.1) via `tools/embed_fonts.py` unless built with `-DPSYNET_UI_BUNDLE_FONT=OFF`.
 - **Translations reuse Psylaunch's `schemas/strings.schema.json` verbatim.** `strings/en.strings.json` is embedded at build time by `tools/embed_strings.py` in natural case; themes opt into uppercase labels with `typography.uppercase_labels`. Plurals use suffix keys (`.zero`, `.one`, `.few`, `.many`, `.other`) so the schema stays identical. `tools/check_strings.py` enforces schema, casing, placeholder, `str_id` parity, and zero hardcoded UI copy in core files.
 - **Quick Menu selection tracks stable string IDs, and confirmations cannot be held through.** `QuickMenuController` keeps host rows separated from shared tabs, hides empty tabs, ignores `ActionStatus::message` on invite-copy actions so passwords never appear, and requires releasing `Pick`/`Confirm` for at least one frame after arming before a second press can dispatch. `RulesPopupController` never captures input and hides immediately when any menu opens.
+- **Core UI elements work for single-player as well as multiplayer.** `RadialWheelController` works standalone (no `IOverlayHost`) or with `SelectWheelItem` dispatch; `QuickMenuOptions::single_player()` hides multiplayer rows and the offline status pill; `CustomHudPanel` lets games draw passive corner mini-cards with safe-zone avoidance.
 
 ## Things to Know
 
@@ -81,4 +83,5 @@ To change the golden files on that branch, run `test_status_messages --update` a
 - [Fonts and UTF-8 Text](fonts.md)
 - [Manifest and Session](manifest-and-session.md)
 - [Quick Menu and Rules Viewer](quick-menu-and-rules.md)
+- [Single-Player UI and Radial Selection Wheel](single-player-and-wheel.md)
 - [Theming](theming.md)
