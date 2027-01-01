@@ -426,7 +426,6 @@ void build_gl21_geometry(const DrawList& list, const Theme& theme, FontAtlas& at
         GeometryBuilder b{out_vertices, out_indices, out_batches, {}, list.layout_h,
                           list.ui_scale * dpr, list.ui_scale * dpr};
         const std::size_t evictions_start = atlas.eviction_count();
-        bool shaped_any = false;
         bool evicted_mid_frame = false;
 
         for (const DrawCommand& cmd : list.commands) {
@@ -464,11 +463,10 @@ void build_gl21_geometry(const DrawList& list, const Theme& theme, FontAtlas& at
                 if (cmd.text.empty() || col.a == 0u) break;
                 const float px_size = std::clamp(cmd.font_size * layout_to_px, 6.0f, 128.0f);
                 const ShapedRun run = atlas.shape_text(cmd.text, px_size, cmd.bold);
-                if (shaped_any && atlas.eviction_count() != evictions_start && pass == 0) {
+                if (atlas.eviction_count() != evictions_start && pass == 0) {
                     evicted_mid_frame = true;
                     break;
                 }
-                shaped_any = true;
                 const float inv = 1.0f / layout_to_px;
                 const float origin_x = cmd.rect.x;
                 const float origin_y = cmd.rect.y + static_cast<float>(run.baseline_px) * inv;
@@ -486,8 +484,7 @@ void build_gl21_geometry(const DrawList& list, const Theme& theme, FontAtlas& at
                 };
 
                 if (cmd.shadow) {
-                    Color sc = maybe_linearize(theme.color(ColorToken::SurfaceScrim), linearize_colors);
-                    sc.a = static_cast<std::uint8_t>((static_cast<unsigned>(col.a) * 160u) / 255u);
+                    const Color sc{0u, 0u, 0u, static_cast<std::uint8_t>((static_cast<unsigned>(col.a) * 3u) / 4u)};
                     emit_run(1.0f, 1.0f, sc);
                 }
                 emit_run(0.0f, 0.0f, col);
@@ -577,7 +574,8 @@ struct Gl21Backend::Impl {
             req(gl.tex_coord_pointer, "glTexCoordPointer") &&
             req(gl.color_pointer, "glColorPointer") &&
             req(gl.draw_elements, "glDrawElements") &&
-            req(gl.use_program, "glUseProgram");
+            req(gl.use_program, "glUseProgram") &&
+            req(gl.bind_buffer, "glBindBuffer");
 
         if (!ok) {
             init_failed_logged = true;
@@ -588,7 +586,6 @@ struct Gl21Backend::Impl {
 
         opt(gl.blend_equation, "glBlendEquation");
         opt(gl.active_texture, "glActiveTexture");
-        opt(gl.bind_buffer, "glBindBuffer");
         opt(gl.bind_framebuffer, "glBindFramebuffer");
         extensions_queried = false;
         ready = true;

@@ -47,7 +47,6 @@ constexpr GlEnum kGlTexture2D = 0x0DE1u;
 constexpr GlEnum kGlVertexProgramArb = 0x8620u;
 constexpr GlEnum kGlFragmentProgramArb = 0x8804u;
 constexpr GlEnum kGlFramebufferSrgb = 0x8DB9u;
-constexpr GlEnum kGlModelview = 0x1700u;
 constexpr GlEnum kGlProjection = 0x1701u;
 constexpr GlEnum kGlMatrixMode = 0x0BA0u;
 constexpr GlEnum kGlModelviewMatrix = 0x0BA6u;
