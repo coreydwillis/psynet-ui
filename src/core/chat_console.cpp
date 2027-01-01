@@ -442,13 +442,16 @@ void ChatController::push_system_message(const std::string& text, MessageKind ki
     push_entry_bounded(std::move(entry));
 }
 
-std::vector<HudToast> ChatController::active_toasts(float current_time_sec, std::size_t max_count) const {
+std::vector<HudToast> ChatController::active_toasts(float current_time_sec, std::size_t max_count,
+                                                    float duration_override_sec) const {
     std::vector<HudToast> out;
     if (max_count == 0u) return out;
     const float now = std::isfinite(current_time_sec) ? current_time_sec : 0.0f;
+    const bool has_override = std::isfinite(duration_override_sec) && duration_override_sec > 0.01f;
     for (auto it = messages_.rbegin(); it != messages_.rend() && out.size() < max_count; ++it) {
         if (!it->show_as_toast) continue;
-        const float dur = it->duration_sec > 0.01f ? it->duration_sec : 10.0f;
+        const float dur = has_override ? duration_override_sec
+                                       : (it->duration_sec > 0.01f ? it->duration_sec : 10.0f);
         const float age = std::max(0.0f, now - it->timestamp_sec);
         if (age >= dur) continue;
         HudToast t;

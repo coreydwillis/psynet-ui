@@ -1,6 +1,7 @@
 #include "check.h"
 
 #include "psynet_ui/accessibility.h"
+#include "psynet_ui/chat_console.h"
 #include "psynet_ui/draw_list.h"
 #include "psynet_ui/host_interface.h"
 #include "psynet_ui/hud_controller.h"
@@ -382,10 +383,12 @@ void test_message_duration_and_recent_messages() {
     const OverlayFrameState alive_frame = hud.build_frame(snap, 1280, 720, 100, 15.0f);
     CHECK(alive_frame.toasts.size() == 2u);
 
-    // At t = 21s, local toast expires, but recent messages still hold it.
+    // Repeated build_frame with the same snapshot does not duplicate the recent message.
+    (void)hud.build_frame(snap, 1280, 720, 100, 15.5f);
+    // At t = 21s, local toast expires, but recent messages still hold both local and snapshot toasts.
     hud.prune_expired(21.0f);
     CHECK(hud.toast_count() == 0u);
-    CHECK(hud.recent_messages().size() == 1u);
+    CHECK(hud.recent_messages().size() == 2u);
 
     // Empty state page.
     HudController empty_hud;
@@ -744,6 +747,111 @@ void test_theme_settings_accessibility_tab_and_persistence() {
     CHECK(ctrl.accessibility().one_handed == OneHandedPreset::Standard);
 }
 
+void test_copilot_review_regressions() {
+    // 1. Danger tone without risky=true is announced in plain-text focus descriptions.
+    MenuRow danger_only;
+    danger_only.id = "danger_only";
+    danger_only.label = "Delete save";
+    danger_only.tone = MenuRowTone::Danger;
+    danger_only.risky = false;
+    const std::string danger_desc = describe_menu_row_plain_text(danger_only, 0, 1);
+    CHECK(danger_desc.find("risky") != std::string::npos);
+
+    // 2 & 3. Chat toast duration override extends 10s chat toasts to 20s and deduplicates recent/announcer entries.
+    ChatController chat;
+    chat.push_system_message("Chat hello", MessageKind::Info, 0.0f, true);
+    HudController hud;
+    AccessibilityAnnouncer ann;
+    hud.set_announcer(&ann);
+    hud.set_message_duration_sec(20.0f);
+    OverlayHostSnapshot snap;
+    snap.hud.toasts.push_back(make_toast("Snap hello", MessageKind::Alert, 0.0f, 10.0f));
+    const OverlayFrameState f1 = hud.build_frame(snap, 1280, 720, 100, 15.0f, false, &chat);
+    CHECK(f1.toasts.size() == 2u);
+    CHECK(hud.recent_messages().size() == 2u);
+    CHECK(ann.pending_count() == 2u);
+    // Repeated build_frame with advancing time must not duplicate either toast.
+    const OverlayFrameState f2 = hud.build_frame(snap, 1280, 720, 100, 15.5f, false, &chat);
+    CHECK(f2.toasts.size() == 2u);
+    CHECK(hud.recent_messages().size() == 2u);
+    CHECK(ann.pending_count() == 2u);
+
+    // Clearing the snapshot toast and showing it again later records it once more.
+    OverlayHostSnapshot empty_snap;
+    (void)hud.build_frame(empty_snap, 1280, 720, 100, 16.0f, false, &chat);
+    (void)hud.build_frame(snap, 1280, 720, 100, 16.5f, false, &chat);
+    CHECK(hud.recent_messages().size() == 3u);
+
+    // 4. Reduced motion omits shrinking toast progress bar so advancing toast.age_sec yields identical draw lists.
+    OverlayFrameState t_early;
+    t_early.screen_w = 1280;
+    t_early.screen_h = 720;
+    t_early.accessibility.reduced_motion = true;
+    t_early.toasts.push_back(make_toast("Static toast", MessageKind::Info, 0.5f, 10.0f));
+    OverlayFrameState t_late = t_early;
+    t_late.toasts.front().age_sec = 5.0f;
+    CHECK(format_draw_list(build_overlay_draw_list(t_early, default_theme())) ==
+          format_draw_list(build_overlay_draw_list(t_late, default_theme())));
+
+    // 5. Pills preserve danger and unavailable cues alongside value_text.
+    OverlayFrameState pill_frame;
+    pill_frame.screen_w = 1280;
+    pill_frame.screen_h = 720;
+    pill_frame.quick_menu.open = true;
+    pill_frame.quick_menu.title = "Pills";
+    MenuRow danger_val;
+    danger_val.id = "dv";
+    danger_val.label = "Fire mode";
+    danger_val.value_text = "On";
+    danger_val.tone = MenuRowTone::Danger;
+    MenuRow dis_val;
+    dis_val.id = "xv";
+    dis_val.label = "Locked mode";
+    dis_val.value_text = "Off";
+    dis_val.disabled = true;
+    pill_frame.quick_menu.rows = {danger_val, dis_val};
+    const DrawList pill_dl = build_overlay_draw_list(pill_frame, default_theme());
+    std::string pill_text;
+    for (const DrawCommand& cmd : pill_dl.commands) {
+        if (cmd.kind == DrawCommandKind::TextRun && cmd.role == "menu_pill") {
+            pill_text += cmd.text;
+            pill_text += '\n';
+        }
+    }
+    CHECK(pill_text.find("[!] On") != std::string::npos);
+    CHECK(pill_text.find("Off | Unavailable") != std::string::npos);
+
+    // 6. High-contrast preset draws hotkey strip and custom panel surfaces at alpha_scale 1.0.
+    OverlayFrameState hc_frame;
+    hc_frame.screen_w = 1280;
+    hc_frame.screen_h = 720;
+    hc_frame.accessibility.high_visibility_focus = true;
+    hc_frame.mode_panel.visible = true;
+    hc_frame.mode_panel.hotkey_strip = "F2 Menu";
+    CustomHudPanel cp;
+    cp.id = "cp";
+    cp.visible = true;
+    cp.title = "Stats";
+    cp.subtitle = "Solid";
+    hc_frame.custom_panels.push_back(cp);
+    const DrawList hc_dl = build_overlay_draw_list(hc_frame, high_contrast_theme());
+    bool saw_hotkey = false;
+    bool saw_custom = false;
+    for (const DrawCommand& cmd : hc_dl.commands) {
+        if (cmd.kind == DrawCommandKind::FillRect && cmd.role == "hotkey_strip") {
+            saw_hotkey = true;
+            CHECK(std::fabs(cmd.color.alpha_scale - 1.0f) < 0.001f);
+        }
+        if (cmd.kind == DrawCommandKind::FillRect && cmd.role == "custom_panel" &&
+            (cmd.color.token == ColorToken::SurfacePanel || cmd.color.token == ColorToken::SurfaceHeader ||
+             cmd.color.token == ColorToken::SurfaceCard)) {
+            saw_custom = true;
+            CHECK(std::fabs(cmd.color.alpha_scale - 1.0f) < 0.001f);
+        }
+    }
+    CHECK(saw_hotkey && saw_custom);
+}
+
 } // namespace
 
 int main() {
@@ -757,5 +865,6 @@ int main() {
     test_announcer_and_plain_text();
     test_one_handed_bindings_and_help();
     test_theme_settings_accessibility_tab_and_persistence();
+    test_copilot_review_regressions();
     return failures == 0 ? 0 : 1;
 }

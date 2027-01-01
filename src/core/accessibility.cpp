@@ -256,7 +256,7 @@ std::string describe_menu_row_plain_text(const MenuRow& row, int index, int tota
     append_part(out, row.label, sep);
     append_part(out, row.value_text, sep);
     if (row.confirming) append_part(out, tr.get(str_id::kA11yStateConfirming), sep);
-    if (row.risky) append_part(out, tr.get(str_id::kA11yStateRisky), sep);
+    if (row.risky || row.tone == MenuRowTone::Danger) append_part(out, tr.get(str_id::kA11yStateRisky), sep);
     if (row.disabled) append_part(out, tr.get(str_id::kA11yStateUnavailable), sep);
     if (total > 0 && index >= 0 && index < total) {
         append_part(out,

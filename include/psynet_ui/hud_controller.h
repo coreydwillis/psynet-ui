@@ -82,7 +82,7 @@ public:
 
     void record_recent_message(const HudToast& toast, float time_sec);
     const std::deque<RecentMessageEntry>& recent_messages() const noexcept { return recent_messages_; }
-    void clear_recent_messages() noexcept { recent_messages_.clear(); }
+    void clear_recent_messages() noexcept;
 
     QuickMenuOverlayState build_recent_messages_page(
         int selected_index = 0, const InputBindings& bindings = InputBindings::default_bindings(),
@@ -108,7 +108,13 @@ private:
         float created_sec = 0.0f;
     };
 
+    struct SeenChatToast {
+        std::string key;
+        float created_sec = 0.0f;
+    };
+
     const StringCatalog& effective_strings() const;
+    void record_recent_internal(const HudToast& toast, float time_sec) const;
     std::string build_status_line(const OverlayHostSnapshot& snapshot, const StringCatalog& tr) const;
     void build_roster_lines(const SessionSnapshot& session, const std::string& roster_title, const StringCatalog& tr,
                             const ChatController* chat, std::vector<std::string>& out_lines,
@@ -122,7 +128,9 @@ private:
     bool roster_open_ = false;
     bool prev_roster_held_ = false;
     std::deque<StoredToast> local_toasts_;
-    std::deque<RecentMessageEntry> recent_messages_;
+    mutable std::deque<RecentMessageEntry> recent_messages_;
+    mutable std::vector<std::string> last_snapshot_toast_keys_;
+    mutable std::deque<SeenChatToast> seen_chat_toasts_;
 };
 
 } // namespace psynet_ui

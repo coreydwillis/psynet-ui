@@ -21,10 +21,25 @@ bool id_in_list(const std::vector<std::string>& list, const std::string& id) {
     return std::find(list.begin(), list.end(), id) != list.end();
 }
 
+std::string make_toast_key(const HudToast& t) {
+    return std::to_string(static_cast<int>(t.kind)) + "\x1f" + sanitize_player_name(t.sender) + "\x1f" +
+           sanitize_untrusted_message(t.text);
+}
+
+bool key_in_vec(const std::vector<std::string>& vec, const std::string& key) {
+    return std::find(vec.begin(), vec.end(), key) != vec.end();
+}
+
 } // namespace
 
 const StringCatalog& HudController::effective_strings() const {
     return strings_ ? *strings_ : default_english_catalog();
+}
+
+void HudController::clear_recent_messages() noexcept {
+    recent_messages_.clear();
+    last_snapshot_toast_keys_.clear();
+    seen_chat_toasts_.clear();
 }
 
 void HudController::handle_input(const InputFrame& frame, bool suppress_toggle, const InputBindings& bindings) {
@@ -46,7 +61,7 @@ void HudController::set_message_duration_sec(float sec) noexcept {
     custom_message_duration_ = true;
 }
 
-void HudController::record_recent_message(const HudToast& toast, float time_sec) {
+void HudController::record_recent_internal(const HudToast& toast, float time_sec) const {
     const std::string clean = sanitize_untrusted_message(toast.text);
     if (clean.empty()) return;
     RecentMessageEntry entry;
@@ -67,6 +82,10 @@ void HudController::record_recent_message(const HudToast& toast, float time_sec)
         announcer_->push(AnnouncementKind::Message, prio,
                          describe_toast_plain_text(recent_messages_.back().toast, &effective_strings()));
     }
+}
+
+void HudController::record_recent_message(const HudToast& toast, float time_sec) {
+    record_recent_internal(toast, time_sec);
 }
 
 QuickMenuOverlayState HudController::build_recent_messages_page(int selected_index, const InputBindings& bindings,
@@ -256,22 +275,50 @@ OverlayFrameState HudController::build_frame(const OverlayHostSnapshot& snapshot
         const std::size_t max_toast_count = visibility_.compact ? 2u : 6u;
         std::vector<HudToast> merged;
         merged.reserve(snapshot.hud.toasts.size() + local_toasts_.size() + max_toast_count);
+        std::vector<std::string> curr_snap_keys;
+        curr_snap_keys.reserve(snapshot.hud.toasts.size());
         for (const HudToast& t : snapshot.hud.toasts) {
             const float dur = custom_message_duration_ ? message_duration_sec_
                                                        : (t.duration_sec > 0.01f ? t.duration_sec : 10.0f);
             if (t.age_sec < dur) {
                 HudToast copy = t;
                 copy.duration_sec = dur;
+                const std::string key = make_toast_key(copy);
+                if (!key.empty()) {
+                    curr_snap_keys.push_back(key);
+                    if (!key_in_vec(last_snapshot_toast_keys_, key)) {
+                        record_recent_internal(copy, frame.time_sec - copy.age_sec);
+                    }
+                }
                 merged.push_back(std::move(copy));
             }
         }
+        last_snapshot_toast_keys_ = std::move(curr_snap_keys);
         if (chat != nullptr) {
-            const std::vector<HudToast> chat_toasts = chat->active_toasts(frame.time_sec, max_toast_count);
+            const float dur_override = custom_message_duration_ ? message_duration_sec_ : -1.0f;
+            const std::vector<HudToast> chat_toasts =
+                chat->active_toasts(frame.time_sec, max_toast_count, dur_override);
             for (const HudToast& t : chat_toasts) {
                 const float dur = custom_message_duration_ ? message_duration_sec_ : t.duration_sec;
                 if (t.age_sec < dur) {
                     HudToast copy = t;
                     copy.duration_sec = dur;
+                    const std::string key = make_toast_key(copy);
+                    const float created = frame.time_sec - copy.age_sec;
+                    bool already_seen = false;
+                    for (const SeenChatToast& seen : seen_chat_toasts_) {
+                        if (seen.key == key && std::fabs(seen.created_sec - created) < 0.5f) {
+                            already_seen = true;
+                            break;
+                        }
+                    }
+                    if (!already_seen && !key.empty()) {
+                        seen_chat_toasts_.push_back(SeenChatToast{key, created});
+                        while (seen_chat_toasts_.size() > kMaxRecentMessages * 2u) {
+                            seen_chat_toasts_.pop_front();
+                        }
+                        record_recent_internal(copy, created);
+                    }
                     merged.push_back(std::move(copy));
                 }
             }

@@ -211,6 +211,11 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
     const bool reduced_motion = state.accessibility.reduced_motion || is_reduced_motion_theme(theme);
     const bool force_bold = theme.typography.bold_text || state.accessibility.bold_text;
     const bool focus_ring = state.accessibility.high_visibility_focus || (bw >= 2.0f);
+    const bool opaque_surfaces = state.accessibility.high_visibility_focus ||
+                                 (theme.color(ColorToken::SurfacePanel).a == 255u &&
+                                  theme.color(ColorToken::SurfaceCard).a == 255u &&
+                                  theme.color(ColorToken::SurfaceHeader).a == 255u &&
+                                  theme.color(ColorToken::SurfaceInput).a == 255u);
     const float a11y_text_scale = std::clamp(state.accessibility.text_scale, 0.75f, 2.0f);
     struct ForceBoldMeasurerCtx {
         const TextMeasurer* base = nullptr;
@@ -467,7 +472,10 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         list.fill_rect(trect, ColorToken::SurfaceCard, alpha, "toast");
         list.outline_rect(trect, bw, ColorToken::BorderSubtle, alpha, "toast");
         list.fill_rect(Rect{trect.x, trect.y, std::min(3.0f, trect.w), trect.h}, tok, alpha, "toast");
-        list.fill_rect(Rect{trect.x, trect.bottom() - 2.0f, trect.w * life_frac, 2.0f}, tok, 0.72f * alpha, "toast");
+        if (!reduced_motion) {
+            list.fill_rect(Rect{trect.x, trect.bottom() - 2.0f, trect.w * life_frac, 2.0f}, tok, 0.72f * alpha,
+                           "toast");
+        }
         draw_text_a11y(list,
                           Rect{trect.x + pad * 0.85f + 3.0f, trect.y + pad * 0.3f,
                                std::max(0.0f, trect.w - pad * 1.6f - 3.0f), small_lh},
@@ -532,7 +540,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                     const float pill_x = track.x + std::max(bw + 2.0f, (track.w - lbl_w) * 0.5f);
                     const float pill_h = std::max(0.0f, track.h - bw * 2.0f);
                     list.fill_rect(Rect{pill_x, track.y + bw, std::max(0.0f, lbl_w), pill_h},
-                                   ColorToken::SurfaceCard, 0.92f, "mode_card");
+                                   ColorToken::SurfaceCard, opaque_surfaces ? 1.0f : 0.92f, "mode_card");
                     const float text_box_w = std::max(0.0f, lbl_w - 8.0f);
                     const float text_x = pill_x + std::max(4.0f, (lbl_w - std::min(raw_lw, text_box_w)) * 0.5f);
                     const float text_y = track.y + (track.h - small_sz * 0.875f) * 0.5f;
@@ -578,7 +586,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             list.outline_rect(rrect, bw, ColorToken::BorderDefault, 1.0f, "radar");
             list.fill_rect(Rect{rrect.x, rrect.y, rrect.w, std::min(theme.shape.accent_bar_width, rrect.h)}, accent,
                            1.0f, "radar");
-            list.fill_circle(rcx, rcy, rad, 32, ColorToken::SurfaceInput, 0.85f, "radar");
+            list.fill_circle(rcx, rcy, rad, 32, ColorToken::SurfaceInput, opaque_surfaces ? 1.0f : 0.85f, "radar");
             // Forward 90-degree view cone.
             const int cone_segs = 6;
             for (int s = 0; s < cone_segs; ++s) {
@@ -677,7 +685,8 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         list.line(cx, cy + cgap, cx, cy + cgap + clen, 2.0f, ctok, 1.0f, "crosshair");
         if (panel.crosshair_fill > 0.0f) {
             const float f = std::clamp(panel.crosshair_fill, 0.0f, 1.0f);
-            list.fill_rect(Rect{cx - 18.0f, cy + 16.0f, 36.0f, 4.0f}, ColorToken::SurfaceCard, 0.85f, "crosshair");
+            list.fill_rect(Rect{cx - 18.0f, cy + 16.0f, 36.0f, 4.0f}, ColorToken::SurfaceCard,
+                           opaque_surfaces ? 1.0f : 0.85f, "crosshair");
             list.fill_rect(Rect{cx - 18.0f, cy + 16.0f, 36.0f * f, 4.0f}, ctok, 1.0f, "crosshair");
         }
     }
@@ -784,8 +793,9 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             }
             if (!blocked_by_custom_zone && !overlaps_any_rect(hrect, hud_occupied)) {
                 hud_occupied.push_back(hrect);
-                list.fill_rect(hrect, ColorToken::SurfaceCard, 0.94f, "hotkey_strip");
-                list.outline_rect(hrect, bw, ColorToken::BorderDefault, 0.9f, "hotkey_strip");
+                list.fill_rect(hrect, ColorToken::SurfaceCard, opaque_surfaces ? 1.0f : 0.94f, "hotkey_strip");
+                list.outline_rect(hrect, bw, ColorToken::BorderDefault, opaque_surfaces ? 1.0f : 0.9f,
+                                  "hotkey_strip");
                 draw_text_a11y(list, Rect{hrect.x + pad, hrect.y + pad * 0.4f, std::max(0.0f, hrect.w - pad * 2.0f),
                                              small_lh},
                                   strip, small_sz, false, true, ColorToken::TextSecondary, 1.0f, measurer,
@@ -996,15 +1006,20 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         const std::size_t total_items = use_rows ? qmenu.rows.size() : qmenu.items.size();
         auto format_row_pill = [&](const MenuRow& row) -> std::string {
             if (row.confirming) return apply_text_case(tr.get(str_id::kMenuConfirmPill), upper);
+            std::string pill;
             if (!row.value_text.empty()) {
-                return apply_text_case(
-                    row.risky ? tr.format(str_id::kMenuRiskyValue, {{"value", row.value_text}}) : row.value_text,
-                    upper);
+                const bool mark_risky = row.risky || row.tone == MenuRowTone::Danger;
+                pill = mark_risky ? tr.format(str_id::kMenuRiskyValue, {{"value", row.value_text}})
+                                  : row.value_text;
+            } else if (row.risky || row.tone == MenuRowTone::Danger) {
+                pill = tr.get(str_id::kMenuRiskyBadge);
             }
-            if (row.risky) return tr.get(str_id::kMenuRiskyBadge);
-            if (row.disabled) return apply_text_case(tr.get(str_id::kMenuDisabledBadge), upper);
-            if (row.tone == MenuRowTone::Danger) return tr.get(str_id::kMenuRiskyBadge);
-            return {};
+            if (row.disabled) {
+                const std::string unavail = tr.get(str_id::kMenuDisabledBadge);
+                pill = pill.empty() ? unavail
+                                    : tr.format(str_id::kStatusJoin, {{"left", pill}, {"right", unavail}});
+            }
+            return pill.empty() ? pill : apply_text_case(pill, upper);
         };
         auto row_group_header = [&](std::size_t idx) -> std::string {
             std::string raw;
@@ -1458,8 +1473,10 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             const float fh = small_lh + pad * 0.7f;
             const float fy = std::min(vh - fh - kEdgeMargin, wcy + outer_r + 8.0f + gap);
             const Rect frect = clamp_rect(Rect{(vw - fw) * 0.5f, fy, fw, fh}, vw, vh);
-            list.fill_rect(frect, ColorToken::SurfaceCard, 0.94f * modal_t, "radial_footer");
-            list.outline_rect(frect, bw, ColorToken::BorderDefault, 0.9f * modal_t, "radial_footer");
+            list.fill_rect(frect, ColorToken::SurfaceCard, (opaque_surfaces ? 1.0f : 0.94f) * modal_t,
+                           "radial_footer");
+            list.outline_rect(frect, bw, ColorToken::BorderDefault, (opaque_surfaces ? 1.0f : 0.9f) * modal_t,
+                              "radial_footer");
             draw_text_a11y(list, Rect{frect.x + pad, frect.y + pad * 0.35f, std::max(0.0f, frect.w - pad * 2.0f),
                                          small_lh},
                               rw.footer_hint, small_sz, false, true, ColorToken::TextSecondary, modal_t, measurer,
@@ -1783,14 +1800,14 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             hud_occupied.push_back(crect);
 
             const ColorToken c_accent = accent_color_token(cp.accent);
-            draw_framed_panel(list, crect, theme, c_accent, 0.96f, "custom_panel");
+            draw_framed_panel(list, crect, theme, c_accent, opaque_surfaces ? 1.0f : 0.96f, "custom_panel");
             list.push_clip(crect, "custom_panel");
             const float cix = crect.x + pad * 0.75f + bar_w * 0.6f;
             const float ciw = std::max(0.0f, crect.right() - cix - pad * 0.75f);
             float cy = crect.y;
             if (c_hdr_h > 0.0f) {
                 list.fill_rect(Rect{crect.x + bar_w, crect.y + bw, std::max(0.0f, crect.w - bar_w - bw), c_hdr_h},
-                               ColorToken::SurfaceHeader, 0.96f, "custom_panel");
+                               ColorToken::SurfaceHeader, opaque_surfaces ? 1.0f : 0.96f, "custom_panel");
                 list.line(crect.x, crect.y + c_hdr_h, crect.right(), crect.y + c_hdr_h, bw, ColorToken::BorderSubtle,
                           1.0f, "custom_panel");
                 draw_text_a11y(list, Rect{cix, crect.y + pad * 0.25f, ciw, small_lh}, c_title, small_sz, true, true,
@@ -1817,7 +1834,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                     const float lbl_w = std::min(std::max(0.0f, track.w - bw * 2.0f - 4.0f), raw_lw + 10.0f);
                     const float px = track.x + std::max(bw + 2.0f, (track.w - lbl_w) * 0.5f);
                     list.fill_rect(Rect{px, track.y + bw, lbl_w, std::max(0.0f, track.h - bw * 2.0f)},
-                                   ColorToken::SurfaceCard, 0.92f, "custom_panel");
+                                   ColorToken::SurfaceCard, opaque_surfaces ? 1.0f : 0.92f, "custom_panel");
                     draw_text_a11y(list,
                                       Rect{px + 4.0f, track.y + (track.h - tiny_sz * 0.875f) * 0.5f,
                                            std::max(0.0f, lbl_w - 8.0f), small_lh},

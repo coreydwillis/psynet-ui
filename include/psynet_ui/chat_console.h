@@ -183,7 +183,8 @@ public:
 
     void push_system_message(const std::string& text, MessageKind kind, float time_sec, bool show_as_toast = true);
 
-    std::vector<HudToast> active_toasts(float current_time_sec, std::size_t max_count = 6u) const;
+    std::vector<HudToast> active_toasts(float current_time_sec, std::size_t max_count = 6u,
+                                        float duration_override_sec = -1.0f) const;
 
     void sync_action_updates(const OverlayHostSnapshot& snapshot, float time_sec);
 
