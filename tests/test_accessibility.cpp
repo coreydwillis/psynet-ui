@@ -924,6 +924,113 @@ void test_copilot_review_regressions() {
     Theme bad_hdr_accent = high_contrast_theme();
     bad_hdr_accent.set_color(ColorToken::SurfaceHeader, Color{200, 220, 240, 255});
     CHECK(!validate_high_contrast_theme(bad_hdr_accent).empty());
+
+    // 10. Incoming snapshot/chat messages are captured even when toasts are hidden or photo mode is on.
+    HudController hidden_hud;
+    AccessibilityAnnouncer hidden_ann;
+    hidden_hud.set_announcer(&hidden_ann);
+    hidden_hud.set_visibility(HudVisibility::photo_mode_preset());
+    ChatController hidden_chat;
+    hidden_chat.push_system_message("Photo chat", MessageKind::Info, 0.0f, true);
+    OverlayHostSnapshot hidden_snap;
+    hidden_snap.hud.toasts.push_back(make_toast("Photo snap", MessageKind::Alert, 0.0f, 10.0f));
+    const OverlayFrameState photo_frame = hidden_hud.build_frame(hidden_snap, 1280, 720, 100, 1.0f, false, &hidden_chat);
+    CHECK(photo_frame.toasts.empty());
+    CHECK(hidden_hud.recent_messages().size() == 2u);
+    CHECK(hidden_ann.pending_count() == 2u);
+
+    // 11. Simultaneous duplicate snapshot toasts are both ingested once each.
+    HudController dup_hud;
+    OverlayHostSnapshot dup_snap;
+    dup_snap.hud.toasts.push_back(make_toast("Same line", MessageKind::Info, 0.0f, 10.0f));
+    (void)dup_hud.build_frame(dup_snap, 1280, 720, 100, 1.0f);
+    CHECK(dup_hud.recent_messages().size() == 1u);
+    dup_snap.hud.toasts.push_back(make_toast("Same line", MessageKind::Info, 0.0f, 10.0f));
+    (void)dup_hud.build_frame(dup_snap, 1280, 720, 100, 1.5f);
+    CHECK(dup_hud.recent_messages().size() == 2u);
+    (void)dup_hud.build_frame(dup_snap, 1280, 720, 100, 2.0f);
+    CHECK(dup_hud.recent_messages().size() == 2u);
+
+    // 12. Confirming + disabled row keeps both Confirm and Unavailable cues.
+    OverlayFrameState cd_frame;
+    cd_frame.screen_w = 1280;
+    cd_frame.screen_h = 720;
+    cd_frame.quick_menu.open = true;
+    cd_frame.quick_menu.title = "Confirm";
+    MenuRow cd_row;
+    cd_row.id = "cd";
+    cd_row.label = "Action";
+    cd_row.confirming = true;
+    cd_row.disabled = true;
+    cd_frame.quick_menu.rows.push_back(cd_row);
+    const DrawList cd_dl = build_overlay_draw_list(cd_frame, default_theme());
+    std::string cd_text;
+    for (const DrawCommand& cmd : cd_dl.commands) {
+        if (cmd.kind == DrawCommandKind::TextRun && cmd.role == "menu_pill") cd_text += cmd.text;
+    }
+    CHECK(cd_text.find("Confirm | Unavailable") != std::string::npos);
+
+    // 13. Unselected disabled radial item renders an Unavailable badge; rules_popup and custom_panel reuse pill cues.
+    OverlayFrameState cue_frame;
+    cue_frame.screen_w = 1280;
+    cue_frame.screen_h = 720;
+    cue_frame.radial_wheel.open = true;
+    cue_frame.radial_wheel.selected_index = 0;
+    RadialWheelItem active_item;
+    active_item.id = "a";
+    active_item.label = "Sword";
+    RadialWheelItem locked_item;
+    locked_item.id = "b";
+    locked_item.label = "Bow";
+    locked_item.disabled = true;
+    cue_frame.radial_wheel.items = {active_item, locked_item};
+    const DrawList rad_dl = build_overlay_draw_list(cue_frame, default_theme());
+    bool saw_rad_unavail = false;
+    for (const DrawCommand& cmd : rad_dl.commands) {
+        if (cmd.kind == DrawCommandKind::TextRun && cmd.role == "radial_slice_badge" &&
+            cmd.text.find("Unavailable") != std::string::npos) {
+            saw_rad_unavail = true;
+        }
+    }
+    CHECK(saw_rad_unavail);
+
+    OverlayFrameState pc_frame;
+    pc_frame.screen_w = 1280;
+    pc_frame.screen_h = 720;
+    pc_frame.rules_popup.visible = true;
+    pc_frame.rules_popup.title = "Rules";
+    MenuRow r_danger;
+    r_danger.id = "rd";
+    r_danger.label = "Hazard";
+    r_danger.tone = MenuRowTone::Danger;
+    MenuRow r_dis;
+    r_dis.id = "rx";
+    r_dis.label = "Locked";
+    r_dis.disabled = true;
+    pc_frame.rules_popup.rows = {r_danger, r_dis};
+    CustomHudPanel cp_cue;
+    cp_cue.id = "cpc";
+    cp_cue.visible = true;
+    cp_cue.title = "Panel";
+    cp_cue.rows = {r_danger, r_dis};
+    pc_frame.custom_panels.push_back(cp_cue);
+    const DrawList pc_dl = build_overlay_draw_list(pc_frame, default_theme());
+    std::string rp_text, cp_text;
+    for (const DrawCommand& cmd : pc_dl.commands) {
+        if (cmd.kind == DrawCommandKind::TextRun && cmd.role == "rules_popup_row") rp_text += cmd.text + '\n';
+        if (cmd.kind == DrawCommandKind::TextRun && cmd.role == "custom_panel_row") cp_text += cmd.text + '\n';
+    }
+    CHECK(rp_text.find("[!]") != std::string::npos && rp_text.find("Unavailable") != std::string::npos);
+    CHECK(cp_text.find("[!]") != std::string::npos && cp_text.find("Unavailable") != std::string::npos);
+
+    // 14. High-contrast validator checks BorderFocus against SurfaceInput.
+    Theme bad_focus_input = high_contrast_theme();
+    bad_focus_input.set_color(ColorToken::BorderFocus, Color{40, 40, 40, 255});
+    bool saw_focus_input = false;
+    for (const HighContrastIssue& iss : validate_high_contrast_theme(bad_focus_input)) {
+        if (iss.key == "border.focus on surface.input") saw_focus_input = true;
+    }
+    CHECK(saw_focus_input);
 }
 
 } // namespace

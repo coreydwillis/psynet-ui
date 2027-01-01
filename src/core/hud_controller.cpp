@@ -26,10 +26,6 @@ std::string make_toast_key(const HudToast& t) {
            sanitize_untrusted_message(t.text);
 }
 
-bool key_in_vec(const std::vector<std::string>& vec, const std::string& key) {
-    return std::find(vec.begin(), vec.end(), key) != vec.end();
-}
-
 } // namespace
 
 const StringCatalog& HudController::effective_strings() const {
@@ -38,7 +34,7 @@ const StringCatalog& HudController::effective_strings() const {
 
 void HudController::clear_recent_messages() noexcept {
     recent_messages_.clear();
-    last_snapshot_toast_keys_.clear();
+    last_snapshot_toast_counts_.clear();
     seen_chat_toasts_.clear();
 }
 
@@ -271,58 +267,66 @@ OverlayFrameState HudController::build_frame(const OverlayHostSnapshot& snapshot
         frame.status_line = build_status_line(snapshot, tr);
     }
 
-    if (visibility_.show_toasts && !photo) {
-        const std::size_t max_toast_count = visibility_.compact ? 2u : 6u;
-        std::vector<HudToast> merged;
-        merged.reserve(snapshot.hud.toasts.size() + local_toasts_.size() + max_toast_count);
-        std::vector<std::string> curr_snap_keys;
-        curr_snap_keys.reserve(snapshot.hud.toasts.size());
-        for (const HudToast& t : snapshot.hud.toasts) {
-            const float dur = custom_message_duration_ ? message_duration_sec_
-                                                       : (t.duration_sec > 0.01f ? t.duration_sec : 10.0f);
+    // Ingest snapshot and chat messages into history and announcer independently of toast visibility/photo mode.
+    const std::size_t max_toast_count = visibility_.compact ? 2u : 6u;
+    std::vector<HudToast> active_snap_toasts;
+    active_snap_toasts.reserve(snapshot.hud.toasts.size());
+    std::map<std::string, int> curr_snap_counts;
+    for (const HudToast& t : snapshot.hud.toasts) {
+        const float dur = custom_message_duration_ ? message_duration_sec_
+                                                   : (t.duration_sec > 0.01f ? t.duration_sec : 10.0f);
+        if (t.age_sec < dur) {
+            HudToast copy = t;
+            copy.duration_sec = dur;
+            const std::string key = make_toast_key(copy);
+            if (!key.empty()) {
+                const int seen_count = ++curr_snap_counts[key];
+                const auto prev_it = last_snapshot_toast_counts_.find(key);
+                const int prev_count = (prev_it != last_snapshot_toast_counts_.end()) ? prev_it->second : 0;
+                if (seen_count > prev_count) {
+                    record_recent_internal(copy, frame.time_sec - copy.age_sec);
+                }
+            }
+            active_snap_toasts.push_back(std::move(copy));
+        }
+    }
+    last_snapshot_toast_counts_ = std::move(curr_snap_counts);
+    std::vector<HudToast> active_chat_toasts;
+    if (chat != nullptr) {
+        const float dur_override = custom_message_duration_ ? message_duration_sec_ : -1.0f;
+        const std::vector<HudToast> chat_toasts =
+            chat->active_toasts(frame.time_sec, max_toast_count, dur_override);
+        active_chat_toasts.reserve(chat_toasts.size());
+        for (const HudToast& t : chat_toasts) {
+            const float dur = custom_message_duration_ ? message_duration_sec_ : t.duration_sec;
             if (t.age_sec < dur) {
                 HudToast copy = t;
                 copy.duration_sec = dur;
                 const std::string key = make_toast_key(copy);
-                if (!key.empty()) {
-                    curr_snap_keys.push_back(key);
-                    if (!key_in_vec(last_snapshot_toast_keys_, key)) {
-                        record_recent_internal(copy, frame.time_sec - copy.age_sec);
+                const float created = frame.time_sec - copy.age_sec;
+                bool already_seen = false;
+                for (const SeenChatToast& seen : seen_chat_toasts_) {
+                    if (seen.key == key && std::fabs(seen.created_sec - created) < 0.5f) {
+                        already_seen = true;
+                        break;
                     }
                 }
-                merged.push_back(std::move(copy));
-            }
-        }
-        last_snapshot_toast_keys_ = std::move(curr_snap_keys);
-        if (chat != nullptr) {
-            const float dur_override = custom_message_duration_ ? message_duration_sec_ : -1.0f;
-            const std::vector<HudToast> chat_toasts =
-                chat->active_toasts(frame.time_sec, max_toast_count, dur_override);
-            for (const HudToast& t : chat_toasts) {
-                const float dur = custom_message_duration_ ? message_duration_sec_ : t.duration_sec;
-                if (t.age_sec < dur) {
-                    HudToast copy = t;
-                    copy.duration_sec = dur;
-                    const std::string key = make_toast_key(copy);
-                    const float created = frame.time_sec - copy.age_sec;
-                    bool already_seen = false;
-                    for (const SeenChatToast& seen : seen_chat_toasts_) {
-                        if (seen.key == key && std::fabs(seen.created_sec - created) < 0.5f) {
-                            already_seen = true;
-                            break;
-                        }
+                if (!already_seen && !key.empty()) {
+                    seen_chat_toasts_.push_back(SeenChatToast{key, created});
+                    while (seen_chat_toasts_.size() > kMaxRecentMessages * 2u) {
+                        seen_chat_toasts_.pop_front();
                     }
-                    if (!already_seen && !key.empty()) {
-                        seen_chat_toasts_.push_back(SeenChatToast{key, created});
-                        while (seen_chat_toasts_.size() > kMaxRecentMessages * 2u) {
-                            seen_chat_toasts_.pop_front();
-                        }
-                        record_recent_internal(copy, created);
-                    }
-                    merged.push_back(std::move(copy));
+                    record_recent_internal(copy, created);
                 }
+                active_chat_toasts.push_back(std::move(copy));
             }
         }
+    }
+    if (visibility_.show_toasts && !photo) {
+        std::vector<HudToast> merged;
+        merged.reserve(active_snap_toasts.size() + active_chat_toasts.size() + local_toasts_.size());
+        for (HudToast& t : active_snap_toasts) merged.push_back(std::move(t));
+        for (HudToast& t : active_chat_toasts) merged.push_back(std::move(t));
         for (const StoredToast& st : local_toasts_) {
             const float age = std::max(0.0f, frame.time_sec - st.created_sec);
             const float dur = custom_message_duration_ ? message_duration_sec_ : st.toast.duration_sec;

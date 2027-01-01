@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <deque>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -129,7 +130,7 @@ private:
     bool prev_roster_held_ = false;
     std::deque<StoredToast> local_toasts_;
     mutable std::deque<RecentMessageEntry> recent_messages_;
-    mutable std::vector<std::string> last_snapshot_toast_keys_;
+    mutable std::map<std::string, int> last_snapshot_toast_counts_;
     mutable std::deque<SeenChatToast> seen_chat_toasts_;
 };
 

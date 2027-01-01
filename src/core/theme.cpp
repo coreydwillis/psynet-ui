@@ -806,6 +806,7 @@ std::vector<HighContrastIssue> validate_high_contrast_theme(const Theme& theme) 
         {ColorToken::BorderDefault, ColorToken::SurfaceCard, 4.5f},
         {ColorToken::BorderDefault, ColorToken::SurfacePanel, 4.5f},
         {ColorToken::BorderFocus, ColorToken::SurfacePanel, 4.5f},
+        {ColorToken::BorderFocus, ColorToken::SurfaceInput, 4.5f},
         {ColorToken::SelectionIndicator, ColorToken::SurfacePanel, 4.5f},
     };
     const Color black{0, 0, 0, 255};

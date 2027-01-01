@@ -231,6 +231,24 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         draw_clipped_text(out_list, box, text, font_size, bold || force_bold, shadow, token, alpha_scale,
                           eff_measurer, role);
     };
+    auto format_row_pill = [&](const MenuRow& row) -> std::string {
+        std::string pill;
+        if (row.confirming) {
+            pill = tr.get(str_id::kMenuConfirmPill);
+        } else if (!row.value_text.empty()) {
+            const bool mark_risky = row.risky || row.tone == MenuRowTone::Danger;
+            pill = mark_risky ? tr.format(str_id::kMenuRiskyValue, {{"value", row.value_text}})
+                              : row.value_text;
+        } else if (row.risky || row.tone == MenuRowTone::Danger) {
+            pill = tr.get(str_id::kMenuRiskyBadge);
+        }
+        if (row.disabled) {
+            const std::string unavail = tr.get(str_id::kMenuDisabledBadge);
+            pill = pill.empty() ? unavail
+                                : tr.format(str_id::kStatusJoin, {{"left", pill}, {"right", unavail}});
+        }
+        return pill.empty() ? pill : apply_text_case(pill, upper);
+    };
     const float body_sz = std::max(10.0f, theme.typography.base_size * theme.typography.scale * a11y_text_scale);
     const float small_sz = std::max(9.0f, body_sz * 0.84f);
     const float tiny_sz = std::max(8.0f, body_sz * 0.72f);
@@ -1004,23 +1022,6 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
     if (has_menu) {
         const bool use_rows = !qmenu.rows.empty();
         const std::size_t total_items = use_rows ? qmenu.rows.size() : qmenu.items.size();
-        auto format_row_pill = [&](const MenuRow& row) -> std::string {
-            if (row.confirming) return apply_text_case(tr.get(str_id::kMenuConfirmPill), upper);
-            std::string pill;
-            if (!row.value_text.empty()) {
-                const bool mark_risky = row.risky || row.tone == MenuRowTone::Danger;
-                pill = mark_risky ? tr.format(str_id::kMenuRiskyValue, {{"value", row.value_text}})
-                                  : row.value_text;
-            } else if (row.risky || row.tone == MenuRowTone::Danger) {
-                pill = tr.get(str_id::kMenuRiskyBadge);
-            }
-            if (row.disabled) {
-                const std::string unavail = tr.get(str_id::kMenuDisabledBadge);
-                pill = pill.empty() ? unavail
-                                    : tr.format(str_id::kStatusJoin, {{"left", pill}, {"right", unavail}});
-            }
-            return pill.empty() ? pill : apply_text_case(pill, upper);
-        };
         auto row_group_header = [&](std::size_t idx) -> std::string {
             std::string raw;
             if (use_rows) {
@@ -1415,20 +1416,27 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             } else if (rw.show_slot_numbers && i < 9) {
                 item_label = std::to_string(i + 1) + ". " + item_label;
             }
+            std::string eff_badge = item.badge;
+            if (item.disabled) {
+                const std::string unavail = tr.get(str_id::kWheelStatusUnavailable);
+                eff_badge = eff_badge.empty()
+                                ? unavail
+                                : tr.format(str_id::kStatusJoin, {{"left", eff_badge}, {"right", unavail}});
+            }
             const float box_w = std::clamp(outer_r * 0.62f, 44.0f, 132.0f);
-            const float lbl_y = item.badge.empty() ? (ly - small_lh * 0.5f) : (ly - small_lh * 0.85f);
+            const float lbl_y = eff_badge.empty() ? (ly - small_lh * 0.5f) : (ly - small_lh * 0.85f);
             const Rect lbox = clamp_rect(Rect{lx - box_w * 0.5f, lbl_y, box_w, small_lh}, vw, vh);
             const ColorToken lbl_tok = item.disabled ? ColorToken::TextDisabled
                                                      : (sel ? w_accent : ColorToken::TextPrimary);
             draw_text_a11y(list, lbox, item_label, small_sz, sel, true, lbl_tok, modal_t, measurer,
                               "radial_slice_label");
-            if (!item.badge.empty()) {
+            if (!eff_badge.empty()) {
                 const Rect bbox = clamp_rect(Rect{lx - box_w * 0.5f, lbox.bottom(), box_w, tiny_sz + 3.0f}, vw, vh);
                 const ColorToken btok = item.disabled ? ColorToken::TextDisabled
                                                       : (item.tone == MenuRowTone::None
                                                              ? ColorToken::TextSecondary
                                                              : menu_row_tone_color_token(item.tone, false));
-                draw_text_a11y(list, bbox, item.badge, tiny_sz, true, true, btok, modal_t, measurer,
+                draw_text_a11y(list, bbox, eff_badge, tiny_sz, true, true, btok, modal_t, measurer,
                                   "radial_slice_badge");
             }
         }
@@ -1553,8 +1561,8 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         }
         for (const MenuRow& row : popup.rows) {
             float rw = text_width(eff_measurer, row.label, small_sz) + pad * 2.5f + theme.shape.accent_bar_width;
-            if (!row.value_text.empty()) {
-                const std::string pill = apply_text_case(row.value_text, upper);
+            const std::string pill = format_row_pill(row);
+            if (!pill.empty()) {
                 rw += std::min(140.0f, text_width(eff_measurer, pill, tiny_sz, true) + bw * 2.0f + 12.0f) + 12.0f;
             }
             wanted_pw = std::max(wanted_pw, rw);
@@ -1641,15 +1649,17 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 }
                 if (ry + p_row_h > ftr_y + 1.0f) break;
                 float pill_reserve = 0.0f;
-                if (!row.value_text.empty()) {
-                    const std::string pill_text = apply_text_case(row.value_text, upper);
+                const std::string pill_text = format_row_pill(row);
+                if (!pill_text.empty()) {
                     const float pill_pad = bw + 4.0f;
                     const float raw_pill_w = text_width(eff_measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
                     const float pill_w = std::min(raw_pill_w, std::max(36.0f, piw * 0.42f));
                     const float pill_h = std::min(p_row_h - 2.0f, tiny_sz + bw * 2.0f + 4.0f);
                     const float px_pill = pix + piw - pill_w;
                     if (px_pill > pix + 48.0f) {
-                        const ColorToken ptok = menu_row_tone_color_token(row.tone, row.risky);
+                        const ColorToken ptok = row.disabled
+                                                    ? ColorToken::TextDisabled
+                                                    : menu_row_tone_color_token(row.tone, row.risky);
                         const Rect pill_rect{px_pill, ry + (p_row_h - pill_h) * 0.5f, pill_w, pill_h};
                         list.fill_rect(pill_rect, ColorToken::SurfaceInput, 1.0f, "rules_popup_row");
                         list.outline_rect(pill_rect, bw, ptok, 1.0f, "rules_popup_row");
@@ -1724,8 +1734,8 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             }
             for (const MenuRow& row : cp.rows) {
                 float rw = text_width(eff_measurer, row.label, small_sz) + pad * 2.2f + bar_w;
-                if (!row.value_text.empty()) {
-                    const std::string pill = apply_text_case(row.value_text, upper);
+                const std::string pill = format_row_pill(row);
+                if (!pill.empty()) {
                     rw += std::min(110.0f, text_width(eff_measurer, pill, tiny_sz, true) + bw * 2.0f + 10.0f) + 10.0f;
                 }
                 wanted_cw = std::max(wanted_cw, rw);
@@ -1847,15 +1857,17 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 if (cy + c_row_h > crect.bottom() + 0.5f) break;
                 const MenuRow& row = cp.rows[ri];
                 float pill_reserve = 0.0f;
-                if (!row.value_text.empty()) {
-                    const std::string pill_text = apply_text_case(row.value_text, upper);
+                const std::string pill_text = format_row_pill(row);
+                if (!pill_text.empty()) {
                     const float pill_pad = bw + 4.0f;
                     const float raw_pw = text_width(eff_measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
-                    const float pill_w = std::min(raw_pw, std::max(32.0f, ciw * 0.44f));
+                    const float pill_w = std::min(raw_pw, std::max(32.0f, ciw * 0.55f));
                     const float pill_h = std::min(c_row_h - 2.0f, tiny_sz + bw * 2.0f + 3.0f);
                     const float px_pill = cix + ciw - pill_w;
                     if (px_pill > cix + 36.0f) {
-                        const ColorToken ptok = menu_row_tone_color_token(row.tone, row.risky);
+                        const ColorToken ptok = row.disabled
+                                                    ? ColorToken::TextDisabled
+                                                    : menu_row_tone_color_token(row.tone, row.risky);
                         const Rect pill_rect{px_pill, cy + (c_row_h - pill_h) * 0.5f, pill_w, pill_h};
                         list.fill_rect(pill_rect, ColorToken::SurfaceInput, 1.0f, "custom_panel_row");
                         list.outline_rect(pill_rect, bw, ptok, 1.0f, "custom_panel_row");

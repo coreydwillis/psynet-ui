@@ -304,6 +304,7 @@ def check_themes():
                 ("status.warning", "surface.input", 7.0),
                 ("status.bad", "surface.input", 7.0),
                 ("status.neutral", "surface.input", 7.0),
+                ("border.focus", "surface.input", 4.5),
             ]
             hc_pairs = [(f, b, 7.0 if r >= 4.5 else 4.5) for f, b, r in CONTRAST_PAIRS] + extra_hc_pairs
             for fg_tok, bg_tok, aaa_req in hc_pairs:
