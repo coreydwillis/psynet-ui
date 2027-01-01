@@ -17,6 +17,7 @@ option(PSYNET_UI_BUILD_TESTS "Build the tests" ${top_level})
 option(PSYNET_UI_BUILD_TOOLS "Build developer tools such as the sample renderer" ${top_level})
 option(PSYNET_UI_BUILD_DIRECTORY "Build the optional psynet_directory networking library" ON)
 option(PSYNET_UI_BUILD_GL21 "Build the optional OpenGL 2.1 backend library" ON)
+option(PSYNET_UI_BUILD_D3D9 "Build the optional Direct3D 9 backend library" ON)
 option(PSYNET_UI_BUNDLE_FONT "Embed the bundled SIL OFL font into psynet_ui_core" ON)
 option(PSYNET_UI_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(PSYNET_UI_WERROR "Treat warnings as errors" OFF)
@@ -280,6 +281,26 @@ if (PSYNET_UI_BUILD_GL21)
     endif()
 endif()
 
+# Optional Direct3D 9 backend built on TriangleHandoff. Uses an abstract adapter so
+# tests run on all three OSes with zero D3D9 SDK header requirement in core.
+if (PSYNET_UI_BUILD_D3D9)
+    add_library(psynet_ui_d3d9 STATIC
+        include/psynet_ui/d3d9_backend.h
+        src/backends/d3d9_backend.cpp)
+    add_library(psynet_ui::d3d9 ALIAS psynet_ui_d3d9)
+    target_include_directories(psynet_ui_d3d9 PUBLIC include)
+    target_compile_features(psynet_ui_d3d9 PUBLIC cxx_std_17)
+    set_target_properties(psynet_ui_d3d9 PROPERTIES
+        CXX_EXTENSIONS OFF
+        POSITION_INDEPENDENT_CODE ON
+        C_VISIBILITY_PRESET hidden
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
+    target_link_libraries(psynet_ui_d3d9
+        PUBLIC psynet_ui::core
+        PRIVATE $<BUILD_INTERFACE:psynet_ui_warnings>)
+endif()
+
 if (PSYNET_UI_BUILD_TOOLS)
     add_executable(psynet_ui_render_samples tools/render_samples.cpp)
     target_link_libraries(psynet_ui_render_samples PRIVATE psynet_ui::core psynet_ui_warnings)
@@ -417,9 +438,31 @@ if (PSYNET_UI_BUILD_TESTS)
         endif()
     endif()
 
+    if (PSYNET_UI_BUILD_D3D9)
+        add_executable(test_d3d9_backend tests/test_d3d9_backend.cpp)
+        target_link_libraries(test_d3d9_backend PRIVATE psynet_ui::d3d9 psynet_ui_warnings)
+        set_target_properties(test_d3d9_backend PROPERTIES CXX_EXTENSIONS OFF)
+        add_test(NAME test_d3d9_backend COMMAND test_d3d9_backend)
+    endif()
+
+    if (PSYNET_UI_BUILD_GL21 AND PSYNET_UI_BUILD_D3D9)
+        add_executable(test_backend_parity tests/test_backend_parity.cpp)
+        target_link_libraries(test_backend_parity PRIVATE psynet_ui::gl21 psynet_ui::d3d9 psynet_ui_warnings)
+        set_target_properties(test_backend_parity PROPERTIES CXX_EXTENSIONS OFF)
+        add_test(NAME test_backend_parity COMMAND test_backend_parity)
+    endif()
+
+    add_executable(test_perf_and_budget tests/test_perf_and_budget.cpp)
+    target_link_libraries(test_perf_and_budget PRIVATE psynet_ui::core psynet_ui_warnings)
+    if (PSYNET_UI_SANITIZERS)
+        target_compile_definitions(test_perf_and_budget PRIVATE PSYNET_UI_DISABLE_NEW_COUNTER=1)
+    endif()
+    set_target_properties(test_perf_and_budget PROPERTIES CXX_EXTENSIONS OFF)
+    add_test(NAME test_perf_and_budget COMMAND test_perf_and_budget)
+
     # Each header has to compile by itself, whatever was included before it
     add_library(header_check OBJECT)
-    foreach (name IN LISTS core_headers ITEMS c_api c_api_cpp clipboard gl21_backend pad_platform_helpers)
+    foreach (name IN LISTS core_headers ITEMS c_api c_api_cpp clipboard d3d9_backend gl21_backend pad_platform_helpers)
         file(CONFIGURE OUTPUT header_check/${name}.cpp CONTENT "#include \"psynet_ui/${name}.h\"\n" @ONLY)
         target_sources(header_check PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/header_check/${name}.cpp")
     endforeach()

@@ -248,6 +248,39 @@ Decided in [#9](https://github.com/coreydwillis/psynet-ui/issues/9):
 
 The Join panel ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) reads rooms strictly from `OverlayHostSnapshot`, populated by either `psynet_directory` or the game's own client (with local LAN rooms always supplied by the game).
 
+## Performance Budgets, Memory Limits, and Thread Rules
+
+Added in [#22](https://github.com/coreydwillis/psynet-ui/issues/22) and checked in CI by `tests/test_perf_and_budget.cpp`.
+
+### Measured Baselines (Unchanged Frame, Linux x86_64 Release Build)
+
+| Scenario | Measured CPU Time | Starting Budget |
+| :--- | :--- | :--- |
+| Idle (empty `DrawList`) | `0.06 us` | `< 100 us` (0.1 ms) |
+| Normal HUD (4 cards) | `1.78 us` | `< 200 us` |
+| Full panel (48 cards, 1280x720) | `17.57 us` | `< 500 us` (0.5 ms) |
+| Full panel (48 cards, 3840x2160 4K) | `18.87 us` | `< 500 us` (0.5 ms) |
+
+- An unchanged frame in `TriangleHandoff::build()` performs **0 heap allocations** (enforced by a scoped `operator new` counter when sanitizers are disabled).
+- When `DrawList::commands` is empty, `Gl21Backend::render()` and `D3d9Backend::render()` return early without touching graphics state.
+
+### Default Memory Limits
+
+| Resource | Default Limit |
+| :--- | :--- |
+| `TriangleHandoffLimits::max_vertices` | `65,536` |
+| `TriangleHandoffLimits::max_indices` | `196,608` |
+| `TriangleHandoffLimits::max_commands` | `1,024` |
+| `TriangleHandoffLimits::max_atlas_size` | `2,048 x 2,048` |
+| `FontAtlasConfig` default atlas | `512 x 512` (bounded LRU eviction) |
+
+### Thread Rules
+
+- **Render thread only:** `Gl21Backend::render()`, `Gl21Backend::on_context_lost()`, `Gl21Backend::release_resources()`, `D3d9Backend::render()`, `D3d9Backend::on_device_lost()`, `D3d9Backend::on_device_reset()`, and `D3d9Backend::release_resources()`.
+- **Any thread (via host synchronization):** preparing `OverlayHostSnapshot` data and calling `psynet_directory` request APIs (`request_list`, `request_lookup`, `request_ping`, `cancel_all`, `poll_results`).
+- **Lock rules:** never hold a lock while doing network I/O, disk I/O, or calling back into the game (`IOverlayHost`). `psynet_directory` queues events on a separate mutex (`events_mu`) and performs all socket/DNS work outside locks.
+- **Shutdown order:** call `release_resources()` while the graphics context/device is still valid, or `on_context_lost()` / `on_device_lost()` if the context/device is already gone. Shut down `DirectoryClient` before destroying the host window.
+
 ## Related Articles
 
 - [Accessibility](accessibility.md)
