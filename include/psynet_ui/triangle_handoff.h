@@ -121,6 +121,7 @@ private:
 
     bool has_cached_frame_ = false;
     std::uint64_t cached_hash_ = 0u;
+    const FontAtlas* last_atlas_ptr_ = nullptr;
     std::uint64_t last_atlas_version_ = 0u;
     int last_atlas_w_ = 0;
     int last_atlas_h_ = 0;

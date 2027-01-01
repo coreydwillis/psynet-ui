@@ -265,6 +265,7 @@ void TriangleHandoff::reset() noexcept {
     commands_.clear();
     has_cached_frame_ = false;
     cached_hash_ = 0u;
+    last_atlas_ptr_ = nullptr;
     last_atlas_version_ = 0u;
     last_atlas_w_ = 0;
     last_atlas_h_ = 0;
@@ -297,15 +298,19 @@ TriangleHandoffFrame TriangleHandoff::build(const DrawList& list, const Theme& t
     const std::uint64_t hash = compute_frame_hash(list, theme, pixel_w, pixel_h, dpr, encoding);
 
     if (has_cached_frame_ && hash == cached_hash_ && pixel_w == last_pixel_w_ && pixel_h == last_pixel_h_ &&
-        encoding == last_encoding_ && atlas.atlas_generation() == last_atlas_version_) {
+        encoding == last_encoding_ && last_atlas_ptr_ == &atlas &&
+        atlas.atlas_generation() == last_atlas_version_ &&
+        atlas.atlas_width() == last_atlas_w_ && atlas.atlas_height() == last_atlas_h_) {
+        const bool atlas_size_ok = (last_atlas_w_ <= limits_.max_atlas_size &&
+                                    last_atlas_h_ <= limits_.max_atlas_size);
         out.frame_changed = false;
-        out.truncated = last_truncated_;
+        out.truncated = last_truncated_ || !atlas_size_ok;
         out.atlas_version = last_atlas_version_;
         out.atlas_dirty = false;
-        out.atlas_width = atlas.atlas_width();
-        out.atlas_height = atlas.atlas_height();
-        out.atlas_alpha_pixels = atlas.atlas_pixels().data();
-        out.atlas_alpha_size = atlas.atlas_pixels().size();
+        out.atlas_width = last_atlas_w_;
+        out.atlas_height = last_atlas_h_;
+        out.atlas_alpha_pixels = atlas_size_ok ? atlas.atlas_pixels().data() : nullptr;
+        out.atlas_alpha_size = atlas_size_ok ? atlas.atlas_pixels().size() : 0u;
         return out;
     }
 
@@ -378,7 +383,7 @@ TriangleHandoffFrame TriangleHandoff::build(const DrawList& list, const Theme& t
                 if (cmd.text.empty() || col.a == 0u) break;
                 const float px_size = std::clamp(cmd.font_size * layout_to_font_px, 6.0f, 128.0f);
                 const ShapedRun run = atlas.shape_text(cmd.text, px_size, cmd.bold);
-                if (atlas.eviction_count() != evictions_start && pass == 0) {
+                if (atlas.eviction_count() != evictions_start) {
                     evicted_mid_frame = true;
                     break;
                 }
@@ -407,7 +412,7 @@ TriangleHandoffFrame TriangleHandoff::build(const DrawList& list, const Theme& t
             }
             if (evicted_mid_frame) break;
         }
-        truncated = b.truncated;
+        truncated = b.truncated || (evicted_mid_frame && pass == 1);
         if (!evicted_mid_frame) break;
     }
 
@@ -416,7 +421,8 @@ TriangleHandoffFrame TriangleHandoff::build(const DrawList& list, const Theme& t
     const std::uint64_t atlas_ver = atlas.atlas_generation();
     const bool atlas_size_ok = (aw <= limits_.max_atlas_size && ah <= limits_.max_atlas_size);
     const bool atlas_dirty = atlas_size_ok &&
-                             (atlas_ver != last_atlas_version_ || aw != last_atlas_w_ || ah != last_atlas_h_);
+                             (last_atlas_ptr_ != &atlas || atlas_ver != last_atlas_version_ ||
+                              aw != last_atlas_w_ || ah != last_atlas_h_);
 
     out.frame_changed = true;
     out.truncated = truncated || !atlas_size_ok;
@@ -432,6 +438,7 @@ TriangleHandoffFrame TriangleHandoff::build(const DrawList& list, const Theme& t
 
     has_cached_frame_ = true;
     cached_hash_ = hash;
+    last_atlas_ptr_ = &atlas;
     last_atlas_version_ = atlas_ver;
     last_atlas_w_ = aw;
     last_atlas_h_ = ah;
