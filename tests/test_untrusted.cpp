@@ -4,6 +4,7 @@
 #include "psynet_ui/font.h"
 #include "psynet_ui/host_interface.h"
 #include "psynet_ui/layout.h"
+#include "psynet_ui/strings.h"
 #include "psynet_ui/theme.h"
 #include "psynet_ui/untrusted.h"
 
@@ -277,7 +278,24 @@ void test_shared_psynet_protocol_fixture() {
     CHECK(valid_invites && valid_invites->kind == detail::JsonValue::Kind::Array && !valid_invites->array.empty());
     CHECK(invalid_invites && invalid_invites->kind == detail::JsonValue::Kind::Array && !invalid_invites->array.empty());
 
-    const std::vector<std::string> allowed_schemes = {"braintumbler"};
+    // Note: valid_lobbies and invalid_packets are pinned for the optional psynet_directory library (#44);
+    // psynet_ui::core intentionally has no wire-protocol packet parser.
+    for (const detail::JsonValue& entry : error_packets->array) {
+        const detail::JsonValue* kind = entry.find("kind");
+        CHECK(kind && kind->kind == detail::JsonValue::Kind::String);
+        if (!kind || kind->kind != detail::JsonValue::Kind::String) continue;
+        const std::string mapped = server_error_string_id(kind->text);
+        CHECK(mapped != str_id::kServerErrorUnknown);
+        if (kind->text == "UNSUPPORTED_GAME") {
+            CHECK(mapped == str_id::kServerErrorUnsupportedGame);
+        } else if (kind->text == "UPDATE_REQUIRED") {
+            CHECK(mapped == str_id::kServerErrorUpdateRequired);
+        } else if (kind->text == "RATE_LIMIT") {
+            CHECK(mapped == str_id::kServerErrorRateLimit);
+        }
+    }
+
+    const std::vector<std::string> allowed_schemes = {"BrainTumbler"};
     for (const detail::JsonValue& entry : valid_invites->array) {
         const detail::JsonValue* raw = entry.find("raw");
         const detail::JsonValue* code = entry.find("code");
@@ -298,6 +316,13 @@ void test_shared_psynet_protocol_fixture() {
         CHECK(res.fingerprint == exp_fp);
         CHECK(res.scheme == exp_scheme);
     }
+
+    // Exercise uppercase URI scheme against mixed-case allowlist entry.
+    const InviteParseResult upper_uri =
+        parse_invite("BRAINTUMBLER://127.0.0.1/NOHASH", allowed_schemes);
+    CHECK(upper_uri.ok);
+    CHECK(upper_uri.kind == InviteKind::UriInvite);
+    CHECK(upper_uri.room_code == "NOHASH");
 
     bool saw_evil = false;
     for (const detail::JsonValue& entry : invalid_invites->array) {

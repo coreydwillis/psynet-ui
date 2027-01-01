@@ -27,9 +27,12 @@ def check_local_pins() -> tuple[int, dict]:
         return 1, {}
     pin = json.loads(PIN_PATH.read_text(encoding="utf-8"))
     problems = 0
+    counts_by_commit: dict[str, int] = {}
+    default_commit = pin.get("commit", "")
     for entry in pin.get("files", []):
         local_rel = entry["local"]
         expected = entry["sha256"]
+        entry_commit = entry.get("commit", default_commit)[:7]
         local_path = ROOT / local_rel
         if not local_path.is_file():
             print(f"{local_rel}: missing pinned file")
@@ -39,8 +42,11 @@ def check_local_pins() -> tuple[int, dict]:
         if actual != expected:
             print(f"{local_rel}: SHA-256 mismatch (expected {expected}, got {actual})")
             problems += 1
+        else:
+            counts_by_commit[entry_commit] = counts_by_commit.get(entry_commit, 0) + 1
     if problems == 0:
-        print(f"Verified {len(pin.get('files', []))} pinned Psylaunch file(s) at {pin.get('commit', '')[:7]}")
+        parts = [f"{count} at {commit}" for commit, count in counts_by_commit.items()]
+        print(f"Verified {len(pin.get('files', []))} pinned Psylaunch file(s) ({', '.join(parts)})")
     return problems, pin
 
 
