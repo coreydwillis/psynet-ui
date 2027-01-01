@@ -887,6 +887,22 @@ OverlayFrameState sanitize_overlay_frame(const OverlayFrameState& in, const Priv
         out.quick_menu.section_breaks[i] = sanitize_room_name(in.quick_menu.section_breaks[i]);
     }
 
+    out.rules_popup.title = sanitize_room_name(in.rules_popup.title);
+    out.rules_popup.subtitle = sanitize_untrusted_message(in.rules_popup.subtitle);
+    if (privacy.hide_room_codes) {
+        out.rules_popup.subtitle = redact_labeled_room_codes(out.rules_popup.subtitle);
+    }
+    out.rules_popup.footer_hint = sanitize_untrusted_message(in.rules_popup.footer_hint);
+    const std::size_t popup_row_n = std::min(in.rules_popup.rows.size(), kMaxMenuRowsPerTab);
+    out.rules_popup.rows.resize(popup_row_n);
+    for (std::size_t i = 0u; i < popup_row_n; ++i) {
+        MenuRow& r = out.rules_popup.rows[i];
+        r.label = sanitize_untrusted_rule_text(r.label);
+        r.description = sanitize_untrusted_message(r.description);
+        r.value_text = sanitize_untrusted_rule_text(r.value_text);
+        r.group = sanitize_room_name(r.group);
+    }
+
     const std::size_t zone_n = std::min(in.safe_zones.zones.size(), kMaxSafeZones);
     out.safe_zones.zones.clear();
     for (std::size_t i = 0u; i < zone_n; ++i) {

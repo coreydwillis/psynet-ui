@@ -51,6 +51,7 @@ struct OverlayFrameState {
     ModeHudPanel mode_panel;
     ChatOverlayState chat_overlay;
     QuickMenuOverlayState quick_menu;
+    RulesPopupOverlayState rules_popup;
     SafeZones safe_zones;
     bool hide_room_codes = false;
 };

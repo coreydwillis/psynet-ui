@@ -57,6 +57,9 @@ struct SessionSnapshot {
     std::string failure_code; // Optional psynet-server error code; preferred over failure_reason text.
     int relay_ping_ms = -1;
     int max_players = 0;
+    bool has_password = false;
+    bool host_migration_enabled = false;
+    std::vector<std::string> muted_player_ids;
     std::vector<PlayerEntry> players;
 };
 
@@ -153,6 +156,15 @@ enum class OverlayActionKind : std::uint8_t {
     CopyRoomCode,
     ToggleReady,
     CustomGameAction,
+    MutePlayer,
+    UnmutePlayer,
+    CopyInviteWithPassword,
+    OpenChat,
+    OpenThemeSettings,
+    OpenUiSettings,
+    OpenRulesViewer,
+    ToggleRulesPopup,
+    ShowRulesToAll,
 };
 
 struct OverlayAction {

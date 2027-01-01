@@ -215,6 +215,12 @@ struct QuickMenuOverlayState {
     int tab_index = 0;
     // Keeps the panel width and top edge steady across pages and rows.
     bool steady = false;
+    // Optional fixed sizing hints computed across all visible tabs when steady is true.
+    float steady_width = 0.0f;
+    int steady_rows = 0;
+    int steady_section_titles = 0;
+    int steady_section_gaps = 0;
+    bool steady_reserve_subtitle = false;
     EmoteWheelOverlayState emote_wheel;
 
     int section_titles() const {
@@ -262,9 +268,25 @@ struct QuickMenuOverlayState {
                selected_index == o.selected_index && show_row_numbers == o.show_row_numbers && rows == o.rows &&
                items == o.items && shortcuts == o.shortcuts && section_breaks == o.section_breaks &&
                dock_left == o.dock_left && notice == o.notice && tabs == o.tabs && tab_index == o.tab_index &&
-               steady == o.steady && emote_wheel == o.emote_wheel;
+               steady == o.steady && steady_width == o.steady_width && steady_rows == o.steady_rows &&
+               steady_section_titles == o.steady_section_titles && steady_section_gaps == o.steady_section_gaps &&
+               steady_reserve_subtitle == o.steady_reserve_subtitle && emote_wheel == o.emote_wheel;
     }
     bool operator!=(const QuickMenuOverlayState& o) const { return !(*this == o); }
+};
+
+struct RulesPopupOverlayState {
+    bool visible = false;
+    std::string title;
+    std::string subtitle;
+    std::vector<MenuRow> rows;
+    std::string footer_hint;
+
+    bool operator==(const RulesPopupOverlayState& o) const {
+        return visible == o.visible && title == o.title && subtitle == o.subtitle && rows == o.rows &&
+               footer_hint == o.footer_hint;
+    }
+    bool operator!=(const RulesPopupOverlayState& o) const { return !(*this == o); }
 };
 
 } // namespace psynet_ui
