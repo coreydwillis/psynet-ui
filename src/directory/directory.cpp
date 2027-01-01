@@ -95,7 +95,8 @@ DirectoryEvent execute_list3(const DirectoryConfig& cfg, std::uint64_t req_id, c
 
             // Wait for LIST_CHALLENGE on this socket.
             std::string token;
-            const auto ch_deadline = SteadyClock::now() + std::chrono::milliseconds(timeout_ms);
+            const auto ch_deadline =
+                SteadyClock::now() + std::chrono::milliseconds(std::min(timeout_ms, challenge_ms));
             SocketAddress from;
             std::string buf;
             bool terminal_err = false;
@@ -196,18 +197,23 @@ DirectoryEvent execute_list3(const DirectoryConfig& cfg, std::uint64_t req_id, c
             }
 
             if (got_end) {
+                const bool complete =
+                    static_cast<int>(lobbies.size()) >= expected_count || lobbies.size() >= kMaxRooms;
                 DirectoryEvent ev;
                 ev.kind = DirectoryEventKind::ListResult;
                 ev.request_id = req_id;
                 ev.server_address = server_addr;
-                ev.ok = true;
+                ev.ok = complete;
                 ev.retried = retried;
                 ev.expected_count = expected_count;
                 ev.rtt_ms = elapsed_ms(start_tp);
                 ev.lobbies = std::move(lobbies);
+                if (!complete) {
+                    ev.error = DirectoryErrorKind::Timeout;
+                    ev.error_code = error_code_string(DirectoryErrorKind::Timeout);
+                }
                 last_ev = ev;
-                if (static_cast<int>(ev.lobbies.size()) >= expected_count || ev.lobbies.size() >= kMaxRooms ||
-                    attempt + 1 >= max_attempts) {
+                if (complete || attempt + 1 >= max_attempts) {
                     return ev;
                 }
             }
@@ -277,7 +283,8 @@ DirectoryEvent execute_lookup3(const DirectoryConfig& cfg, std::uint64_t req_id,
         }
 
         std::string token;
-        const auto ch_deadline = SteadyClock::now() + std::chrono::milliseconds(timeout_ms);
+        const auto ch_deadline =
+            SteadyClock::now() + std::chrono::milliseconds(std::min(timeout_ms, challenge_ms));
         SocketAddress from;
         std::string buf;
         while (token.empty()) {
@@ -555,8 +562,7 @@ struct DirectoryClient::Impl {
 
                 const auto wake_time = [&]() {
                     SteadyClock::time_point t = now + std::chrono::milliseconds(500);
-                    if (menu_enabled && menu_has_target && next_menu_tick < t) t = next_menu_tick;
-                    if (menu_enabled && !menu_has_target) t = now;
+                    if (menu_enabled && next_menu_tick < t) t = next_menu_tick;
                     if (bg_polling_enabled && !bg_server.empty() && next_bg_poll < t) t = next_bg_poll;
                     return t;
                 };
@@ -564,8 +570,7 @@ struct DirectoryClient::Impl {
                 if (jobs.empty() && !stop_requested) {
                     const bool need_menu_leave = (!menu_enabled && menu_active);
                     const bool need_menu_now =
-                        menu_enabled && (!menu_active || menu_cfg.server_address != menu_server_addr ||
-                                         now >= next_menu_tick);
+                        menu_enabled && (menu_cfg.server_address != menu_server_addr || now >= next_menu_tick);
                     const bool need_bg_now = bg_polling_enabled && !bg_server.empty() && now >= next_bg_poll;
                     if (!need_menu_leave && !need_menu_now && !need_bg_now) {
                         cv.wait_until(lock, wake_time());
@@ -591,7 +596,7 @@ struct DirectoryClient::Impl {
                     now = SteadyClock::now();
                     if (!menu_enabled && menu_active) {
                         menu_leave = true;
-                    } else if (menu_enabled && (menu_cfg.server_address != menu_server_addr || !menu_active ||
+                    } else if (menu_enabled && (menu_cfg.server_address != menu_server_addr ||
                                                 now >= next_menu_tick)) {
                         do_menu = true;
                         menu_cfg_copy = menu_cfg;
@@ -676,7 +681,8 @@ struct DirectoryClient::Impl {
                 }
                 SocketAddress from;
                 std::string buf;
-                const int rc = menu_sock.recv_from(from, buf, kMaxPacketBytes + 64u, 200, &stop_flag);
+                const int menu_wait_ms = clamp_ms(std::min(config.timeout_ms, config.challenge_timeout_ms), 50, 4000);
+                const int rc = menu_sock.recv_from(from, buf, kMaxPacketBytes + 64u, menu_wait_ms, &stop_flag);
                 if (rc > 0 && from.matches(menu_target)) {
                     const ParsedPacket pkt = parse_server_packet(buf);
                     if (pkt.kind == PacketKind::ListChallenge) {
@@ -686,7 +692,8 @@ struct DirectoryClient::Impl {
                                                menu_cfg_copy.state, menu_token);
                         if (!ch_req.empty()) {
                             menu_sock.send_to(menu_target, ch_req.data(), ch_req.size());
-                            const int rc2 = menu_sock.recv_from(from, buf, kMaxPacketBytes + 64u, 300, &stop_flag);
+                            const int rc2 = menu_sock.recv_from(from, buf, kMaxPacketBytes + 64u, menu_wait_ms,
+                                                                &stop_flag);
                             if (rc2 > 0 && from.matches(menu_target)) {
                                 const ParsedPacket pkt2 = parse_server_packet(buf);
                                 if (pkt2.kind == PacketKind::Menu) {

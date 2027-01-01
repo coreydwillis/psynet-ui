@@ -1,6 +1,7 @@
 #include "udp_socket.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
@@ -122,6 +123,19 @@ std::vector<SocketAddress> resolve_udp_addresses(const std::string& host, std::u
         }
     }
 
+    constexpr int kMaxResolverThreads = 4;
+    static std::atomic<int> g_active_resolvers{0};
+    int cur = g_active_resolvers.load(std::memory_order_relaxed);
+    while (true) {
+        if (cur >= kMaxResolverThreads) {
+            return {};
+        }
+        if (g_active_resolvers.compare_exchange_weak(cur, cur + 1, std::memory_order_acq_rel,
+                                                     std::memory_order_relaxed)) {
+            break;
+        }
+    }
+
     struct ResolveState {
         std::mutex mu;
         std::condition_variable cv;
@@ -132,38 +146,47 @@ std::vector<SocketAddress> resolve_udp_addresses(const std::string& host, std::u
     const std::string host_copy = host;
     const std::string port_str = std::to_string(port);
 
-    std::thread([state, host_copy, port_str]() {
-        addrinfo hints{};
-        hints.ai_family = AF_UNSPEC;
-        hints.ai_socktype = SOCK_DGRAM;
-        hints.ai_protocol = IPPROTO_UDP;
+    try {
+        std::thread([state, host_copy, port_str]() {
+            struct Guard {
+                ~Guard() { g_active_resolvers.fetch_sub(1, std::memory_order_acq_rel); }
+            } guard;
 
-        addrinfo* res = nullptr;
-        std::vector<SocketAddress> local;
-        if (::getaddrinfo(host_copy.c_str(), port_str.c_str(), &hints, &res) == 0 && res != nullptr) {
-            for (addrinfo* p = res; p != nullptr; p = p->ai_next) {
-                if ((p->ai_family != AF_INET && p->ai_family != AF_INET6) || p->ai_addr == nullptr) {
-                    continue;
+            addrinfo hints{};
+            hints.ai_family = AF_UNSPEC;
+            hints.ai_socktype = SOCK_DGRAM;
+            hints.ai_protocol = IPPROTO_UDP;
+
+            addrinfo* res = nullptr;
+            std::vector<SocketAddress> local;
+            if (::getaddrinfo(host_copy.c_str(), port_str.c_str(), &hints, &res) == 0 && res != nullptr) {
+                for (addrinfo* p = res; p != nullptr; p = p->ai_next) {
+                    if ((p->ai_family != AF_INET && p->ai_family != AF_INET6) || p->ai_addr == nullptr) {
+                        continue;
+                    }
+                    if (static_cast<std::size_t>(p->ai_addrlen) > sizeof(SocketAddress::storage)) {
+                        continue;
+                    }
+                    SocketAddress addr;
+                    std::memcpy(addr.storage, p->ai_addr, static_cast<std::size_t>(p->ai_addrlen));
+                    addr.length = static_cast<std::size_t>(p->ai_addrlen);
+                    addr.family = p->ai_family;
+                    addr.port = extract_port(p->ai_addr);
+                    local.push_back(addr);
                 }
-                if (static_cast<std::size_t>(p->ai_addrlen) > sizeof(SocketAddress::storage)) {
-                    continue;
-                }
-                SocketAddress addr;
-                std::memcpy(addr.storage, p->ai_addr, static_cast<std::size_t>(p->ai_addrlen));
-                addr.length = static_cast<std::size_t>(p->ai_addrlen);
-                addr.family = p->ai_family;
-                addr.port = extract_port(p->ai_addr);
-                local.push_back(addr);
+                ::freeaddrinfo(res);
             }
-            ::freeaddrinfo(res);
-        }
-        {
-            std::lock_guard<std::mutex> lock(state->mu);
-            state->results = std::move(local);
-            state->done = true;
-        }
-        state->cv.notify_one();
-    }).detach();
+            {
+                std::lock_guard<std::mutex> lock(state->mu);
+                state->results = std::move(local);
+                state->done = true;
+            }
+            state->cv.notify_one();
+        }).detach();
+    } catch (...) {
+        g_active_resolvers.fetch_sub(1, std::memory_order_acq_rel);
+        return {};
+    }
 
     using Clock = std::chrono::steady_clock;
     const auto deadline = Clock::now() + std::chrono::milliseconds(std::max(1, timeout_ms));
