@@ -15,6 +15,7 @@ endif()
 
 option(PSYNET_UI_BUILD_TESTS "Build the tests" ${top_level})
 option(PSYNET_UI_BUILD_TOOLS "Build developer tools such as the sample renderer" ${top_level})
+option(PSYNET_UI_BUILD_DIRECTORY "Build the optional psynet_directory networking library" ON)
 option(PSYNET_UI_BUNDLE_FONT "Embed the bundled SIL OFL font into psynet_ui_core" ON)
 option(PSYNET_UI_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(PSYNET_UI_WERROR "Treat warnings as errors" OFF)
@@ -190,6 +191,71 @@ if (WIN32)
     target_link_libraries(psynet_ui_clipboard PRIVATE user32)
 endif()
 
+# Optional networking library for room listing, lookup, ping, and menu presence.
+# Kept strictly separate from psynet_ui::core so the core has zero sockets.
+if (PSYNET_UI_BUILD_DIRECTORY)
+    find_package(Threads REQUIRED)
+    set(dir_headers
+        include/psynet_directory/directory.h
+        include/psynet_directory/directory_c_api.h
+        include/psynet_directory/protocol.h)
+    set(dir_sources
+        src/directory/directory.cpp
+        src/directory/directory_c_api.cpp
+        src/directory/protocol.cpp
+        src/directory/udp_socket.cpp
+        src/directory/udp_socket.h)
+
+    add_library(psynet_directory_static STATIC ${dir_headers} ${dir_sources})
+    add_library(psynet_ui::directory_static ALIAS psynet_directory_static)
+    target_include_directories(psynet_directory_static PUBLIC include PRIVATE src/directory)
+    target_compile_features(psynet_directory_static PUBLIC cxx_std_17)
+    set_target_properties(psynet_directory_static PROPERTIES
+        CXX_EXTENSIONS OFF
+        POSITION_INDEPENDENT_CODE ON
+        C_VISIBILITY_PRESET hidden
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
+    target_link_libraries(psynet_directory_static
+        PUBLIC psynet_ui::core
+        PRIVATE Threads::Threads $<BUILD_INTERFACE:psynet_ui_warnings>)
+    if (WIN32)
+        target_link_libraries(psynet_directory_static PRIVATE ws2_32)
+    endif()
+
+    add_library(psynet_directory_shared SHARED ${dir_headers} ${dir_sources})
+    add_library(psynet_ui::directory_shared ALIAS psynet_directory_shared)
+    target_include_directories(psynet_directory_shared PUBLIC include PRIVATE src/directory)
+    target_compile_features(psynet_directory_shared PRIVATE cxx_std_17)
+    target_compile_definitions(psynet_directory_shared PUBLIC PSYNET_DIR_SHARED PRIVATE PSYNET_DIR_EXPORTS)
+    set_target_properties(psynet_directory_shared PROPERTIES
+        OUTPUT_NAME psynet_directory
+        CXX_EXTENSIONS OFF
+        POSITION_INDEPENDENT_CODE ON
+        C_VISIBILITY_PRESET hidden
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
+    target_link_libraries(psynet_directory_shared
+        PRIVATE psynet_ui::core Threads::Threads $<BUILD_INTERFACE:psynet_ui_warnings>)
+    if (WIN32)
+        target_link_libraries(psynet_directory_shared PRIVATE ws2_32)
+    elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_options(psynet_directory_shared PRIVATE
+            "LINKER:--version-script=${CMAKE_CURRENT_SOURCE_DIR}/src/directory/exports.map")
+        set_target_properties(psynet_directory_shared PROPERTIES
+            LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/directory/exports.map")
+    elseif (APPLE)
+        target_link_options(psynet_directory_shared PRIVATE
+            "LINKER:-exported_symbol,_psynet_dir_*")
+    endif()
+
+    if (PSYNET_UI_BUILD_TOOLS)
+        add_executable(psynet_directory_probe tools/directory_probe.cpp)
+        target_link_libraries(psynet_directory_probe PRIVATE psynet_ui::directory_static psynet_ui_warnings)
+        set_target_properties(psynet_directory_probe PROPERTIES CXX_EXTENSIONS OFF)
+    endif()
+endif()
+
 if (PSYNET_UI_BUILD_TOOLS)
     add_executable(psynet_ui_render_samples tools/render_samples.cpp)
     target_link_libraries(psynet_ui_render_samples PRIVATE psynet_ui::core psynet_ui_warnings)
@@ -296,6 +362,20 @@ if (PSYNET_UI_BUILD_TESTS)
                 COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_shared_exports.py
                     $<TARGET_FILE:psynet_ui_c_shared>)
         endif()
+    endif()
+
+    if (PSYNET_UI_BUILD_DIRECTORY)
+        add_executable(test_directory_protocol tests/test_directory_protocol.cpp)
+        target_link_libraries(test_directory_protocol PRIVATE psynet_ui::directory_static psynet_ui_warnings)
+        target_include_directories(test_directory_protocol PRIVATE "${CMAKE_SOURCE_DIR}/src/core")
+        target_compile_definitions(test_directory_protocol PRIVATE PSYNET_UI_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+        set_target_properties(test_directory_protocol PROPERTIES CXX_EXTENSIONS OFF)
+        add_test(NAME test_directory_protocol COMMAND test_directory_protocol)
+
+        add_executable(test_directory_c_api tests/test_directory_c_api.c)
+        set_target_properties(test_directory_c_api PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+        target_link_libraries(test_directory_c_api PRIVATE psynet_ui::directory_static psynet_ui_warnings)
+        add_test(NAME test_directory_c_api COMMAND test_directory_c_api)
     endif()
 
     # Each header has to compile by itself, whatever was included before it

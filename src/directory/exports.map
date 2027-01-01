@@ -1,0 +1,6 @@
+{
+    global:
+        psynet_dir_*;
+    local:
+        *;
+};

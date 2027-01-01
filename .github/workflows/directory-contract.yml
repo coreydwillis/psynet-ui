@@ -1,0 +1,44 @@
+name: Directory Contract
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  contract:
+    name: Directory contract (psynet-server v2.9.0)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: psynet-ui
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: coreydwillis/psynet-server
+          ref: 8290993fd9cb4edf44579180c448ea7eaa2b852a # v2.9.0
+          path: psynet-server
+          persist-credentials: false
+      - name: Build psynet_server v2.9.0
+        run: |
+          cmake -S psynet-server -B psynet-server/build -DCMAKE_BUILD_TYPE=Release -DPSYNET_BUILD_TESTS=OFF
+          cmake --build psynet-server/build --target psynet_server --parallel
+      - name: Build psynet_directory_probe
+        run: |
+          cmake -S psynet-ui -B psynet-ui/build -DCMAKE_BUILD_TYPE=Release -DPSYNET_UI_WERROR=ON -DPSYNET_UI_BUILD_TESTS=OFF -DPSYNET_UI_BUILD_DIRECTORY=ON -DPSYNET_UI_BUILD_TOOLS=ON
+          cmake --build psynet-ui/build --target psynet_directory_probe --parallel
+      - name: Run directory contract tests
+        env:
+          PSYNET_SERVER_BIN: ${{ github.workspace }}/psynet-server/build/psynet_server
+          PSYNET_DIR_PROBE_BIN: ${{ github.workspace }}/psynet-ui/build/psynet_directory_probe
+        run: python3 psynet-ui/tests/test_directory_contract.py -v

@@ -88,7 +88,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [x] [#16](https://github.com/coreydwillis/psynet-ui/issues/16) Translations
 - [x] [#17](https://github.com/coreydwillis/psynet-ui/issues/17) Accessibility
 - [x] [#39](https://github.com/coreydwillis/psynet-ui/issues/39) Single-player UI and radial selection wheel
-- [ ] [#44](https://github.com/coreydwillis/psynet-ui/issues/44) Optional `psynet_directory` library
+- [x] [#44](https://github.com/coreydwillis/psynet-ui/issues/44) Optional `psynet_directory` library
 
 ### Phase 3: Backends and Parity
 
@@ -115,6 +115,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [Input, Hints, and Controller Keyboard](docs/input.md)
 - [Lobby, Host, Profile, and Character Panels](docs/lobby-panels.md)
 - [Manifest and Session](docs/manifest-and-session.md)
+- [Optional `psynet_directory` Library](docs/directory.md)
 - [Quick Menu and Rules Viewer](docs/quick-menu-and-rules.md)
 - [Untrusted Text, Secrets, and Privacy](docs/security-and-privacy.md)
 - [Single-Player UI and Radial Selection Wheel](docs/single-player-and-wheel.md)
