@@ -32,7 +32,8 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | PsyNet client split, `#44` directory issue, shared `psynet_protocol.json` fixture, and `parse_invite` scheme allowlist (`#9`) | [#45](https://github.com/coreydwillis/psynet-ui/pull/45), [Psylaunch#59](https://github.com/coreydwillis/Psylaunch/pull/59), [psynet-server#66](https://github.com/coreydwillis/psynet-server/pull/66), by Antigravity | Merged (`9bb1ed1`, `fec96d4`, `890de7c`) |
 | Join browser, Join by Code, Room Details, Password Prompt, Server Picker, and Discard Guard (`#11` part 1) | [#46](https://github.com/coreydwillis/psynet-ui/pull/46), by Antigravity | Merged (`fe5ce20`) |
 | Host Quick/Advanced/Modes/Worlds/Rules/Save Slots, Profile, and searchable dock-left Characters (`#11` part 2) | [#47](https://github.com/coreydwillis/psynet-ui/pull/47), by Antigravity | Merged (`2d22793`) |
-| Optional `psynet_directory` library (`LIST3`, `LOOKUP3`, `PING`, `MENU`, C ABI, v2.9.0 contract tests) (`#44`) | Branch `feat/psynet-directory`, by Antigravity | In progress |
+| Optional `psynet_directory` library (`LIST3`, `LOOKUP3`, `PING`, `MENU`, C ABI, v2.9.0 contract tests) (`#44`) | [#48](https://github.com/coreydwillis/psynet-ui/pull/48), by Antigravity | Merged (`64ac95e`) |
+| OpenGL 2.1 batched DrawList backend (`#18`) | Branch `feat/gl21-backend`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings Carried Forward from #29

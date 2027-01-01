@@ -16,6 +16,7 @@ endif()
 option(PSYNET_UI_BUILD_TESTS "Build the tests" ${top_level})
 option(PSYNET_UI_BUILD_TOOLS "Build developer tools such as the sample renderer" ${top_level})
 option(PSYNET_UI_BUILD_DIRECTORY "Build the optional psynet_directory networking library" ON)
+option(PSYNET_UI_BUILD_GL21 "Build the optional OpenGL 2.1 backend library" ON)
 option(PSYNET_UI_BUNDLE_FONT "Embed the bundled SIL OFL font into psynet_ui_core" ON)
 option(PSYNET_UI_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(PSYNET_UI_WERROR "Treat warnings as errors" OFF)
@@ -256,6 +257,28 @@ if (PSYNET_UI_BUILD_DIRECTORY)
     endif()
 endif()
 
+# Optional zero-dependency OpenGL 2.1 backend. Kept strictly separate from psynet_ui::core.
+if (PSYNET_UI_BUILD_GL21)
+    add_library(psynet_ui_gl21 STATIC
+        include/psynet_ui/gl21_backend.h
+        src/backends/gl21_backend.cpp)
+    add_library(psynet_ui::gl21 ALIAS psynet_ui_gl21)
+    target_include_directories(psynet_ui_gl21 PUBLIC include)
+    target_compile_features(psynet_ui_gl21 PUBLIC cxx_std_17)
+    set_target_properties(psynet_ui_gl21 PROPERTIES
+        CXX_EXTENSIONS OFF
+        POSITION_INDEPENDENT_CODE ON
+        C_VISIBILITY_PRESET hidden
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
+    target_link_libraries(psynet_ui_gl21
+        PUBLIC psynet_ui::core
+        PRIVATE $<BUILD_INTERFACE:psynet_ui_warnings>)
+    if (UNIX)
+        target_link_libraries(psynet_ui_gl21 PRIVATE ${CMAKE_DL_LIBS})
+    endif()
+endif()
+
 if (PSYNET_UI_BUILD_TOOLS)
     add_executable(psynet_ui_render_samples tools/render_samples.cpp)
     target_link_libraries(psynet_ui_render_samples PRIVATE psynet_ui::core psynet_ui_warnings)
@@ -378,9 +401,23 @@ if (PSYNET_UI_BUILD_TESTS)
         add_test(NAME test_directory_c_api COMMAND test_directory_c_api)
     endif()
 
+    if (PSYNET_UI_BUILD_GL21)
+        add_executable(test_gl21_backend tests/test_gl21_backend.cpp)
+        target_link_libraries(test_gl21_backend PRIVATE psynet_ui::gl21 psynet_ui_warnings)
+        set_target_properties(test_gl21_backend PROPERTIES CXX_EXTENSIONS OFF)
+        add_test(NAME test_gl21_backend COMMAND test_gl21_backend)
+
+        if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            add_executable(test_gl21_mesa tests/test_gl21_mesa.cpp)
+            target_link_libraries(test_gl21_mesa PRIVATE psynet_ui::gl21 ${CMAKE_DL_LIBS} psynet_ui_warnings)
+            set_target_properties(test_gl21_mesa PROPERTIES CXX_EXTENSIONS OFF)
+            add_test(NAME test_gl21_mesa COMMAND test_gl21_mesa)
+        endif()
+    endif()
+
     # Each header has to compile by itself, whatever was included before it
     add_library(header_check OBJECT)
-    foreach (name IN LISTS core_headers ITEMS c_api c_api_cpp clipboard pad_platform_helpers)
+    foreach (name IN LISTS core_headers ITEMS c_api c_api_cpp clipboard gl21_backend pad_platform_helpers)
         file(CONFIGURE OUTPUT header_check/${name}.cpp CONTENT "#include \"psynet_ui/${name}.h\"\n" @ONLY)
         target_sources(header_check PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/header_check/${name}.cpp")
     endforeach()
