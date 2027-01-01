@@ -34,7 +34,8 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | Host Quick/Advanced/Modes/Worlds/Rules/Save Slots, Profile, and searchable dock-left Characters (`#11` part 2) | [#47](https://github.com/coreydwillis/psynet-ui/pull/47), by Antigravity | Merged (`2d22793`) |
 | Optional `psynet_directory` library (`LIST3`, `LOOKUP3`, `PING`, `MENU`, C ABI, v2.9.0 contract tests) (`#44`) | [#48](https://github.com/coreydwillis/psynet-ui/pull/48), by Antigravity | Merged (`64ac95e`) |
 | OpenGL 2.1 batched DrawList backend (`#18`) | [#49](https://github.com/coreydwillis/psynet-ui/pull/49), by Antigravity | Merged (`ac3e961`); open for `#25` in-game check |
-| Textured triangle handoff for Metal/Vulkan (`#20`) | Branch `feat/triangle-handoff`, by Antigravity | In progress |
+| Textured triangle handoff for Metal/Vulkan (`#20`) | [#50](https://github.com/coreydwillis/psynet-ui/pull/50), by Antigravity | Merged (`2b14719`); open for `#23` showcase |
+| Direct3D 9 backend, parity CI gate, and perf/memory/thread rules (`#19`, `#21`, `#22`) | Branch `feat/d3d9-backend`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings Carried Forward from #29
