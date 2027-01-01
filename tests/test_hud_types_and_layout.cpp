@@ -5,6 +5,7 @@
 #include "psynet_ui/ui_scale.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 using namespace psynet_ui;
@@ -49,10 +50,10 @@ int main() {
 
     // SafeZones math
     const SafeZones empty = SafeZones::none();
-    CHECK(empty.bottom_left_clearance_y(720.0f) == 720.0f);
-    CHECK(empty.bottom_right_reserved_w(1280.0f) == 0.0f);
+    CHECK(std::fabs(empty.bottom_left_clearance_y(720.0f) - 720.0f) < 0.01f);
+    CHECK(std::fabs(empty.bottom_right_reserved_w(1280.0f)) < 0.01f);
     const SafeZones standard = SafeZones::standard_hud_example();
-    CHECK(standard.bottom_left_clearance_y(720.0f) == 480.0f);
+    CHECK(std::fabs(standard.bottom_left_clearance_y(720.0f) - 480.0f) < 0.01f);
     CHECK(standard.bottom_right_reserved_w(1280.0f) > 360.0f);
     CHECK(standard.overlaps_any(Rect{10.0f, 500.0f, 100.0f, 100.0f}, 1280.0f, 720.0f));
     CHECK(!standard.overlaps_any(Rect{10.0f, 200.0f, 100.0f, 100.0f}, 1280.0f, 720.0f));

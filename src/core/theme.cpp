@@ -131,7 +131,8 @@ void warn_unknown_keys(const detail::JsonValue& obj, const char* const* known, s
 std::string json_escape(const std::string& s) {
     std::string out;
     out.reserve(s.size() + 2);
-    for (unsigned char c : s) {
+    for (char raw : s) {
+        const unsigned char c = static_cast<unsigned char>(raw);
         switch (c) {
         case '"': out += "\\\""; break;
         case '\\': out += "\\\\"; break;

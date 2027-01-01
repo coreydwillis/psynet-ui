@@ -39,7 +39,8 @@ const char* kind_name(DrawCommandKind kind) {
 std::string escape_text(const std::string& text) {
     std::string out;
     out.reserve(text.size());
-    for (unsigned char c : text) {
+    for (char raw : text) {
+        const unsigned char c = static_cast<unsigned char>(raw);
         if (c == '\\') out += "\\\\";
         else if (c == '"') out += "\\\"";
         else if (c == '\n') out += "\\n";
