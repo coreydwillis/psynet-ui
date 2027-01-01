@@ -1,0 +1,53 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it replaces. Runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  repository:
+    name: Repository rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/check_repository.py
+
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows x86, os: windows-latest, bits: 32, args: -A Win32 }
+          - { name: Windows x64, os: windows-latest, bits: 64, args: -A x64 }
+          - { name: Linux 32-bit, os: ubuntu-24.04, bits: 32, args: -DCMAKE_CXX_FLAGS=-m32 }
+          - { name: Linux 64-bit, os: ubuntu-24.04, bits: 64, args: "" }
+          - { name: macOS, os: macos-latest, bits: 64, args: "" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the 32-bit compiler
+        if: runner.os == 'Linux' && matrix.bits == 32
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends g++-multilib
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPSYNET_UI_WERROR=ON -DPSYNET_UI_EXPECT_BITS=${{ matrix.bits }} ${{ matrix.args }}
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
