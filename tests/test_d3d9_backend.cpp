@@ -151,7 +151,7 @@ void test_d3d9_ex_and_device_reset_cycles() {
 
     CHECK(backend.active_texture_pool() == psynet_ui::D3d9TexturePool::DefaultDynamic);
 
-    for (int i = 0; i < 100; ++i) {
+    for (int i = 0; i < 1000; ++i) {
         const auto s = backend.render(list, theme, atlas, 1280, 720, 1.0f, static_cast<std::uint64_t>(i + 1));
         CHECK(s.rendered);
         CHECK(adapter.last_pool == psynet_ui::D3d9TexturePool::DefaultDynamic);

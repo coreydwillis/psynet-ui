@@ -118,8 +118,11 @@ int main() {
     CHECK(!cached.frame_changed);
 #endif
 
-    // Enforce budget: unchanged full panel stays well under 500 us (0.5 ms).
+    // Enforce all four documented unchanged-frame CPU budgets.
+    CHECK(idle_us < 100.0);
+    CHECK(hud_us < 200.0);
     CHECK(panel_us < 500.0);
+    CHECK(k4_us < 500.0);
 
     // 1,000 reset cycles must leave zero growing buffers or leaks.
     for (int i = 0; i < 1000; ++i) {

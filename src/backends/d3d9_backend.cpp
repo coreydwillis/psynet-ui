@@ -52,7 +52,10 @@ bool D3d9Backend::ensure_textures(const TriangleHandoffFrame& frame) {
         white_tex_ = adapter_->create_rgba_texture(1, 1, pool_);
         if (white_tex_.valid()) {
             static const std::uint8_t kWhite[4] = {255u, 255u, 255u, 255u};
-            adapter_->upload_rgba_texture(white_tex_, 1, 1, kWhite);
+            if (!adapter_->upload_rgba_texture(white_tex_, 1, 1, kWhite)) {
+                adapter_->release_texture(white_tex_);
+                white_tex_ = D3d9TextureHandle{};
+            }
         }
     }
 
@@ -84,6 +87,12 @@ bool D3d9Backend::ensure_textures(const TriangleHandoffFrame& frame) {
                 atlas_w_ = frame.atlas_width;
                 atlas_h_ = frame.atlas_height;
                 uploaded = true;
+            } else {
+                adapter_->release_texture(atlas_tex_);
+                atlas_tex_ = D3d9TextureHandle{};
+                atlas_version_ = 0u;
+                atlas_w_ = 0;
+                atlas_h_ = 0;
             }
         }
     }
@@ -128,6 +137,9 @@ D3d9FrameStats D3d9Backend::render(const DrawList& list, const Theme& theme, Fon
     stats.index_count = frame.indices->size();
 
     const D3d9StateBlockHandle state = adapter_->capture_state_block();
+    if (!state.valid()) {
+        return stats;
+    }
     adapter_->setup_overlay_pipeline(viewport_w, viewport_h);
     stats.atlas_uploaded = ensure_textures(frame);
 
