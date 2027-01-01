@@ -17,7 +17,7 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | Build, docs and CI | [#27](https://github.com/coreydwillis/psynet-ui/pull/27) | Merged |
 | Headers moved from Brain Tumbler | [#28](https://github.com/coreydwillis/psynet-ui/pull/28) | Merged |
 | Draw list, themes, panels and sample pictures | [#29](https://github.com/coreydwillis/psynet-ui/pull/29), by Antigravity | In review. This is the version to keep |
-| A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. For reuse only, don't merge it |
+| A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings on #29
 
