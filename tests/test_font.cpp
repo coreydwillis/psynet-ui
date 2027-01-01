@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -21,11 +22,14 @@ std::string font_dir() {
 std::vector<std::uint8_t> read_binary(const std::string& path) {
     std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) return {};
-    const std::streamsize sz = in.tellg();
-    if (sz <= 0) return {};
+    const std::streamoff pos = in.tellg();
+    if (pos <= 0) return {};
+    const auto max_bytes = static_cast<std::uintmax_t>(std::numeric_limits<std::streamsize>::max());
+    if (static_cast<std::uintmax_t>(pos) > max_bytes) return {};
     in.seekg(0, std::ios::beg);
-    std::vector<std::uint8_t> buf(static_cast<std::size_t>(sz));
-    in.read(reinterpret_cast<char*>(buf.data()), sz);
+    const auto byte_count = static_cast<std::size_t>(pos);
+    std::vector<std::uint8_t> buf(byte_count);
+    in.read(reinterpret_cast<char*>(buf.data()), static_cast<std::streamsize>(byte_count));
     return buf;
 }
 
