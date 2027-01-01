@@ -6,22 +6,32 @@
     {
       "local": "schemas/hosting-options.schema.json",
       "upstream": "schemas/hosting-options.schema.json",
+      "commit": "fcc7f6297029c64b2329a9a5dbf95b3efa62df67",
       "sha256": "ce4d9b892659c70631cf3e7ae12f91b97e4fb0baa98ec44c6287709eb4d3d636"
     },
     {
       "local": "examples/hosting/demo-game.hosting-options.json",
       "upstream": "demo-game/hosting-options.json",
+      "commit": "fcc7f6297029c64b2329a9a5dbf95b3efa62df67",
       "sha256": "4865e92d892df863bc2cfb4f2676130d7d4788b8f76c9a1486b6d0fd9693fade"
     },
     {
       "local": "examples/hosting/stress-strings.hosting-options.json",
       "upstream": "tests/fixtures/stress-strings/hosting-options.json",
+      "commit": "fcc7f6297029c64b2329a9a5dbf95b3efa62df67",
       "sha256": "07806ebfa3999665a495ce8a89007ce3ab91f912797547d0613cf49245370b38"
     },
     {
       "local": "schemas/strings.schema.json",
       "upstream": "schemas/strings.schema.json",
+      "commit": "fcc7f6297029c64b2329a9a5dbf95b3efa62df67",
       "sha256": "b80b7e51b8187dec351c81039d803b16cd0b02ec68b2cc68d1895a5502d50c4c"
+    },
+    {
+      "local": "tests/fixtures/psynet_protocol.json",
+      "upstream": "tests/golden/psynet_protocol.json",
+      "commit": "951c461bf25f576f5d6a892ae25ee70efa3417fc",
+      "sha256": "ee02f978d796d0775e2be41b689b92b8d8746cb9426b935f62d19ca099da49f4"
     }
   ]
 }

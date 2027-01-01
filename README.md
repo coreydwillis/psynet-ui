@@ -15,6 +15,7 @@ It is being extracted from the overlay in [Brain Tumbler](https://github.com/cor
 
 - **[psynet-server](https://github.com/coreydwillis/psynet-server)** - Lists rooms and relays traffic between players.
 - **[Psylaunch](https://github.com/coreydwillis/Psylaunch)** - The launcher framework. It runs before the game, shares the `hosting-options.json` contract, and `psynet-ui` runs inside the game.
+- **Client split ([#9](https://github.com/coreydwillis/psynet-ui/issues/9)):** `psynet_ui::core` stays socket-free; an optional `psynet_directory` library ([#44](https://github.com/coreydwillis/psynet-ui/issues/44)) handles room listing, lookup, ping and menu presence; each game keeps joining, relay traffic, encryption, chat delivery, LAN discovery and game sync.
 
 ## Previews
 
@@ -74,7 +75,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [x] [#6](https://github.com/coreydwillis/psynet-ui/issues/6) Fonts and UTF-8 text
 - [x] [#7](https://github.com/coreydwillis/psynet-ui/issues/7) Input, hints and controller keyboard
 - [x] [#8](https://github.com/coreydwillis/psynet-ui/issues/8) Message kinds
-- [ ] [#9](https://github.com/coreydwillis/psynet-ui/issues/9) PsyNet client ownership
+- [x] [#9](https://github.com/coreydwillis/psynet-ui/issues/9) PsyNet client ownership
 - [x] [#10](https://github.com/coreydwillis/psynet-ui/issues/10) C ABI
 
 ### Phase 2: Panels and HUD
@@ -87,6 +88,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [x] [#16](https://github.com/coreydwillis/psynet-ui/issues/16) Translations
 - [x] [#17](https://github.com/coreydwillis/psynet-ui/issues/17) Accessibility
 - [x] [#39](https://github.com/coreydwillis/psynet-ui/issues/39) Single-player UI and radial selection wheel
+- [ ] [#44](https://github.com/coreydwillis/psynet-ui/issues/44) Optional `psynet_directory` library
 
 ### Phase 3: Backends and Parity
 

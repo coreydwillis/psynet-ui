@@ -4,12 +4,17 @@
 #include "psynet_ui/font.h"
 #include "psynet_ui/host_interface.h"
 #include "psynet_ui/layout.h"
+#include "psynet_ui/strings.h"
 #include "psynet_ui/theme.h"
 #include "psynet_ui/untrusted.h"
 
+#include "json_mini.h"
+
 #include <cmath>
 #include <cstdint>
+#include <fstream>
 #include <limits>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -249,6 +254,89 @@ void test_secrets_privacy_and_redaction() {
     CHECK(scrubbed.find("2001:db8::1") == std::string::npos);
 }
 
+void test_shared_psynet_protocol_fixture() {
+    const std::string path = std::string(PSYNET_UI_SOURCE_DIR) + "/tests/fixtures/psynet_protocol.json";
+    std::ifstream in(path, std::ios::binary);
+    CHECK(in.good());
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    const std::string text = ss.str();
+
+    detail::JsonValue root;
+    std::string err;
+    detail::JsonParser parser(text, 16);
+    CHECK(parser.parse(root, err));
+
+    const detail::JsonValue* valid_lobbies = root.find("valid_lobbies");
+    const detail::JsonValue* invalid_packets = root.find("invalid_packets");
+    const detail::JsonValue* error_packets = root.find("error_packets");
+    const detail::JsonValue* valid_invites = root.find("valid_invites");
+    const detail::JsonValue* invalid_invites = root.find("invalid_invites");
+    CHECK(valid_lobbies && valid_lobbies->kind == detail::JsonValue::Kind::Array && !valid_lobbies->array.empty());
+    CHECK(invalid_packets && invalid_packets->kind == detail::JsonValue::Kind::Array && !invalid_packets->array.empty());
+    CHECK(error_packets && error_packets->kind == detail::JsonValue::Kind::Array && !error_packets->array.empty());
+    CHECK(valid_invites && valid_invites->kind == detail::JsonValue::Kind::Array && !valid_invites->array.empty());
+    CHECK(invalid_invites && invalid_invites->kind == detail::JsonValue::Kind::Array && !invalid_invites->array.empty());
+
+    // Note: valid_lobbies and invalid_packets are pinned for the optional psynet_directory library (#44);
+    // psynet_ui::core intentionally has no wire-protocol packet parser.
+    for (const detail::JsonValue& entry : error_packets->array) {
+        const detail::JsonValue* kind = entry.find("kind");
+        CHECK(kind && kind->kind == detail::JsonValue::Kind::String);
+        if (!kind || kind->kind != detail::JsonValue::Kind::String) continue;
+        const std::string mapped = server_error_string_id(kind->text);
+        CHECK(mapped != str_id::kServerErrorUnknown);
+        if (kind->text == "UNSUPPORTED_GAME") {
+            CHECK(mapped == str_id::kServerErrorUnsupportedGame);
+        } else if (kind->text == "UPDATE_REQUIRED") {
+            CHECK(mapped == str_id::kServerErrorUpdateRequired);
+        } else if (kind->text == "RATE_LIMIT") {
+            CHECK(mapped == str_id::kServerErrorRateLimit);
+        }
+    }
+
+    const std::vector<std::string> allowed_schemes = {"BrainTumbler"};
+    for (const detail::JsonValue& entry : valid_invites->array) {
+        const detail::JsonValue* raw = entry.find("raw");
+        const detail::JsonValue* code = entry.find("code");
+        const detail::JsonValue* host = entry.find("host");
+        const detail::JsonValue* port = entry.find("port");
+        const detail::JsonValue* fp = entry.find("fingerprint");
+        const detail::JsonValue* scheme = entry.find("scheme");
+        CHECK(raw && code && host && port && fp && scheme);
+        if (!raw || !code || !host || !port || !fp || !scheme) continue;
+        const InviteParseResult res = parse_invite(raw->text, allowed_schemes);
+        CHECK(res.ok);
+        CHECK(res.room_code == code->text);
+        CHECK(res.host == host->text);
+        const std::uint16_t eff_port = res.port == 0u ? 27779u : res.port;
+        CHECK(eff_port == static_cast<std::uint16_t>(port->number));
+        const std::string exp_fp = (fp->kind == detail::JsonValue::Kind::String) ? fp->text : std::string();
+        const std::string exp_scheme = (scheme->kind == detail::JsonValue::Kind::String) ? scheme->text : std::string();
+        CHECK(res.fingerprint == exp_fp);
+        CHECK(res.scheme == exp_scheme);
+    }
+
+    // Exercise uppercase URI scheme against mixed-case allowlist entry.
+    const InviteParseResult upper_uri =
+        parse_invite("BRAINTUMBLER://127.0.0.1/NOHASH", allowed_schemes);
+    CHECK(upper_uri.ok);
+    CHECK(upper_uri.kind == InviteKind::UriInvite);
+    CHECK(upper_uri.room_code == "NOHASH");
+
+    bool saw_evil = false;
+    for (const detail::JsonValue& entry : invalid_invites->array) {
+        CHECK(entry.kind == detail::JsonValue::Kind::String);
+        const InviteParseResult res = parse_invite(entry.text, allowed_schemes);
+        CHECK(!res.ok);
+        if (entry.text == "evil://relay.example.com:27779/XYZ789") {
+            saw_evil = true;
+            CHECK(parse_invite(entry.text).ok); // rejected strictly by scheme allowlist
+        }
+    }
+    CHECK(saw_evil);
+}
+
 } // namespace
 
 int main() {
@@ -257,5 +345,6 @@ int main() {
     test_link_guard();
     test_invite_parser();
     test_secrets_privacy_and_redaction();
+    test_shared_psynet_protocol_fixture();
     return failures ? 1 : 0;
 }
