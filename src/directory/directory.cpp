@@ -29,6 +29,18 @@ int elapsed_ms(SteadyClock::time_point start) noexcept {
     return static_cast<int>(std::max<long long>(1, std::min<long long>(d, 5000)));
 }
 
+bool ascii_iequals(const std::string& a, const std::string& b) noexcept {
+    if (a.size() != b.size()) return false;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        unsigned char ca = static_cast<unsigned char>(a[i]);
+        unsigned char cb = static_cast<unsigned char>(b[i]);
+        if (ca >= 'A' && ca <= 'Z') ca = static_cast<unsigned char>(ca + ('a' - 'A'));
+        if (cb >= 'A' && cb <= 'Z') cb = static_cast<unsigned char>(cb + ('a' - 'A'));
+        if (ca != cb) return false;
+    }
+    return true;
+}
+
 DirectoryEvent make_error_event(DirectoryEventKind kind, std::uint64_t req_id, const std::string& server_addr,
                                 DirectoryErrorKind err, bool retried = false) {
     DirectoryEvent ev;
@@ -366,6 +378,10 @@ DirectoryEvent execute_lookup3(const DirectoryConfig& cfg, std::uint64_t req_id,
 
             const ParsedPacket pkt = parse_server_packet(buf);
             if (pkt.kind == PacketKind::Room) {
+                if (!ascii_iequals(pkt.room.code, code) ||
+                    (!pkt.room.game.empty() && !ascii_iequals(pkt.room.game, cfg.game_id))) {
+                    continue;
+                }
                 DirectoryEvent ev;
                 ev.kind = DirectoryEventKind::LookupResult;
                 ev.request_id = req_id;
