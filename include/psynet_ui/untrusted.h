@@ -112,6 +112,10 @@ struct InviteParseResult {
 // and direct addresses ("host:port" or "[ipv6]:port").
 InviteParseResult parse_invite(std::string_view input);
 
+// Same as parse_invite(input), but when allowed_schemes is non-empty, URI invites must match one
+// of the listed schemes (case-insensitive).
+InviteParseResult parse_invite(std::string_view input, const std::vector<std::string>& allowed_schemes);
+
 // Overwrites memory via volatile pointer so optimizers cannot drop clearing.
 void secure_wipe(void* ptr, std::size_t len) noexcept;
 void secure_wipe(std::string& text) noexcept;

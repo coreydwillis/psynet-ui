@@ -233,9 +233,19 @@ Games describe their own HUD elements through `SafeZones` (`BottomLeftHud`, `Bot
 | [Psylaunch](https://github.com/coreydwillis/Psylaunch) | Before the game | Installs, settings, hosting setups and starting the game |
 | psynet-ui | Inside the game | Menus, chat and HUD |
 
-Psylaunch and `psynet-ui` share `hosting-options.json` for modes, worlds and rules ([#4](https://github.com/coreydwillis/psynet-ui/issues/4)), and will align on `psynet-session.json`, `psynet-status.json` and shared theme tokens ([Psylaunch#31](https://github.com/coreydwillis/Psylaunch/issues/31)).
+Psylaunch and `psynet-ui` share `hosting-options.json` for modes, worlds and rules ([#4](https://github.com/coreydwillis/psynet-ui/issues/4)), `tests/fixtures/psynet_protocol.json` for directory packets and invites ([#9](https://github.com/coreydwillis/psynet-ui/issues/9)), and will align on `psynet-session.json`, `psynet-status.json` and shared theme tokens ([Psylaunch#31](https://github.com/coreydwillis/Psylaunch/issues/31)).
 
-**Not decided yet:** whether `psynet-ui` also includes code that talks directly to the PsyNet server (such as room listing). See [#9](https://github.com/coreydwillis/psynet-ui/issues/9).
+### PsyNet Client Split
+
+Decided in [#9](https://github.com/coreydwillis/psynet-ui/issues/9):
+
+| Part | Where |
+| :--- | :--- |
+| Panels that show rooms, pings and errors (zero sockets) | `psynet_ui::core` |
+| Room list (`LIST3` + `LIST_CHALLENGE`), lookup (`LOOKUP3`), server ping (`PING`), and menu presence (`MENU` / `MENU_LEAVE`) | Optional `psynet_directory` library in `psynet-ui` (C++17 with a C ABI, tracked in [#44](https://github.com/coreydwillis/psynet-ui/issues/44)) |
+| Joining, `PSYRELAY1` relay traffic, encryption, chat delivery, LAN discovery and game sync | Each game |
+
+The Join panel ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) reads rooms strictly from `OverlayHostSnapshot`, populated by either `psynet_directory` or the game's own client (with local LAN rooms always supplied by the game).
 
 ## Related Articles
 

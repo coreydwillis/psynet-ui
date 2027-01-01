@@ -22,6 +22,11 @@
       "local": "schemas/strings.schema.json",
       "upstream": "schemas/strings.schema.json",
       "sha256": "b80b7e51b8187dec351c81039d803b16cd0b02ec68b2cc68d1895a5502d50c4c"
+    },
+    {
+      "local": "tests/fixtures/psynet_protocol.json",
+      "upstream": "tests/golden/psynet_protocol.json",
+      "sha256": "ee02f978d796d0775e2be41b689b92b8d8746cb9426b935f62d19ca099da49f4"
     }
   ]
 }

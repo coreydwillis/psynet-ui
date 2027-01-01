@@ -1214,6 +1214,25 @@ InviteParseResult parse_invite(std::string_view input) {
     return res;
 }
 
+InviteParseResult parse_invite(std::string_view input, const std::vector<std::string>& allowed_schemes) {
+    InviteParseResult res = parse_invite(input);
+    if (res.ok && res.kind == InviteKind::UriInvite && !allowed_schemes.empty()) {
+        bool allowed = false;
+        for (const std::string& candidate : allowed_schemes) {
+            if (iequals(res.scheme, candidate)) {
+                allowed = true;
+                break;
+            }
+        }
+        if (!allowed) {
+            InviteParseResult denied;
+            denied.error = "Unsupported invite URI scheme.";
+            return denied;
+        }
+    }
+    return res;
+}
+
 void secure_wipe(void* ptr, std::size_t len) noexcept {
     if (ptr == nullptr || len == 0u) return;
     volatile unsigned char* p = static_cast<volatile unsigned char*>(ptr);
