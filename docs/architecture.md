@@ -38,7 +38,8 @@ Backend             OpenGL 2.1, Direct3D 9, Metal/Vulkan host, or TriangleRecord
 | `psynet_ui::core` (`mode_hud_types.h`, `hud_layout.h`) | Structured `MessageKind`, `StatusState`, `HudToast`, `MenuRow`, `MenuRowTone`, non-color tags, `Rect`, data-driven `SafeZones`, overlap helpers | Built today |
 | `psynet_ui::core` (`host_interface.h`, `host_interface.cpp`) | `OverlayHostSnapshot`, `SessionSnapshot`, `CatalogSnapshot`, `HudSnapshot`, `MenuTab`, `OverlayAction`, `HostServices`, `InputCaptureRequest`, `IOverlayHost` and `OverlayHostBridge` | Built today |
 | `psynet_ui::core` (`manifest.h`, `hosting_options.h`, `session_files.h`) | Overlay manifest validator, pinned Psylaunch `hosting-options.json` loader/filter, provisional `psynet-session.json` loader and atomic `psynet-status.json` writer | Built today |
-| `psynet_ui::core` (`pad_input.h`, `screen_keyboard.h`, `overlay_mouse.h`) | Input capture/filter primitives and controller on-screen keyboard | Built today |
+| `psynet_ui::core` (`input.h`, `hints.h`, `pad_input.h`, `screen_keyboard.h`, `overlay_mouse.h`) | Action/text split, `InputBindings`, `InputProcessor`, `InputGate`, `{action}` hints, vector glyphs, multi-page controller keyboard and core input filters | Built today |
+| Optional platform helpers (`pad_platform_helpers.h`) | XInput (Windows) and SDL 1.2 (Linux) controller filter helpers kept outside core API | Built today |
 | `psynet_ui::core` (`theme.h`, `theme_defaults.cpp`, `theme.cpp`) | Layered JSON theme resolution, override serialization, WCAG 2.1 contrast validator | Built today |
 | `psynet_ui::core` (`draw_list.h`, `layout.h`, `triangle_recorder.h`) | Token-based `DrawList`, deterministic layout engine, canonical text formatter, clipped triangle tessellation | Built today |
 | `psynet_ui::clipboard` (`clipboard.h`, `src/clipboard/clipboard.cpp`) | Optional OS clipboard helper (Windows API, or system tools on Linux/macOS) | Built today |
@@ -230,6 +231,7 @@ Psylaunch and `psynet-ui` share `hosting-options.json` for modes, worlds and rul
 
 ## Related Articles
 
+- [Input, Hints, and Controller Keyboard](input.md)
 - [Manifest and Session](manifest-and-session.md)
 - [Theming](theming.md)
 - [Project Guidance](../AGENTS.md)

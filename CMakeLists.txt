@@ -35,19 +35,22 @@ else()
 endif()
 
 # The core has no graphics, window or game code. See docs/architecture.md
-set(core_headers draw_list host_interface hosting_options hud_layout layout manifest mode_hud_types
+set(core_headers draw_list hints host_interface hosting_options hud_layout input layout manifest mode_hud_types
     overlay_mouse pad_input screen_keyboard session_files theme triangle_recorder ui_scale version)
 list(TRANSFORM core_headers PREPEND include/psynet_ui/ OUTPUT_VARIABLE core_header_files)
 list(TRANSFORM core_header_files APPEND .h)
 add_library(psynet_ui_core STATIC
     ${core_header_files}
     src/core/draw_list.cpp
+    src/core/hints.cpp
     src/core/host_interface.cpp
     src/core/hosting_options.cpp
+    src/core/input.cpp
     src/core/json_file_util.h
     src/core/json_mini.h
     src/core/layout.cpp
     src/core/manifest.cpp
+    src/core/screen_keyboard.cpp
     src/core/session_files.cpp
     src/core/theme.cpp
     src/core/theme_defaults.cpp
@@ -83,6 +86,7 @@ if (PSYNET_UI_BUILD_TESTS)
         test_host_interface
         test_hosting_options
         test_hud_layout
+        test_input_and_hints
         test_layout_and_draw_list
         test_manifest
         test_message_kinds
@@ -119,7 +123,7 @@ if (PSYNET_UI_BUILD_TESTS)
 
     # Each header has to compile by itself, whatever was included before it
     add_library(header_check OBJECT)
-    foreach (name IN LISTS core_headers ITEMS clipboard)
+    foreach (name IN LISTS core_headers ITEMS clipboard pad_platform_helpers)
         file(CONFIGURE OUTPUT header_check/${name}.cpp CONTENT "#include \"psynet_ui/${name}.h\"\n" @ONLY)
         target_sources(header_check PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/header_check/${name}.cpp")
     endforeach()
