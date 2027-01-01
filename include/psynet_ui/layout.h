@@ -34,13 +34,6 @@ std::size_t utf8_codepoint_count(const std::string& text);
 std::string fit_text_utf8(const std::string& text, float max_width, float font_size, bool bold,
                           const TextMeasurer& measurer);
 
-enum class StatusTone : std::uint8_t {
-    Good = 0,
-    Warning = 1,
-    Bad = 2,
-    Neutral = 3,
-};
-
 struct OverlayFrameState {
     int screen_w = 1280;
     int screen_h = 720;
@@ -49,7 +42,7 @@ struct OverlayFrameState {
     float modal_open_sec = 1.0f; // Time since current modal opened (deterministic easing)
     int fps = 0;
     std::string status_line;
-    StatusTone status_tone = StatusTone::Good;
+    StatusState status_state = StatusState::Off;
     std::vector<HudToast> toasts;
     std::vector<std::string> roster_lines;
     int local_roster_index = -1;

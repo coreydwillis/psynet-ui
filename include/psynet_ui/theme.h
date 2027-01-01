@@ -73,6 +73,8 @@ bool parse_color_token(const std::string& name, ColorToken& out);
 
 ColorToken accent_color_token(ModeHudAccent accent);
 ColorToken message_color_token(MessageKind kind);
+ColorToken status_state_color_token(StatusState state);
+ColorToken menu_row_tone_color_token(MenuRowTone tone, bool risky = false);
 ColorToken radar_blip_color_token(RadarBlipKind kind);
 
 struct ThemeTypography {

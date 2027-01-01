@@ -9,16 +9,16 @@ fill_rect rect=93.1,14.0,3.5,24.5 color=status.good@1.0 role=status
 fill_circle c=106.6,26.2 r=5.1 seg=14 color=status.good@0.3 role=status
 fill_circle c=106.6,26.2 r=3.5 seg=14 color=status.good@1.0 role=status
 text rect=116.1,18.0,170.8,16.5 size=11.8 bold "ONLINE | SKY-482 | 4/8" color=status.good@1.0 role=status
-fill_rect rect=14.0,44.5,120.8,22.5 color=surface.card@1.0 role=toast
-outline_rect rect=14.0,44.5,120.8,22.5 w=1.0 color=border.subtle@1.0 role=toast
+fill_rect rect=14.0,44.5,150.0,22.5 color=surface.card@1.0 role=toast
+outline_rect rect=14.0,44.5,150.0,22.5 w=1.0 color=border.subtle@1.0 role=toast
 fill_rect rect=14.0,44.5,3.0,22.5 color=message.success@1.0 role=toast
-fill_rect rect=14.0,64.9,108.7,2.0 color=message.success@0.7 role=toast
-text rect=25.5,47.5,101.8,16.5 size=11.8 "Host verified" color=message.success@1.0 role=toast
-fill_rect rect=14.0,70.9,98.9,22.5 color=surface.card@1.0 role=toast
-outline_rect rect=14.0,70.9,98.9,22.5 w=1.0 color=border.subtle@1.0 role=toast
+fill_rect rect=14.0,64.9,135.0,2.0 color=message.success@0.7 role=toast
+text rect=25.5,47.5,131.0,16.5 size=11.8 "[+] Host verified" color=message.success@1.0 role=toast
+fill_rect rect=14.0,70.9,128.1,22.5 color=surface.card@1.0 role=toast
+outline_rect rect=14.0,70.9,128.1,22.5 w=1.0 color=border.subtle@1.0 role=toast
 fill_rect rect=14.0,70.9,3.0,22.5 color=message.alert@1.0 role=toast
-fill_rect rect=14.0,91.4,79.1,2.0 color=message.alert@0.7 role=toast
-text rect=25.5,73.9,79.9,16.5 size=11.8 "Alert test" color=message.alert@1.0 role=toast
+fill_rect rect=14.0,91.4,102.5,2.0 color=message.alert@0.7 role=toast
+text rect=25.5,73.9,109.1,16.5 size=11.8 "[!] Alert test" color=message.alert@1.0 role=toast
 fill_rect rect=1070.0,14.0,196.0,163.0 color=surface.panel@1.0 role=mode_card
 outline_rect rect=1070.0,14.0,196.0,163.0 w=1.0 color=border.default@1.0 role=mode_card
 fill_rect rect=1070.0,14.0,3.5,163.0 color=accent.cyan@1.0 role=mode_card
@@ -71,8 +71,8 @@ push_clip rect=14.0,567.7,820.0,138.3 role=chat
 fill_rect rect=17.5,568.7,815.5,23.5 color=surface.header@1.0 role=chat
 line p=14.0,591.1->834.0,591.1 w=1.0 color=border.subtle@1.0 role=chat
 text rect=25.8,571.2,798.3,16.5 size=11.8 bold "CHAT" color=accent.cyan@1.0 role=chat
-text rect=25.8,595.1,798.3,16.5 size=11.8 "[INFO] Connected" color=message.info@1.0 role=chat
-text rect=25.8,611.6,798.3,16.5 size=11.8 "[Alex] Ready!" color=message.whisper@1.0 role=chat
+text rect=25.8,595.1,798.3,16.5 size=11.8 "[i] Connected" color=message.info@1.0 role=chat
+text rect=25.8,611.6,798.3,16.5 size=11.8 "[CHAT] Alex: Ready!" color=text.primary@1.0 role=chat
 fill_rect rect=25.8,632.1,798.3,23.0 color=surface.input@1.0 role=chat_input
 outline_rect rect=25.8,632.1,798.3,23.0 w=1.0 color=border.focus@1.0 role=chat_input
 text rect=31.8,637.4,782.3,19.6 size=14.0 "> /mo" color=accent.cyan@1.0 role=chat_input

@@ -32,6 +32,10 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 HEX_COLOR = re.compile(r"#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\b")
 HARDCODED_DRAW = re.compile(r"\b(?:RGB|glColor4f|CreateFont[AW]?)\s*\(")
 HARDCODED_FONT = re.compile(r"\b(?:Consolas|Segoe UI|DejaVu Sans Mono|Menlo|Helvetica|Arial|Courier New)\b")
+TEXT_SNIFFING = re.compile(
+    r'rfind\s*\(\s*"(?:CONFIRM:|PRESS |1\. |2\. |3\. )"\s*,\s*0\s*\)|'
+    r'find\s*\(\s*"(?:Friendly Fire|One-Hit KO|CONNECTING|STANDBY|: ON|: OFF|: LOCKED|: READY)"\s*\)'
+)
 GAME_TERMS = re.compile(
     r"\b(?:psychonauts|braintumbler|brain_tumbler|dcote|campgrounds|meat circus|razputin|figment)\b",
     re.IGNORECASE,
@@ -92,6 +96,8 @@ def check(name, text):
         header = GRAPHICS.match(line) if in_core else None
         if header:
             yield number, f"the core can't include {header.group(1)}"
+        if in_core and TEXT_SNIFFING.search(line):
+            yield number, "sniffs English text to pick UI state; use structured fields instead"
         if in_src and not is_theme_defaults:
             if HEX_COLOR.search(line):
                 yield number, "hardcoded hex color outside src/core/theme_defaults.cpp"

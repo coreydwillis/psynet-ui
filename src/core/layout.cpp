@@ -47,16 +47,6 @@ float pulse_wave(float time_sec, float period_ms) {
     return 0.65f + 0.35f * std::sin(phase);
 }
 
-ColorToken status_token(StatusTone tone) {
-    switch (tone) {
-    case StatusTone::Good: return ColorToken::StatusGood;
-    case StatusTone::Warning: return ColorToken::StatusWarning;
-    case StatusTone::Bad: return ColorToken::StatusBad;
-    case StatusTone::Neutral:
-    default: return ColorToken::StatusNeutral;
-    }
-}
-
 Rect clamp_rect(Rect r, float vw, float vh) {
     const float max_w = std::max(0.0f, vw);
     const float max_h = std::max(0.0f, vh);
@@ -86,19 +76,6 @@ void draw_clipped_text(DrawList& list, Rect box, const std::string& text, float 
     const std::string fitted = fit_text_utf8(text, box.w, font_size, bold, measurer);
     if (!fitted.empty()) {
         list.text_run(box, fitted, font_size, bold, shadow, token, alpha_scale, role);
-    }
-}
-
-ColorToken row_tone_token(QuickMenuRow::Tone tone) {
-    switch (tone) {
-    case QuickMenuRow::Tone::Locked:
-    case QuickMenuRow::Tone::OnRisky: return ColorToken::StatusBad;
-    case QuickMenuRow::Tone::Ready:
-    case QuickMenuRow::Tone::On: return ColorToken::StatusGood;
-    case QuickMenuRow::Tone::Active: return ColorToken::StatusWarning;
-    case QuickMenuRow::Tone::Off:
-    case QuickMenuRow::Tone::None:
-    default: return ColorToken::StatusNeutral;
     }
 }
 
@@ -198,7 +175,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
         status.clear();
         toasts.clear();
         roster.clear();
-        const bool keep_alert = panel.center_alert.rfind("PRESS ", 0) == 0;
+        const bool keep_alert = panel.center_alert_persist_in_photo_mode && !panel.center_alert.empty();
         if (!keep_alert) {
             panel.visible = false;
             panel.center_alert.clear();
@@ -215,7 +192,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
     }
 
     const bool has_wheel = qmenu.emote_wheel.open && !qmenu.emote_wheel.labels.empty();
-    const bool has_menu = qmenu.open && !qmenu.items.empty();
+    const bool has_menu = qmenu.open && (!qmenu.rows.empty() || !qmenu.items.empty());
     if (fps <= 0 && status.empty() && toasts.empty() && roster.empty() && !panel.visible && !chat.open &&
         !has_menu && !has_wheel) {
         return list;
@@ -283,12 +260,23 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
         const float sw = std::min(avail, wanted);
         const float sh = small_lh + pad * 0.8f;
         const Rect srect = clamp_rect(Rect{cur_x, kEdgeMargin, sw, sh}, vw, vh);
-        const ColorToken dot_tok = status_token(state.status_tone);
+        const ColorToken dot_tok = status_state_color_token(state.status_state);
         draw_framed_panel(list, srect, theme, dot_tok, 1.0f, "status");
         const float dot_cx = srect.x + pad + dot_r;
         const float dot_cy = srect.y + srect.h * 0.5f;
-        list.fill_circle(dot_cx, dot_cy, dot_r * 1.45f, 14, dot_tok, 0.28f * pulse, "status");
-        list.fill_circle(dot_cx, dot_cy, dot_r, 14, dot_tok, 1.0f, "status");
+        if (state.status_state == StatusState::Connected) {
+            list.fill_circle(dot_cx, dot_cy, dot_r * 1.45f, 14, dot_tok, 0.28f * pulse, "status");
+            list.fill_circle(dot_cx, dot_cy, dot_r, 14, dot_tok, 1.0f, "status");
+        } else if (state.status_state == StatusState::Connecting) {
+            list.outline_circle(dot_cx, dot_cy, dot_r * 1.3f, std::max(1.2f, bw), 14, dot_tok, pulse, "status");
+            list.fill_circle(dot_cx, dot_cy, dot_r * 0.45f, 10, dot_tok, 1.0f, "status");
+        } else if (state.status_state == StatusState::Problem) {
+            const float tr = dot_r * 1.25f;
+            list.triangle(dot_cx, dot_cy - tr, dot_cx - tr, dot_cy + tr * 0.85f, dot_cx + tr, dot_cy + tr * 0.85f,
+                          dot_tok, 1.0f, "status");
+        } else {
+            list.outline_circle(dot_cx, dot_cy, dot_r, std::max(1.2f, bw), 14, dot_tok, 1.0f, "status");
+        }
         const float tx = dot_cx + dot_r + gap * 0.75f;
         draw_clipped_text(list, Rect{tx, srect.y + pad * 0.4f, std::max(0.0f, srect.right() - tx - pad * 0.8f), small_lh},
                           status, small_sz, true, true, dot_tok, 1.0f, measurer, "status");
@@ -342,7 +330,8 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
         const float alpha = std::min(in_t, out_t);
         const float life_frac = std::clamp(remaining / dur, 0.0f, 1.0f);
         const ColorToken tok = message_color_token(toast.kind);
-        const float tw = std::min(left_max_w, text_width(measurer, toast.text, small_sz) + pad * 2.0f + 6.0f);
+        const std::string toast_text = format_hud_message(toast);
+        const float tw = std::min(left_max_w, text_width(measurer, toast_text, small_sz) + pad * 2.0f + 6.0f);
         const float th = small_lh + pad * 0.6f;
         if (feed_y + th > toast_max_y) break;
         const float slide = (enter_s > 0.0f ? (1.0f - in_t) * -10.0f : 0.0f);
@@ -354,7 +343,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
         draw_clipped_text(list,
                           Rect{trect.x + pad * 0.85f + 3.0f, trect.y + pad * 0.3f,
                                std::max(0.0f, trect.w - pad * 1.6f - 3.0f), small_lh},
-                          toast.text, small_sz, false, true, tok, alpha, measurer, "toast");
+                          toast_text, small_sz, false, true, tok, alpha, measurer, "toast");
         feed_y += th + 4.0f;
     }
 
@@ -425,9 +414,9 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
                 }
                 ColorToken row_tok = ColorToken::TextPrimary;
                 const std::string& sline = panel.scoreboard_lines[idx];
-                if (sline.rfind("1. ", 0) == 0) row_tok = ColorToken::AccentGold;
+                if (idx == 0u) row_tok = ColorToken::AccentGold;
                 else if (is_local) row_tok = accent;
-                else if (sline.rfind("2. ", 0) == 0 || sline.rfind("3. ", 0) == 0) row_tok = ColorToken::TextSecondary;
+                else if (idx == 1u || idx == 2u) row_tok = ColorToken::TextSecondary;
                 draw_clipped_text(list, Rect{inner_x, cy, inner_w, small_lh}, sline, small_sz, is_local, true,
                                   row_tok, 1.0f, measurer, "mode_card");
                 cy += small_lh;
@@ -631,7 +620,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
         const float cy0 = chat_top + (1.0f - modal_t) * 6.0f;
         const Rect crect = clamp_rect(Rect{kEdgeMargin, cy0, chat_w, chat_h}, vw, vh);
         const bool is_pw = chat.mask_input;
-        const bool is_cmd = !is_pw && !chat.input_text.empty() && chat.input_text[0] == '/';
+        const bool is_cmd = !is_pw && (chat.is_command_mode || (!chat.input_text.empty() && chat.input_text[0] == '/'));
         const ColorToken ctok = is_pw ? ColorToken::AccentGold : (is_cmd ? ColorToken::AccentCyan : accent);
 
         draw_framed_panel(list, crect, theme, ctok, modal_t, "chat");
@@ -661,7 +650,10 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
             for (std::size_t li = 0; li < chat.recent_lines.size(); ++li) {
                 if (y + small_lh > log_limit_y + 1.0f) break;
                 const MessageKind kind = (li < chat.recent_kinds.size()) ? chat.recent_kinds[li] : MessageKind::Info;
-                draw_clipped_text(list, Rect{ix, y, iw, small_lh}, chat.recent_lines[li], small_sz, false, true,
+                const std::string sender = (li < chat.recent_senders.size()) ? chat.recent_senders[li] : std::string{};
+                const std::string formatted =
+                    format_hud_message(HudToast{chat.recent_lines[li], kind, 0.0f, 1.0f, sender});
+                draw_clipped_text(list, Rect{ix, y, iw, small_lh}, formatted, small_sz, false, true,
                                   message_color_token(kind), modal_t, measurer, "chat");
                 y += small_lh;
             }
@@ -740,6 +732,26 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
 
     // 9. Centered or left-docked Quick Menu / Lobby Browser / Rules Notice.
     if (has_menu) {
+        const bool use_rows = !qmenu.rows.empty();
+        const std::size_t total_items = use_rows ? qmenu.rows.size() : qmenu.items.size();
+        auto format_row_pill = [](const MenuRow& row) -> std::string {
+            if (row.confirming) return "CONFIRM";
+            if (!row.value_text.empty()) {
+                return row.risky ? ("[!] " + row.value_text) : row.value_text;
+            }
+            if (row.risky) return "[!]";
+            return {};
+        };
+        auto row_group_header = [&](std::size_t idx) -> std::string {
+            if (use_rows) {
+                const std::string& g = qmenu.rows[idx].group;
+                if (g.empty()) return {};
+                if (idx == 0u || g != qmenu.rows[idx - 1u].group) return g;
+                return {};
+            }
+            return (idx < qmenu.section_breaks.size()) ? qmenu.section_breaks[idx] : std::string{};
+        };
+
         const bool has_sub = !qmenu.subtitle.empty();
         float wanted_w = qmenu.steady ? 640.0f : (qmenu.notice ? 360.0f : 480.0f);
         wanted_w = std::max(wanted_w, text_width(measurer, qmenu.title, title_sz, true) + pad * 3.0f);
@@ -750,11 +762,26 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
             tabs_w += text_width(measurer, tab, small_sz, true) + 20.0f;
         }
         wanted_w = std::max(wanted_w, tabs_w + pad * 3.0f);
-        for (std::size_t idx = 0; idx < qmenu.items.size(); ++idx) {
-            float rw = text_width(measurer, qmenu.items[idx], body_sz) + pad * 4.0f + (qmenu.notice ? 16.0f : 112.0f);
-            if (idx < qmenu.shortcuts.size() && !qmenu.shortcuts[idx].empty()) {
-                rw += text_width(measurer, qmenu.shortcuts[idx], tiny_sz, true) + 24.0f;
+        for (std::size_t idx = 0; idx < total_items; ++idx) {
+            const std::string label = use_rows ? qmenu.rows[idx].label : qmenu.items[idx];
+            const std::string num_pfx =
+                (qmenu.show_row_numbers && idx < 9u) ? (std::to_string(idx + 1u) + ". ") : "";
+            const std::string shortcut =
+                use_rows ? qmenu.rows[idx].shortcut
+                         : (idx < qmenu.shortcuts.size() ? qmenu.shortcuts[idx] : std::string{});
+            float extra_w = qmenu.notice ? 16.0f : 112.0f;
+            float exact_badges = 0.0f;
+            if (!shortcut.empty()) {
+                exact_badges += text_width(measurer, "[" + shortcut + "]", tiny_sz, true) + bw * 2.0f + 24.0f;
             }
+            if (use_rows) {
+                const std::string pill = format_row_pill(qmenu.rows[idx]);
+                if (!pill.empty()) {
+                    exact_badges += text_width(measurer, pill, tiny_sz, true) + bw * 2.0f + 24.0f;
+                }
+            }
+            extra_w = std::max(extra_w, exact_badges + 24.0f);
+            const float rw = text_width(measurer, num_pfx + label, body_sz) + pad * 4.0f + extra_w;
             wanted_w = std::max(wanted_w, rw);
         }
 
@@ -766,7 +793,6 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
         const float sub_h = has_sub ? (small_lh + 4.0f) : 0.0f;
         const float hdr_h = title_lh + tabs_h + sub_h + pad * 0.85f;
         const float ftr_h = small_lh + pad * 0.8f;
-        const std::size_t total_items = qmenu.items.size();
         const float avail_body_h = std::max(line_h * 4.0f, vh - hdr_h - ftr_h - pad * 2.2f - 40.0f);
         const int avail_rows = std::max(4, static_cast<int>(avail_body_h / line_h));
         const std::size_t max_vis = std::min<std::size_t>(total_items, static_cast<std::size_t>(std::min(avail_rows, 16)));
@@ -852,14 +878,14 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
         const float footer_top_y = qrect.bottom() - ftr_h;
         float cy = qrect.y + hdr_h + pad * 0.45f;
         for (std::size_t idx = win_start; idx < win_end; ++idx) {
-            const bool new_group = idx < qmenu.section_breaks.size() && !qmenu.section_breaks[idx].empty();
+            const std::string grp = row_group_header(idx);
+            const bool new_group = !grp.empty();
             if (new_group && show_gaps && idx > win_start) cy += group_gap;
-            const bool continued = qmenu.notice && qmenu.items[idx].rfind("  ", 0) == 0;
+            const bool continued = !use_rows && qmenu.notice && qmenu.items[idx].rfind("  ", 0) == 0;
             if (qmenu.notice && !continued && idx > win_start) cy += note_gap;
 
-            if (new_group && show_titles && qmenu.section_breaks[idx].size() > 1) {
+            if (new_group && show_titles && grp.size() > 1u) {
                 if (cy + sec_title_h > footer_top_y) break;
-                const std::string& grp = qmenu.section_breaks[idx];
                 draw_clipped_text(list, Rect{ix, cy, std::max(20.0f, iw - sb_reserve), small_lh}, grp, small_sz, true,
                                   true, accent, modal_t, measurer, "menu_section");
                 const float gw = std::min(iw - sb_reserve, text_width(measurer, grp, small_sz, true) + 8.0f);
@@ -875,14 +901,16 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
 
             if (cy + line_h > footer_top_y + 1.0f) break;
             const bool sel = static_cast<int>(idx) == qmenu.selected_index;
-            const bool is_confirm = qmenu.items[idx].rfind("CONFIRM:", 0) == 0;
+            const bool is_confirm = use_rows && qmenu.rows[idx].confirming;
+            const bool is_disabled = use_rows && qmenu.rows[idx].disabled;
             const Rect row_bg{qrect.x + bw + 2.0f, cy - 1.0f,
                               std::max(0.0f, qrect.w - bw * 2.0f - 4.0f - sb_reserve), line_h};
             if (sel) {
                 list.fill_rect(row_bg, ColorToken::SelectionFill, modal_t, "menu_row");
-                list.fill_rect(Rect{row_bg.x, row_bg.y, 3.0f, row_bg.h},
-                               is_confirm ? ColorToken::StatusBad : ColorToken::SelectionIndicator, modal_t,
-                               "menu_row");
+                const ColorToken ind_tok = is_confirm ? ColorToken::StatusBad
+                                                      : (is_disabled ? ColorToken::StatusNeutral
+                                                                     : ColorToken::SelectionIndicator);
+                list.fill_rect(Rect{row_bg.x, row_bg.y, 3.0f, row_bg.h}, ind_tok, modal_t, "menu_row");
             } else if (idx % 2 == 1 && !qmenu.notice) {
                 list.fill_rect(row_bg, ColorToken::SurfaceRowAlt, modal_t, "menu_row");
             }
@@ -891,40 +919,50 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
             const float pill_h = std::min(line_h - 2.0f, std::max(small_lh, tiny_sz * 0.875f + bw * 2.0f + 4.0f));
             const float pill_y = cy + (line_h - pill_h) * 0.5f - 1.0f;
             const float pill_text_y = pill_y + (pill_h - tiny_sz * 0.875f) * 0.5f;
-            const bool is_st_badge = idx < qmenu.shortcuts.size() && is_state_badge(qmenu.shortcuts[idx]);
-            if (idx < qmenu.shortcuts.size() && !qmenu.shortcuts[idx].empty() && !is_st_badge) {
-                const std::string badge = "[" + qmenu.shortcuts[idx] + "]";
+            const std::string shortcut =
+                use_rows ? qmenu.rows[idx].shortcut
+                         : (idx < qmenu.shortcuts.size() ? qmenu.shortcuts[idx] : std::string{});
+            if (!shortcut.empty()) {
+                const std::string badge = "[" + shortcut + "]";
                 const float badge_pad = bw + 6.0f;
                 const float badge_w = text_width(measurer, badge, tiny_sz, true) + badge_pad * 2.0f;
                 const float bx = ix + iw - badge_w - badge_reserve;
                 if (bx > ix + 80.0f) {
                     const Rect brect{bx, pill_y, badge_w, pill_h};
+                    const ColorToken b_border = is_disabled ? ColorToken::BorderSubtle
+                                                            : (sel ? ColorToken::BorderFocus
+                                                                   : ColorToken::BorderDefault);
+                    const ColorToken b_text = is_disabled ? ColorToken::TextDisabled
+                                                          : (sel ? accent : ColorToken::TextSecondary);
                     list.fill_rect(brect, ColorToken::SurfaceInput, modal_t, "menu_badge");
-                    list.outline_rect(brect, bw, sel ? ColorToken::BorderFocus : ColorToken::BorderDefault, modal_t,
-                                      "menu_badge");
+                    list.outline_rect(brect, bw, b_border, modal_t, "menu_badge");
                     draw_clipped_text(list, Rect{bx + badge_pad, pill_text_y, badge_w - badge_pad * 2.0f, small_lh},
-                                      badge, tiny_sz, true, true, sel ? accent : ColorToken::TextSecondary, modal_t,
-                                      measurer, "menu_badge");
+                                      badge, tiny_sz, true, true, b_text, modal_t, measurer, "menu_badge");
                     badge_reserve += badge_w + 8.0f;
                 }
             }
 
-            const std::string& raw_lbl = qmenu.items[idx];
-            const QuickMenuRow parsed = quick_menu_row(is_st_badge ? raw_lbl + ": " + qmenu.shortcuts[idx] : raw_lbl);
-            bool pill_shown = false;
-            if (!parsed.tag.empty()) {
-                const float pill_pad = bw + 6.0f;
-                const float pill_w = text_width(measurer, parsed.tag, tiny_sz, true) + pill_pad * 2.0f;
-                const float px_pill = ix + iw - pill_w - badge_reserve;
-                if (px_pill > ix + 90.0f) {
-                    const ColorToken ptok = row_tone_token(parsed.tone);
-                    const Rect prect{px_pill, pill_y, pill_w, pill_h};
-                    list.fill_rect(prect, ColorToken::SurfaceInput, modal_t, "menu_pill");
-                    list.outline_rect(prect, bw, ptok, modal_t, "menu_pill");
-                    draw_clipped_text(list, Rect{px_pill + pill_pad, pill_text_y, pill_w - pill_pad * 2.0f, small_lh},
-                                      parsed.tag, tiny_sz, true, true, ptok, modal_t, measurer, "menu_pill");
-                    badge_reserve += pill_w + 8.0f;
-                    pill_shown = true;
+            if (use_rows) {
+                const MenuRow& row = qmenu.rows[idx];
+                const std::string pill_text = format_row_pill(row);
+                if (!pill_text.empty()) {
+                    const float pill_pad = bw + 6.0f;
+                    const float pill_w = text_width(measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
+                    const float px_pill = ix + iw - pill_w - badge_reserve;
+                    if (px_pill > ix + 90.0f) {
+                        const ColorToken ptok = row.confirming
+                                                    ? ColorToken::StatusBad
+                                                    : (row.disabled
+                                                           ? ColorToken::TextDisabled
+                                                           : menu_row_tone_color_token(row.tone, row.risky));
+                        const Rect prect{px_pill, pill_y, pill_w, pill_h};
+                        list.fill_rect(prect, ColorToken::SurfaceInput, modal_t, "menu_pill");
+                        list.outline_rect(prect, bw, ptok, modal_t, "menu_pill");
+                        draw_clipped_text(
+                            list, Rect{px_pill + pill_pad, pill_text_y, pill_w - pill_pad * 2.0f, small_lh},
+                            pill_text, tiny_sz, true, true, ptok, modal_t, measurer, "menu_pill");
+                        badge_reserve += pill_w + 8.0f;
+                    }
                 }
             }
 
@@ -933,13 +971,15 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
             }
             const std::string num_pfx =
                 (qmenu.show_row_numbers && idx < 9u) ? (std::to_string(idx + 1u) + ". ") : "";
-            std::string row_text = num_pfx + (pill_shown ? parsed.text : raw_lbl);
+            const std::string raw_lbl = use_rows ? qmenu.rows[idx].label : qmenu.items[idx];
+            std::string row_text = num_pfx + raw_lbl;
             if (continued && row_text.size() >= 2u && row_text[0] == ' ' && row_text[1] == ' ') {
                 row_text.erase(0, 2);
             }
             const float text_x = ix + note_indent;
             const float text_w = std::max(0.0f, ix + iw - badge_reserve - text_x);
-            const ColorToken txt_tok = is_confirm ? ColorToken::StatusBad : ColorToken::TextPrimary;
+            const ColorToken txt_tok = is_confirm ? ColorToken::StatusBad
+                                                  : (is_disabled ? ColorToken::TextDisabled : ColorToken::TextPrimary);
             draw_clipped_text(list, Rect{text_x, cy + (line_h - body_sz * 0.875f) * 0.5f - 1.0f, text_w, line_h},
                               row_text, body_sz, sel, true, txt_tok, modal_t, measurer, "menu_row");
             cy += line_h;

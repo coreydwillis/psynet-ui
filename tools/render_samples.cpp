@@ -363,13 +363,13 @@ OverlayFrameState make_hud_base() {
     s.modal_open_sec = 1.0f;
     s.fps = 60;
     s.status_line = "ONLINE | ROOM: SKY-482 | 4/8 | RELAY 28ms";
-    s.status_tone = StatusTone::Good;
+    s.status_state = StatusState::Connected;
     s.safe_zones = SafeZones::standard_hud_example();
 
-    s.toasts.push_back(HudToast{"Host verified via fingerprint ABCD-EFGH", MessageKind::Success, 1.0f, 10.0f});
-    s.toasts.push_back(HudToast{"Alex claimed the Beacon at Cloud Deck", MessageKind::Celebrate, 2.0f, 10.0f});
-    s.toasts.push_back(HudToast{"[From Sam] Meet near the north relay", MessageKind::Whisper, 3.0f, 10.0f});
-    s.toasts.push_back(HudToast{"High latency warning on peer 3", MessageKind::Alert, 4.0f, 10.0f});
+    s.toasts.push_back(HudToast{"Host verified via fingerprint ABCD-EFGH", MessageKind::Success, 1.0f, 10.0f, ""});
+    s.toasts.push_back(HudToast{"Alex claimed the Beacon at Cloud Deck", MessageKind::Celebrate, 2.0f, 10.0f, ""});
+    s.toasts.push_back(HudToast{"Meet near the north relay", MessageKind::Whisper, 3.0f, 10.0f, "Sam"});
+    s.toasts.push_back(HudToast{"High latency warning on peer 3", MessageKind::Alert, 4.0f, 10.0f, ""});
 
     s.mode_panel.visible = true;
     s.mode_panel.accent = ModeHudAccent::Cyan;
@@ -399,6 +399,19 @@ OverlayFrameState make_hud_base() {
     return s;
 }
 
+MenuRow make_sample_row(const char* id, const char* label, const char* group, const char* value_text,
+                        const char* shortcut, MenuRowTone tone = MenuRowTone::None, bool risky = false) {
+    MenuRow r;
+    r.id = id;
+    r.label = label;
+    r.group = group;
+    r.value_text = value_text;
+    r.shortcut = shortcut;
+    r.tone = tone;
+    r.risky = risky;
+    return r;
+}
+
 OverlayFrameState make_join_scene() {
     OverlayFrameState s;
     s.screen_w = 1280;
@@ -408,7 +421,7 @@ OverlayFrameState make_join_scene() {
     s.modal_open_sec = 1.0f;
     s.fps = 60;
     s.status_line = "DIRECTORY: play.example.org (34ms)";
-    s.status_tone = StatusTone::Good;
+    s.status_state = StatusState::Connected;
     s.safe_zones = SafeZones::standard_hud_example();
     s.mode_panel.visible = true;
     s.mode_panel.accent = ModeHudAccent::Lime;
@@ -421,27 +434,16 @@ OverlayFrameState make_join_scene() {
     m.tabs = {"Online (6)", "LAN (1)", "Favorites (2)", "By Code"};
     m.tab_index = 0;
     m.subtitle = "Search: (all) | Show: Open + Password | Sort: Lowest Ping";
-    m.items = {
-        "* Skyline Weekend Patrol - Station Hub (3/8)",
-        "* Cloud Deck Time Trial - Cloud Deck (2/6)",
-        "Friendly Co-op Run - Harbor Yard (4/8)",
-        "Night Relay Challenge - Orbit Relay (5/8)",
-        "Private Practice Room - Station Hub (1/4)",
-        "Open Hangout Lobby - Cloud Deck (6/6)",
-        "Refresh Directory",
-        "Join by Code or Invite",
+    m.rows = {
+        make_sample_row("r1", "* Skyline Weekend Patrol - Station Hub (3/8)", "FAVORITES", "", "34 ms"),
+        make_sample_row("r2", "* Cloud Deck Time Trial - Cloud Deck (2/6)", "FAVORITES", "", "48 ms"),
+        make_sample_row("r3", "Friendly Co-op Run - Harbor Yard (4/8)", "PUBLIC ROOMS", "", "62 ms"),
+        make_sample_row("r4", "Night Relay Challenge - Orbit Relay (5/8)", "PUBLIC ROOMS", "", "PASS"),
+        make_sample_row("r5", "Private Practice Room - Station Hub (1/4)", "PUBLIC ROOMS", "", "PASS"),
+        make_sample_row("r6", "Open Hangout Lobby - Cloud Deck (6/6)", "PUBLIC ROOMS", "", "FULL"),
+        make_sample_row("r7", "Refresh Directory", "ACTIONS", "", "R"),
+        make_sample_row("r8", "Join by Code or Invite", "ACTIONS", "", "C"),
     };
-    m.shortcuts = {
-        "34 ms",
-        "48 ms",
-        "62 ms",
-        "PASS",
-        "PASS",
-        "FULL",
-        "R",
-        "C",
-    };
-    m.section_breaks = {"FAVORITES", "", "PUBLIC ROOMS", "", "", "", "ACTIONS", ""};
     m.selected_index = 0;
     m.footer_hint = "UP/DOWN SELECT | L/R TAB | F FAVORITE | ENTER JOIN | ESC BACK";
     return s;
@@ -458,27 +460,16 @@ OverlayFrameState make_quick_menu_scene() {
     m.tabs = {"Play", "Invite", "Profile", "View", "Match", "Rules"};
     m.tab_index = 0;
     m.subtitle = "Room SKY-482 | Host controls enabled";
-    m.items = {
-        "Read the Rules",
-        "Invite Friends",
-        "Ready Check: READY",
-        "Friendly Fire: ON",
-        "Player Collision: OFF",
-        "Compass Radar: ON",
-        "Theme: Skyline / Default",
-        "Leave Multiplayer Session",
+    m.rows = {
+        make_sample_row("rules", "Read the Rules", "SESSION", "", ""),
+        make_sample_row("invite", "Invite Friends", "SESSION", "", "F4"),
+        make_sample_row("ready", "Ready Check", "SESSION", "READY", "", MenuRowTone::Positive),
+        make_sample_row("ff", "Friendly Fire", "MATCH OPTIONS", "ON", "", MenuRowTone::Positive, true),
+        make_sample_row("col", "Player Collision", "MATCH OPTIONS", "OFF", "", MenuRowTone::Negative),
+        make_sample_row("radar", "Compass Radar", "MATCH OPTIONS", "ON", "", MenuRowTone::Positive),
+        make_sample_row("theme", "Theme: Skyline / Default", "APPEARANCE", "", ""),
+        make_sample_row("leave", "Leave Multiplayer Session", "EXIT", "", "ESC"),
     };
-    m.shortcuts = {
-        "",
-        "F4",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "ESC",
-    };
-    m.section_breaks = {"SESSION", "", "", "MATCH OPTIONS", "", "", "APPEARANCE", "EXIT"};
     m.selected_index = 2;
     m.footer_hint = "UP/DOWN SELECT | L/R TAB | ENTER PICK | F2 CLOSE";
     return s;
@@ -488,6 +479,7 @@ OverlayFrameState make_hud_chat_scene() {
     OverlayFrameState s = make_hud_base();
     auto& c = s.chat_overlay;
     c.open = true;
+    c.is_command_mode = true;
     c.prompt_title = "SLASH COMMAND CONSOLE";
     c.input_text = "/mo";
     c.ghost_suffix = "de beacon_run";
@@ -495,16 +487,22 @@ OverlayFrameState make_hud_chat_scene() {
     c.autocomplete_index = 0;
     c.hint_line = "TAB COMPLETE | UP/DOWN HISTORY | ENTER SEND | ESC CLOSE";
     c.recent_lines = {
-        "[INFO] Connected to psynet-server 2.6 relay",
-        "[SUCCESS] All players are ready for Round 2",
-        "[Alex] Watch the west ramp near the beacon!",
-        "[ALERT] Timer under 2 minutes remaining",
+        "Connected to psynet-server 2.6 relay",
+        "All players are ready for Round 2",
+        "Watch the west ramp near the beacon!",
+        "Timer under 2 minutes remaining",
     };
     c.recent_kinds = {
         MessageKind::Info,
         MessageKind::Success,
-        MessageKind::Whisper,
+        MessageKind::Chat,
         MessageKind::Alert,
+    };
+    c.recent_senders = {
+        "",
+        "",
+        "Alex",
+        "",
     };
     return s;
 }
