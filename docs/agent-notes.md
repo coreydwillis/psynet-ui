@@ -19,7 +19,8 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | Draw list, themes, panels and sample pictures | [#29](https://github.com/coreydwillis/psynet-ui/pull/29), by Antigravity | Merged (`33af30a`) |
 | Structured message/status/row kinds and host interface (`#3`, `#8`) | [#31](https://github.com/coreydwillis/psynet-ui/pull/31), by Antigravity | Merged (`9445f0e`) |
 | Overlay manifest, pinned `hosting-options.json`, provisional session/status files (`#4`) | [#32](https://github.com/coreydwillis/psynet-ui/pull/32), by Antigravity | Merged (`1104401`) |
-| Input actions, `InputGate`, device hints, and multi-page controller keyboard (`#7`) | Branch `feat/input-hints-keyboard`, by Antigravity | In progress |
+| Input actions, `InputGate`, device hints, and multi-page controller keyboard (`#7`) | [#33](https://github.com/coreydwillis/psynet-ui/pull/33), by Antigravity | Merged (`1f00564`) |
+| Stable C ABI (`c_api.h`) and header-only C++17 wrapper (`c_api_cpp.h`) (`#10`) | Branch `feat/c-abi-and-wrapper`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings Carried Forward from #29
@@ -45,6 +46,7 @@ To change the golden files on that branch, run `test_status_messages --update` a
 - **`RadarBlip` leaves `dist_meters` out of its comparison on purpose.** In Brain Tumbler nothing draws it. It only builds the radar's text, which is compared.
 - **Hosting options reuse Psylaunch's schema verbatim.** `schemas/hosting-options.schema.json` and the two example fixtures are pinned from `coreydwillis/Psylaunch` at `fcc7f62` in `schemas/psylaunch-pin.json`. `tools/check_psylaunch_schema.py` verifies SHA-256 checksums offline and checks upstream drift in CI.
 - **Passwords never appear in `psynet-session.json` or `psynet-status.json`.** Parsers reject forbidden secret keys at top level and inside `rules`.
+- **The C ABI stays at major version 0 until both Brain Tumbler and DCotE use it.** `tools/check_c_abi.py` hashes normalized declarations from `include/psynet_ui/c_api.h` against `schemas/c-abi-lock.json` and PR CI requires a version bump when declarations change.
 
 ## Things to Know
 
@@ -53,6 +55,7 @@ To change the golden files on that branch, run `test_status_messages --update` a
 - Don't use `printf` for numbers in text that's compared. It writes a comma in some languages once a game has set its locale.
 - `write_session_status_file()` writes atomically using a unique same-directory `.tmp.<seq>` file, owner-only permissions where supported by the OS, and `std::filesystem::rename`.
 - `PSYNET_UI_TEST_SYSTEM_CLIPBOARD` replaces what's on your clipboard. It's off unless you turn it on, and CI uses it on Windows and macOS.
+- Linux 32-bit CI passes both `-DCMAKE_C_FLAGS=-m32` and `-DCMAKE_CXX_FLAGS=-m32` so pure C tests compile 32-bit too.
 - Brain Tumbler still uses its own copies of the moved headers. Players see no change until [#25](https://github.com/coreydwillis/psynet-ui/issues/25).
 - Brain Tumbler has two overlay layouts, one for Windows and one for OpenGL, and they differ. #2 lists how.
 
@@ -61,10 +64,12 @@ To change the golden files on that branch, run `test_status_messages --update` a
 - The macOS clipboard tool's one-second limit has no test, because the tool paths are fixed in the code.
 - Nothing here has been drawn in a game.
 - `psynet-session.json` and `psynet-status.json` schemas are provisional until `Psylaunch#31` and `Psylaunch#24` agree on the final contract.
+- Custom C ABI allocators currently cover the opaque context and C ABI frame buffers only; internal `psynet_ui::core` containers still use default C++ allocation until [#22](https://github.com/coreydwillis/psynet-ui/issues/22).
 
 ## Related Articles
 
 - [Project Guidance](../AGENTS.md)
 - [Architecture](architecture.md)
+- [C ABI and C++17 Wrapper](c-abi.md)
 - [Manifest and Session](manifest-and-session.md)
 - [Theming](theming.md)

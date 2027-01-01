@@ -319,6 +319,15 @@ def check_json_and_pins():
     return problems
 
 
+def check_c_abi_lock():
+    import check_c_abi
+
+    issues = check_c_abi.verify_lock(ROOT / check_c_abi.HEADER_REL, ROOT / check_c_abi.LOCK_REL)
+    for issue in issues:
+        print(issue)
+    return len(issues)
+
+
 def main():
     problems = 0
     names = files()
@@ -336,6 +345,7 @@ def main():
             problems += 1
     problems += check_themes()
     problems += check_json_and_pins()
+    problems += check_c_abi_lock()
     print(f"Checked {len(names)} files, {problems} problem(s)")
     return 1 if problems else 0
 

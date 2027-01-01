@@ -5,7 +5,7 @@ file(STRINGS include/psynet_ui/version.h version_lines REGEX "^#define PSYNET_UI
 string(REGEX REPLACE "[^0-9;]" "" version_numbers "${version_lines}")
 string(REPLACE ";" "." psynet_ui_version "${version_numbers}")
 
-project(psynet_ui VERSION ${psynet_ui_version} LANGUAGES CXX)
+project(psynet_ui VERSION ${psynet_ui_version} LANGUAGES C CXX)
 
 if (CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(top_level ON)
@@ -24,14 +24,26 @@ if (PSYNET_UI_EXPECT_BITS)
     if (NOT bits EQUAL PSYNET_UI_EXPECT_BITS)
         message(FATAL_ERROR "This is a ${bits}-bit build, not ${PSYNET_UI_EXPECT_BITS}-bit")
     endif()
+    if (CMAKE_C_SIZEOF_VOID_P)
+        math(EXPR c_bits "${CMAKE_C_SIZEOF_VOID_P} * 8")
+        if (NOT c_bits EQUAL PSYNET_UI_EXPECT_BITS)
+            message(FATAL_ERROR "The C compiler targets ${c_bits}-bit, not ${PSYNET_UI_EXPECT_BITS}-bit")
+        endif()
+    endif()
 endif()
 
 # Warnings for this project's own code. Games that include it keep their own settings
 add_library(psynet_ui_warnings INTERFACE)
 if (MSVC)
-    target_compile_options(psynet_ui_warnings INTERFACE /W4 /permissive- /utf-8 $<$<BOOL:${PSYNET_UI_WERROR}>:/WX>)
+    target_compile_options(psynet_ui_warnings INTERFACE
+        /W4 /utf-8
+        $<$<COMPILE_LANGUAGE:CXX>:/permissive->
+        $<$<BOOL:${PSYNET_UI_WERROR}>:/WX>)
 else()
-    target_compile_options(psynet_ui_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion $<$<BOOL:${PSYNET_UI_WERROR}>:-Werror>)
+    target_compile_options(psynet_ui_warnings INTERFACE
+        -Wall -Wextra -Wpedantic -Wshadow -Wconversion
+        $<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes>
+        $<$<BOOL:${PSYNET_UI_WERROR}>:-Werror>)
 endif()
 
 # The core has no graphics, window or game code. See docs/architecture.md
@@ -59,8 +71,54 @@ add_library(psynet_ui_core STATIC
 add_library(psynet_ui::core ALIAS psynet_ui_core)
 target_include_directories(psynet_ui_core PUBLIC include)
 target_compile_features(psynet_ui_core PUBLIC cxx_std_17)
-set_target_properties(psynet_ui_core PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+set_target_properties(psynet_ui_core PROPERTIES
+    CXX_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON)
 target_link_libraries(psynet_ui_core PRIVATE $<BUILD_INTERFACE:psynet_ui_warnings>)
+
+# Stable C ABI (static and shared) plus header-only C++17 wrapper.
+add_library(psynet_ui_c_static STATIC include/psynet_ui/c_api.h src/c_api/c_api.cpp)
+add_library(psynet_ui::c_static ALIAS psynet_ui_c_static)
+target_include_directories(psynet_ui_c_static PUBLIC include)
+target_compile_features(psynet_ui_c_static PRIVATE cxx_std_17)
+set_target_properties(psynet_ui_c_static PROPERTIES
+    CXX_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON)
+target_link_libraries(psynet_ui_c_static PRIVATE psynet_ui::core $<BUILD_INTERFACE:psynet_ui_warnings>)
+
+add_library(psynet_ui_c_shared SHARED include/psynet_ui/c_api.h src/c_api/c_api.cpp)
+add_library(psynet_ui::c_shared ALIAS psynet_ui_c_shared)
+target_include_directories(psynet_ui_c_shared PUBLIC include)
+target_compile_features(psynet_ui_c_shared PRIVATE cxx_std_17)
+target_compile_definitions(psynet_ui_c_shared PUBLIC PSYNET_UI_SHARED PRIVATE PSYNET_UI_EXPORTS)
+set_target_properties(psynet_ui_c_shared PROPERTIES
+    OUTPUT_NAME psynet_ui_c
+    CXX_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON)
+target_link_libraries(psynet_ui_c_shared PRIVATE psynet_ui::core $<BUILD_INTERFACE:psynet_ui_warnings>)
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_options(psynet_ui_c_shared PRIVATE
+        "LINKER:--version-script=${CMAKE_CURRENT_SOURCE_DIR}/src/c_api/exports.map")
+    set_target_properties(psynet_ui_c_shared PROPERTIES
+        LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api/exports.map")
+elseif (APPLE)
+    target_link_options(psynet_ui_c_shared PRIVATE
+        "LINKER:-exported_symbol,_psynet_ui_*")
+endif()
+
+add_library(psynet_ui_c_cpp INTERFACE)
+add_library(psynet_ui::c_cpp ALIAS psynet_ui_c_cpp)
+target_include_directories(psynet_ui_c_cpp INTERFACE include)
+target_compile_features(psynet_ui_c_cpp INTERFACE cxx_std_17)
 
 # Optional, for games without their own clipboard code. It calls Windows, or runs the system's clipboard tools
 add_library(psynet_ui_clipboard STATIC include/psynet_ui/clipboard.h src/clipboard/clipboard.cpp)
@@ -121,11 +179,62 @@ if (PSYNET_UI_BUILD_TESTS)
         endif()
     endforeach()
 
+    # Pure C99 / MSVC C tests against both static and shared C ABI libraries.
+    add_executable(test_c_api tests/test_c_api.c)
+    set_target_properties(test_c_api PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    target_link_libraries(test_c_api PRIVATE psynet_ui::c_static psynet_ui_warnings)
+    if (PSYNET_UI_EXPECT_BITS)
+        target_compile_definitions(test_c_api PRIVATE PSYNET_UI_TEST_EXPECT_BITS=${PSYNET_UI_EXPECT_BITS})
+    endif()
+    add_test(NAME test_c_api COMMAND test_c_api)
+
+    add_executable(test_c_api_shared tests/test_c_api.c)
+    set_target_properties(test_c_api_shared PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    target_link_libraries(test_c_api_shared PRIVATE psynet_ui::c_shared psynet_ui_warnings)
+    if (PSYNET_UI_EXPECT_BITS)
+        target_compile_definitions(test_c_api_shared PRIVATE PSYNET_UI_TEST_EXPECT_BITS=${PSYNET_UI_EXPECT_BITS})
+    endif()
+    if (WIN32)
+        add_custom_command(TARGET test_c_api_shared POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:psynet_ui_c_shared>
+                $<TARGET_FILE_DIR:test_c_api_shared>)
+    endif()
+    add_test(NAME test_c_api_shared COMMAND test_c_api_shared)
+
+    # Header-only C++17 wrapper linked strictly to the shared C ABI (no psynet_ui::core).
+    add_executable(test_c_api_cpp tests/test_c_api_cpp.cpp)
+    set_target_properties(test_c_api_cpp PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(test_c_api_cpp PRIVATE psynet_ui::c_shared psynet_ui::c_cpp psynet_ui_warnings)
+    if (WIN32)
+        add_custom_command(TARGET test_c_api_cpp POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:psynet_ui_c_shared>
+                $<TARGET_FILE_DIR:test_c_api_cpp>)
+    endif()
+    add_test(NAME test_c_api_cpp COMMAND test_c_api_cpp)
+
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE)
+        find_package(Python3 COMPONENTS Interpreter)
+        if (Python3_FOUND)
+            add_test(NAME test_c_abi_exports
+                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_shared_exports.py
+                    $<TARGET_FILE:psynet_ui_c_shared>)
+        endif()
+    endif()
+
     # Each header has to compile by itself, whatever was included before it
     add_library(header_check OBJECT)
-    foreach (name IN LISTS core_headers ITEMS clipboard pad_platform_helpers)
+    foreach (name IN LISTS core_headers ITEMS c_api c_api_cpp clipboard pad_platform_helpers)
         file(CONFIGURE OUTPUT header_check/${name}.cpp CONTENT "#include \"psynet_ui/${name}.h\"\n" @ONLY)
         target_sources(header_check PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/header_check/${name}.cpp")
     endforeach()
     target_link_libraries(header_check PRIVATE psynet_ui::core psynet_ui_warnings)
+
+    add_library(header_check_c OBJECT)
+    file(CONFIGURE OUTPUT header_check/c_api.c CONTENT "#include \"psynet_ui/c_api.h\"\n" @ONLY)
+    target_sources(header_check_c PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/header_check/c_api.c")
+    set_target_properties(header_check_c PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    target_include_directories(header_check_c PRIVATE include)
+    target_link_libraries(header_check_c PRIVATE psynet_ui_warnings)
 endif()

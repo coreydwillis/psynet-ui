@@ -1,0 +1,8 @@
+{
+  "header": "include/psynet_ui/c_api.h",
+  "major": 0,
+  "minor": 1,
+  "patch": 0,
+  "version": "0.1.0",
+  "sha256": "f041e12261c5957033fd2d31f15a3814721828853dcb9e7931bbc5083e9feb4c"
+}

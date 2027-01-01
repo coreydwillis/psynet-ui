@@ -7,7 +7,7 @@ How `psynet-ui` is divided, what is built today, and how it fits with the other 
 ```text
 Game                Modes, characters, network, game rules
   |  data in (OverlayHostSnapshot), actions out (OverlayAction)
-Host interface      C++17 boundary (built: #3); C ABI wrapper (planned: #10)
+Host interface      C++17 boundary (built: #3); C ABI wrapper (built: #10)
   |
 Core                Panels, safe-zone layout, input, themes, draw list
   |  draw list (token-colored primitives and text runs)
@@ -15,7 +15,7 @@ Backend             OpenGL 2.1, Direct3D 9, Metal/Vulkan host, or TriangleRecord
 ```
 
 - **Game** - Owns the session, rules and permissions. It passes snapshots and `SafeZones` into the overlay and handles player actions. Hiding a host-only row is a convenience, never a security check.
-- **Host interface** - C++17 boundary (`host_interface.h`, `host_interface.cpp`) separating game code from overlay layout and rendering ([#3](https://github.com/coreydwillis/psynet-ui/issues/3)). A C ABI layer will wrap it next ([#10](https://github.com/coreydwillis/psynet-ui/issues/10)).
+- **Host interface** - C++17 boundary (`host_interface.h`, `host_interface.cpp`) separating game code from overlay layout and rendering ([#3](https://github.com/coreydwillis/psynet-ui/issues/3)), wrapped by the stable C ABI and header-only C++17 wrapper ([#10](https://github.com/coreydwillis/psynet-ui/issues/10)).
 - **Core (`psynet_ui::core`)** - Converts `OverlayFrameState`, `Theme` and optional `TextMeasurer` into a deterministic `DrawList` of token-colored geometry, clip rects and fitted UTF-8 text runs ([#2](https://github.com/coreydwillis/psynet-ui/issues/2), [#5](https://github.com/coreydwillis/psynet-ui/issues/5), [#8](https://github.com/coreydwillis/psynet-ui/issues/8)).
 - **Backend** - Draws the `DrawList` (or tessellated triangles from `TriangleRecorder`) and restores the game's graphics state. Backends hold no layout, color or font choices ([#18](https://github.com/coreydwillis/psynet-ui/issues/18), [#19](https://github.com/coreydwillis/psynet-ui/issues/19), [#20](https://github.com/coreydwillis/psynet-ui/issues/20)).
 
@@ -44,7 +44,7 @@ Backend             OpenGL 2.1, Direct3D 9, Metal/Vulkan host, or TriangleRecord
 | `psynet_ui::core` (`draw_list.h`, `layout.h`, `triangle_recorder.h`) | Token-based `DrawList`, deterministic layout engine, canonical text formatter, clipped triangle tessellation | Built today |
 | `psynet_ui::clipboard` (`clipboard.h`, `src/clipboard/clipboard.cpp`) | Optional OS clipboard helper (Windows API, or system tools on Linux/macOS) | Built today |
 | `psynet_ui_render_samples` (`tools/render_samples.cpp`) | Headless software preview renderer (`DrawList` -> `TriangleRecorder` -> PPM/PNG) | Built today |
-| C ABI wrapper | Stable C header over the host interface and draw list | Planned ([#10](https://github.com/coreydwillis/psynet-ui/issues/10)) |
+| `psynet_ui::c_static`, `psynet_ui::c_shared`, `psynet_ui::c_cpp` (`c_api.h`, `c_api_cpp.h`) | Stable C99/MSVC-C ABI (static and shared with hidden non-API symbols) and header-only C++17 wrapper | Built today |
 | Platform backends | OpenGL 2.1, Direct3D 9, Metal/Vulkan host bridge | Planned ([#18](https://github.com/coreydwillis/psynet-ui/issues/18), [#19](https://github.com/coreydwillis/psynet-ui/issues/19), [#20](https://github.com/coreydwillis/psynet-ui/issues/20)) |
 
 ## Host Interface Extraction Map
