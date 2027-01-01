@@ -54,7 +54,7 @@ else()
 endif()
 
 # The core has no graphics, window or game code. See docs/architecture.md
-set(core_headers accessibility chat_console draw_list font hints host_interface hosting_options hud_controller hud_layout input
+set(core_headers accessibility chat_console draw_list font hints host_interface host_profile_panels hosting_options hud_controller hud_layout input
     layout lobby_panels manifest mode_hud_types overlay_mouse pad_input quick_menu radial_wheel rules_viewer screen_keyboard
     session_files strings theme theme_settings triangle_recorder ui_scale untrusted version)
 list(TRANSFORM core_headers PREPEND include/psynet_ui/ OUTPUT_VARIABLE core_header_files)
@@ -104,6 +104,7 @@ add_library(psynet_ui_core STATIC
     src/core/font.cpp
     src/core/hints.cpp
     src/core/host_interface.cpp
+    src/core/host_profile_panels.cpp
     src/core/hosting_options.cpp
     src/core/hud_controller.cpp
     src/core/input.cpp
@@ -202,6 +203,7 @@ if (PSYNET_UI_BUILD_TESTS)
         test_chat_and_hud
         test_font
         test_host_interface
+        test_host_profile_panels
         test_hosting_options
         test_hud_layout
         test_input_and_hints
@@ -236,7 +238,7 @@ if (PSYNET_UI_BUILD_TESTS)
         add_test(NAME ${name} COMMAND ${name})
     endforeach()
     target_compile_definitions(test_version PRIVATE PSYNET_UI_CMAKE_VERSION="${PROJECT_VERSION}")
-    foreach (name IN ITEMS test_accessibility test_chat_and_hud test_font test_hosting_options test_layout_and_draw_list test_lobby_panels test_manifest test_quick_menu_and_rules test_radial_wheel_and_single_player test_session_files test_strings test_theme test_theme_settings test_untrusted)
+    foreach (name IN ITEMS test_accessibility test_chat_and_hud test_font test_host_profile_panels test_hosting_options test_layout_and_draw_list test_lobby_panels test_manifest test_quick_menu_and_rules test_radial_wheel_and_single_player test_session_files test_strings test_theme test_theme_settings test_untrusted)
         target_compile_definitions(${name} PRIVATE PSYNET_UI_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     endforeach()
     target_include_directories(test_lobby_panels PRIVATE "${CMAKE_SOURCE_DIR}/src/core")

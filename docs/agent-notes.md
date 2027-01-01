@@ -1,6 +1,6 @@
 # Notes for Agents
 
-What agents have learned while working on psynet-ui, so the next one doesn't have to find it again. Last updated on 2026-12-31.
+What agents have learned while working on psynet-ui, so the next one doesn't have to find it again. Last updated on 2027-01-01.
 
 Issues and pull requests have the current state. Where this page disagrees with them, they're right.
 
@@ -29,7 +29,9 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | Chat console, slash command registry, `HudController`, safe-zone/overlap fixes, and 50%/200% goldens (`#13`) | [#41](https://github.com/coreydwillis/psynet-ui/pull/41), by Antigravity | Merged (`92325ef`) |
 | Theme settings controller, live preview, contrast suggestions, 15s revert, startup reset, and font-free import/export (`#14`) | [#42](https://github.com/coreydwillis/psynet-ui/pull/42), by Antigravity | Merged (`4d879f7`) |
 | Accessibility presets, CVD simulation, reduced motion, 3 Hz flash cap, message duration, hold-to-confirm, announcer, and one-handed presets (`#17`) | [#43](https://github.com/coreydwillis/psynet-ui/pull/43), by Antigravity | Merged (`e428444`) |
-| PsyNet client split, `#44` directory issue, shared `psynet_protocol.json` fixture, and `parse_invite` scheme allowlist (`#9`) | Branch `docs/psynet-client-split`, by Antigravity | In progress |
+| PsyNet client split, `#44` directory issue, shared `psynet_protocol.json` fixture, and `parse_invite` scheme allowlist (`#9`) | [#45](https://github.com/coreydwillis/psynet-ui/pull/45), [Psylaunch#59](https://github.com/coreydwillis/Psylaunch/pull/59), [psynet-server#66](https://github.com/coreydwillis/psynet-server/pull/66), by Antigravity | Merged (`9bb1ed1`, `fec96d4`, `890de7c`) |
+| Join browser, Join by Code, Room Details, Password Prompt, Server Picker, and Discard Guard (`#11` part 1) | [#46](https://github.com/coreydwillis/psynet-ui/pull/46), by Antigravity | Merged (`fe5ce20`) |
+| Host Quick/Advanced/Modes/Worlds/Rules/Save Slots, Profile, and searchable dock-left Characters (`#11` part 2) | Branch `feat/lobby-host-profile`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings Carried Forward from #29

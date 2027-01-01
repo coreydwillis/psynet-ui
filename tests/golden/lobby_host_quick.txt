@@ -1,0 +1,44 @@
+draw_list screen=1280x720 scale=1.0 layout=1280.0x720.0 count=43
+fill_rect rect=0.0,0.0,1280.0,720.0 color=surface.scrim@1.0 role=quick_menu_scrim
+fill_rect rect=290.0,115.2,700.0,270.4 color=surface.panel@1.0 role=quick_menu
+outline_rect rect=290.0,115.2,700.0,270.4 w=1.0 color=border.default@1.0 role=quick_menu
+fill_rect rect=290.0,115.2,3.5,270.4 color=accent.lime@1.0 role=quick_menu
+push_clip rect=290.0,115.2,700.0,270.4 role=quick_menu
+fill_rect rect=293.5,116.2,695.5,50.9 color=surface.header@1.0 role=quick_menu
+line p=290.0,166.1->990.0,166.1 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,119.2,678.3,22.0 size=15.7 bold "Quick host" color=accent.lime@1.0 role=quick_menu
+text rect=301.8,141.2,678.3,16.5 size=11.8 "Pick a mode, adjust the basics, and start." color=text.secondary@1.0 role=quick_menu
+text rect=301.8,170.6,678.3,16.5 size=11.8 bold "Setup" color=accent.lime@1.0 role=menu_section
+line p=347.7,179.7->980.0,179.7 w=1.0 color=border.subtle@1.0 role=menu_section
+fill_rect rect=293.0,188.1,694.0,19.6 color=selection.fill@1.0 role=menu_row
+fill_rect rect=293.0,188.1,3.0,19.6 color=selection.indicator@1.0 role=menu_row
+fill_rect rect=933.5,189.6,46.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=933.5,189.6,46.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=940.5,193.5,32.5,16.5 size=10.1 bold "Co-op" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,191.8,623.8,19.6 size=14.0 bold "Game mode" color=text.primary@1.0 role=menu_row
+fill_rect rect=293.0,207.7,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+fill_rect rect=894.5,209.2,85.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=894.5,209.2,85.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=901.5,213.1,71.5,16.5 size=10.1 bold "Station Hub" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,211.4,584.8,19.6 size=14.0 "Start in" color=text.primary@1.0 role=menu_row
+fill_rect rect=927.0,228.8,53.0,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=927.0,228.8,53.0,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=934.0,232.7,39.0,16.5 size=10.1 bold "Slot 1" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,231.0,617.3,19.6 size=14.0 "Save slot" color=text.primary@1.0 role=menu_row
+fill_rect rect=293.0,246.9,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+fill_rect rect=881.5,248.4,98.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=881.5,248.4,98.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=888.5,252.3,84.5,16.5 size=10.1 bold "Anyone online" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,250.6,571.8,19.6 size=14.0 "Who can join" color=text.primary@1.0 role=menu_row
+fill_rect rect=940.0,268.0,40.0,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=940.0,268.0,40.0,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=947.0,271.9,26.0,16.5 size=10.1 bold "None" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,270.2,630.3,19.6 size=14.0 "Password" color=text.primary@1.0 role=menu_row
+text rect=301.8,293.9,678.3,16.5 size=11.8 bold "Actions" color=accent.lime@1.0 role=menu_section
+line p=362.8,303.0->980.0,303.0 w=1.0 color=border.subtle@1.0 role=menu_section
+fill_rect rect=293.0,311.4,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+text rect=301.8,315.1,678.3,19.6 size=14.0 "Start hosting" color=text.primary@1.0 role=menu_row
+text rect=301.8,334.7,678.3,19.6 size=14.0 "All settings" color=text.primary@1.0 role=menu_row
+line p=290.0,361.1->990.0,361.1 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,364.6,678.3,16.5 size=11.8 "[Up/Down] Move | [Left/Right] Change | [Enter] Pick | [F] Clear | [Esc] Back" color=text.secondary@1.0 role=quick_menu
+pop_clip
