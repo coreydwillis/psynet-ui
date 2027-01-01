@@ -58,7 +58,7 @@ endif()
 # The core has no graphics, window or game code. See docs/architecture.md
 set(core_headers accessibility chat_console draw_list font hints host_interface host_profile_panels hosting_options hud_controller hud_layout input
     layout lobby_panels manifest mode_hud_types overlay_mouse pad_input quick_menu radial_wheel rules_viewer screen_keyboard
-    session_files strings theme theme_settings triangle_recorder ui_scale untrusted version)
+    session_files strings theme theme_settings triangle_handoff triangle_recorder ui_scale untrusted version)
 list(TRANSFORM core_headers PREPEND include/psynet_ui/ OUTPUT_VARIABLE core_header_files)
 list(TRANSFORM core_header_files APPEND .h)
 
@@ -124,6 +124,7 @@ add_library(psynet_ui_core STATIC
     src/core/theme.cpp
     src/core/theme_defaults.cpp
     src/core/theme_settings.cpp
+    src/core/triangle_handoff.cpp
     src/core/triangle_recorder.cpp
     src/core/untrusted.cpp
     src/core/version.cpp)
@@ -310,6 +311,7 @@ if (PSYNET_UI_BUILD_TESTS)
         test_strings
         test_theme
         test_theme_settings
+        test_triangle_handoff
         test_triangle_recorder
         test_ui_scale
         test_untrusted
