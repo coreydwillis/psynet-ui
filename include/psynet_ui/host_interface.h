@@ -166,6 +166,12 @@ enum class OverlayActionKind : std::uint8_t {
     ToggleRulesPopup,
     ShowRulesToAll,
     SelectWheelItem,
+    RefreshRooms,
+    LookupRoom,
+    SelectServer,
+    PingServer,
+    SaveProfile,
+    ClearSaveSlot,
 };
 
 struct OverlayAction {
@@ -176,6 +182,8 @@ struct OverlayAction {
     std::string target_id;
     std::string value;
     bool confirmed = false;
+    std::string server_address;
+    std::string fingerprint;
 };
 
 enum class ActionResultState : std::uint8_t {
@@ -215,6 +223,91 @@ struct HostServices {
                                        const StringCatalog* strings = nullptr) const;
 };
 
+enum class DirectoryStatus : std::uint8_t {
+    Idle = 0,
+    Loading,
+    Ready,
+    Offline,
+    Slow,
+    Error,
+};
+
+enum class RoomVersionStatus : std::uint8_t {
+    Compatible = 0,
+    ClientNeedsUpdate,
+    HostNeedsUpdate,
+    Incompatible,
+};
+
+struct RoomEntry {
+    std::string code;
+    std::string name;
+    std::string host_name;
+    std::string mode;
+    std::string world;
+    std::string server_address;
+    std::string direct_address;
+    std::string fingerprint;
+    int players = 0;
+    int max_players = 0;
+    bool has_password = false;
+    bool is_local = false;
+    int host_ping_ms = -1;
+    int direct_ping_ms = -1;
+    int protocol_version = 0;
+    std::string version_label;
+    RoomVersionStatus version_status = RoomVersionStatus::Compatible;
+    bool other_game = false;
+
+    std::string stable_key() const;
+};
+
+struct ServerEntry {
+    std::string address;
+    std::string name;
+    int ping_ms = -1;
+    bool is_default = false;
+    bool reachable = false;
+    bool pinging = false;
+    int public_rooms = -1;
+    int total_rooms = -1;
+};
+
+enum class RoomLookupState : std::uint8_t {
+    Idle = 0,
+    Searching,
+    Found,
+    NotFound,
+    NoAnswer,
+    WrongGame,
+    Error,
+};
+
+struct RoomLookupSnapshot {
+    std::uint64_t request_id = 0;
+    RoomLookupState state = RoomLookupState::Idle;
+    std::string query_code;
+    std::string server_address;
+    RoomEntry room;
+    std::string error_code;
+    std::string error_message;
+};
+
+struct LobbySnapshot {
+    DirectoryStatus online_status = DirectoryStatus::Idle;
+    std::string online_error_code;
+    std::string online_error_message;
+    DirectoryStatus local_status = DirectoryStatus::Idle;
+    std::string active_server;
+    int server_ping_ms = -1;
+    int local_protocol_version = 0;
+    std::string local_version_label;
+    std::vector<RoomEntry> online_rooms;
+    std::vector<RoomEntry> local_rooms;
+    std::vector<ServerEntry> servers;
+    RoomLookupSnapshot lookup;
+};
+
 struct OverlayHostSnapshot {
     SessionSnapshot session;
     CatalogSnapshot catalog;
@@ -222,6 +315,7 @@ struct OverlayHostSnapshot {
     HudSnapshot hud;
     HostServices services;
     std::vector<ActionStatus> action_updates;
+    LobbySnapshot lobby;
 };
 
 struct InputCaptureRequest {

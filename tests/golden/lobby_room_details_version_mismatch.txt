@@ -1,0 +1,69 @@
+draw_list screen=1280x720 scale=1.0 layout=1280.0x720.0 count=68
+fill_rect rect=0.0,0.0,1280.0,720.0 color=surface.scrim@1.0 role=quick_menu_scrim
+fill_rect rect=290.0,115.2,700.0,413.3 color=surface.panel@1.0 role=quick_menu
+outline_rect rect=290.0,115.2,700.0,413.3 w=1.0 color=border.default@1.0 role=quick_menu
+fill_rect rect=290.0,115.2,3.5,413.3 color=accent.lime@1.0 role=quick_menu
+push_clip rect=290.0,115.2,700.0,413.3 role=quick_menu
+fill_rect rect=293.5,116.2,695.5,50.9 color=surface.header@1.0 role=quick_menu
+line p=290.0,166.1->990.0,166.1 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,119.2,678.3,22.0 size=15.7 bold "Room details" color=accent.lime@1.0 role=quick_menu
+text rect=301.8,141.2,678.3,16.5 size=11.8 "Review room details before joining." color=text.secondary@1.0 role=quick_menu
+text rect=301.8,170.6,678.3,16.5 size=11.8 bold "Checks" color=accent.lime@1.0 role=menu_section
+line p=355.2,179.7->980.0,179.7 w=1.0 color=border.subtle@1.0 role=menu_section
+text rect=301.8,191.8,678.3,19.6 size=14.0 "Update your game to join (1.3.0, you have 1.2.0)." color=text.primary@1.0 role=menu_row
+text rect=301.8,215.5,678.3,16.5 size=11.8 bold "Room details" color=accent.lime@1.0 role=menu_section
+line p=400.7,224.6->980.0,224.6 w=1.0 color=border.subtle@1.0 role=menu_section
+fill_rect rect=293.0,233.0,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+fill_rect rect=901.0,234.6,79.0,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=901.0,234.6,79.0,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=908.0,238.4,65.0,16.5 size=10.1 bold "Newer Host" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,236.7,591.3,19.6 size=14.0 "Room" color=text.primary@1.0 role=menu_row
+fill_rect rect=946.5,254.2,33.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=946.5,254.2,33.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=953.5,258.0,19.5,16.5 size=10.1 bold "Sam" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,256.3,636.8,19.6 size=14.0 "Host" color=text.primary@1.0 role=menu_row
+fill_rect rect=293.0,272.2,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+fill_rect rect=940.0,273.8,40.0,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=940.0,273.8,40.0,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=947.0,277.6,26.0,16.5 size=10.1 bold "coop" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,275.9,630.3,19.6 size=14.0 "Mode" color=text.primary@1.0 role=menu_row
+fill_rect rect=901.0,293.4,79.0,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=901.0,293.4,79.0,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=908.0,297.2,65.0,16.5 size=10.1 bold "cloud_deck" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,295.5,591.3,19.6 size=14.0 "World" color=text.primary@1.0 role=menu_row
+fill_rect rect=293.0,311.4,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+fill_rect rect=946.5,313.0,33.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=946.5,313.0,33.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=953.5,316.8,19.5,16.5 size=10.1 bold "1/4" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,315.1,636.8,19.6 size=14.0 "Players" color=text.primary@1.0 role=menu_row
+fill_rect rect=842.5,332.6,137.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=842.5,332.6,137.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=849.5,336.4,123.5,16.5 size=10.1 bold "~44 ms (you + host)" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,334.7,532.8,19.6 size=14.0 "Ping" color=text.primary@1.0 role=menu_row
+fill_rect rect=293.0,350.6,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+fill_rect rect=933.5,352.2,46.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=933.5,352.2,46.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=940.5,356.0,32.5,16.5 size=10.1 bold "1.3.0" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,354.3,623.8,19.6 size=14.0 "Version" color=text.primary@1.0 role=menu_row
+fill_rect rect=940.0,371.8,40.0,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=940.0,371.8,40.0,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=947.0,375.6,26.0,16.5 size=10.1 bold "None" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,373.9,630.3,19.6 size=14.0 "Password" color=text.primary@1.0 role=menu_row
+fill_rect rect=293.0,389.8,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+fill_rect rect=816.5,391.4,163.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=816.5,391.4,163.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=823.5,395.2,149.5,16.5 size=10.1 bold "relay.example.org:27779" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,393.5,506.8,19.6 size=14.0 "Server" color=text.primary@1.0 role=menu_row
+text rect=301.8,417.3,678.3,16.5 size=11.8 bold "Actions" color=accent.lime@1.0 role=menu_section
+line p=362.8,426.3->980.0,426.3 w=1.0 color=border.subtle@1.0 role=menu_section
+fill_rect rect=894.5,436.3,85.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=894.5,436.3,85.5,16.5 w=1.0 color=text.disabled@1.0 role=menu_pill
+text rect=901.5,440.1,71.5,16.5 size=10.1 bold "Unavailable" color=text.disabled@1.0 role=menu_pill
+text rect=301.8,438.4,584.8,19.6 size=14.0 "Join room" color=text.disabled@1.0 role=menu_row
+fill_rect rect=293.0,454.3,694.0,19.6 color=selection.fill@1.0 role=menu_row
+fill_rect rect=293.0,454.3,3.0,19.6 color=selection.indicator@1.0 role=menu_row
+text rect=301.8,458.0,678.3,19.6 size=14.0 bold "Add favorite" color=text.primary@1.0 role=menu_row
+text rect=301.8,477.6,678.3,19.6 size=14.0 "Back" color=text.primary@1.0 role=menu_row
+line p=290.0,504.0->990.0,504.0 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,507.5,678.3,16.5 size=11.8 "[Up/Down] Move | [Enter] Pick | [Esc] Back" color=text.secondary@1.0 role=quick_menu
+pop_clip

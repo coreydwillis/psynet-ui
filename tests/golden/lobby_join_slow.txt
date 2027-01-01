@@ -1,0 +1,43 @@
+draw_list screen=1280x720 scale=1.0 layout=1280.0x720.0 count=42
+fill_rect rect=0.0,0.0,1280.0,720.0 color=surface.scrim@1.0 role=quick_menu_scrim
+fill_rect rect=290.0,115.2,700.0,296.8 color=surface.panel@1.0 role=quick_menu
+outline_rect rect=290.0,115.2,700.0,296.8 w=1.0 color=border.default@1.0 role=quick_menu
+fill_rect rect=290.0,115.2,3.5,296.8 color=accent.lime@1.0 role=quick_menu
+push_clip rect=290.0,115.2,700.0,296.8 role=quick_menu
+fill_rect rect=293.5,116.2,695.5,77.4 color=surface.header@1.0 role=quick_menu
+line p=290.0,192.6->990.0,192.6 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,119.2,678.3,22.0 size=15.7 bold "Join a game" color=accent.lime@1.0 role=quick_menu
+fill_rect rect=301.8,141.2,59.5,22.5 color=selection.fill@1.0 role=menu_tab
+fill_rect rect=301.8,161.6,59.5,2.0 color=selection.indicator@1.0 role=menu_tab
+text rect=308.8,143.2,45.5,16.5 size=11.8 bold "Online" color=text.primary@1.0 role=menu_tab
+text rect=372.2,143.2,22.7,16.5 size=11.8 "LAN" color=text.secondary@1.0 role=menu_tab
+text rect=413.0,143.2,37.9,16.5 size=11.8 "Saved" color=text.secondary@1.0 role=menu_tab
+text rect=301.8,167.6,678.3,16.5 size=11.8 "Added to favorites." color=text.secondary@1.0 role=quick_menu
+text rect=301.8,197.1,678.3,16.5 size=11.8 bold "Rooms" color=accent.lime@1.0 role=menu_section
+line p=347.7,206.1->980.0,206.1 w=1.0 color=border.subtle@1.0 role=menu_section
+fill_rect rect=293.0,214.5,694.0,19.6 color=selection.fill@1.0 role=menu_row
+fill_rect rect=293.0,214.5,3.0,19.6 color=selection.indicator@1.0 role=menu_row
+text rect=301.8,218.2,678.3,19.6 size=14.0 bold "Server is responding slowly. You can wait or join by code." color=text.primary@1.0 role=menu_row
+text rect=301.8,242.0,678.3,16.5 size=11.8 bold "Options" color=accent.lime@1.0 role=menu_section
+line p=362.8,251.1->980.0,251.1 w=1.0 color=border.subtle@1.0 role=menu_section
+fill_rect rect=293.0,259.5,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+text rect=301.8,263.1,678.3,19.6 size=14.0 "Join by code or invite" color=text.primary@1.0 role=menu_row
+text rect=301.8,282.7,678.3,19.6 size=14.0 "Search rooms" color=text.primary@1.0 role=menu_row
+fill_rect rect=293.0,298.7,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+fill_rect rect=907.5,300.2,72.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=907.5,300.2,72.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=914.5,304.1,58.5,16.5 size=10.1 bold "All rooms" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,302.3,597.8,19.6 size=14.0 "Show" color=text.primary@1.0 role=menu_row
+fill_rect rect=894.5,319.8,85.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=894.5,319.8,85.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=901.5,323.7,71.5,16.5 size=10.1 bold "Lowest ping" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,321.9,584.8,19.6 size=14.0 "Sort by" color=text.primary@1.0 role=menu_row
+fill_rect rect=293.0,337.9,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+text rect=301.8,341.5,678.3,19.6 size=14.0 "Refresh list" color=text.primary@1.0 role=menu_row
+fill_rect rect=816.5,359.0,163.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=816.5,359.0,163.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=823.5,362.9,149.5,16.5 size=10.1 bold "relay.example.org:27779" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,361.1,506.8,19.6 size=14.0 "Server" color=text.primary@1.0 role=menu_row
+line p=290.0,387.6->990.0,387.6 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,391.1,678.3,16.5 size=11.8 "[Up/Down] Move | [[/]] Tab | [Enter] Pick | [F] Favorite | [Esc] Back" color=text.secondary@1.0 role=quick_menu
+pop_clip

@@ -17,6 +17,7 @@ namespace psynet_ui {
 
 // Hard bounds applied to all untrusted lists and numeric inputs before layout.
 inline constexpr std::size_t kMaxRooms = 64u;
+inline constexpr std::size_t kMaxServers = 32u;
 inline constexpr std::size_t kMaxPlayers = 64u;
 inline constexpr std::size_t kMaxRules = 128u;
 inline constexpr std::size_t kMaxMessages = 100u;
@@ -74,6 +75,7 @@ struct PrivacyOptions {
 SessionSnapshot sanitize_session_snapshot(const SessionSnapshot& in, const PrivacyOptions& privacy = {});
 CatalogSnapshot sanitize_catalog_snapshot(const CatalogSnapshot& in);
 HudSnapshot sanitize_hud_snapshot(const HudSnapshot& in);
+LobbySnapshot sanitize_lobby_snapshot(const LobbySnapshot& in);
 OverlayFrameState sanitize_overlay_frame(const OverlayFrameState& in, const PrivacyOptions& privacy = {});
 
 enum class LinkOrigin : std::uint8_t {

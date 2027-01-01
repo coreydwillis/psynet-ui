@@ -104,7 +104,25 @@ bool is_catalog_panel(OverlayPanelKind panel) {
            panel == OverlayPanelKind::Rules;
 }
 
+std::string ascii_lower_copy(const std::string& in) {
+    std::string out = in;
+    for (char& ch : out) {
+        if (ch >= 'A' && ch <= 'Z') {
+            ch = static_cast<char>(ch - 'A' + 'a');
+        }
+    }
+    return out;
+}
+
 } // namespace
+
+std::string RoomEntry::stable_key() const {
+    if (is_local) {
+        return "local:" + ascii_lower_copy(direct_address) + "|" + ascii_lower_copy(code) + "|" +
+               ascii_lower_copy(name);
+    }
+    return "online:" + ascii_lower_copy(code) + "@" + ascii_lower_copy(server_address);
+}
 
 bool HostServices::has_service(const std::string& service_name) const {
     if (service_name.empty()) return true;

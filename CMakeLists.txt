@@ -55,7 +55,7 @@ endif()
 
 # The core has no graphics, window or game code. See docs/architecture.md
 set(core_headers accessibility chat_console draw_list font hints host_interface hosting_options hud_controller hud_layout input
-    layout manifest mode_hud_types overlay_mouse pad_input quick_menu radial_wheel rules_viewer screen_keyboard
+    layout lobby_panels manifest mode_hud_types overlay_mouse pad_input quick_menu radial_wheel rules_viewer screen_keyboard
     session_files strings theme theme_settings triangle_recorder ui_scale untrusted version)
 list(TRANSFORM core_headers PREPEND include/psynet_ui/ OUTPUT_VARIABLE core_header_files)
 list(TRANSFORM core_header_files APPEND .h)
@@ -110,6 +110,7 @@ add_library(psynet_ui_core STATIC
     src/core/json_file_util.h
     src/core/json_mini.h
     src/core/layout.cpp
+    src/core/lobby_panels.cpp
     src/core/manifest.cpp
     src/core/quick_menu.cpp
     src/core/radial_wheel.cpp
@@ -205,6 +206,7 @@ if (PSYNET_UI_BUILD_TESTS)
         test_hud_layout
         test_input_and_hints
         test_layout_and_draw_list
+        test_lobby_panels
         test_manifest
         test_message_kinds
         test_mode_hud_types
@@ -234,9 +236,10 @@ if (PSYNET_UI_BUILD_TESTS)
         add_test(NAME ${name} COMMAND ${name})
     endforeach()
     target_compile_definitions(test_version PRIVATE PSYNET_UI_CMAKE_VERSION="${PROJECT_VERSION}")
-    foreach (name IN ITEMS test_accessibility test_chat_and_hud test_font test_hosting_options test_layout_and_draw_list test_manifest test_quick_menu_and_rules test_radial_wheel_and_single_player test_session_files test_strings test_theme test_theme_settings test_untrusted)
+    foreach (name IN ITEMS test_accessibility test_chat_and_hud test_font test_hosting_options test_layout_and_draw_list test_lobby_panels test_manifest test_quick_menu_and_rules test_radial_wheel_and_single_player test_session_files test_strings test_theme test_theme_settings test_untrusted)
         target_compile_definitions(${name} PRIVATE PSYNET_UI_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     endforeach()
+    target_include_directories(test_lobby_panels PRIVATE "${CMAKE_SOURCE_DIR}/src/core")
     target_include_directories(test_untrusted PRIVATE "${CMAKE_SOURCE_DIR}/src/core")
     foreach (name IN ITEMS test_clipboard test_system_clipboard)
         if (TARGET ${name})

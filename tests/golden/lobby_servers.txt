@@ -1,0 +1,38 @@
+draw_list screen=1280x720 scale=1.0 layout=1280.0x720.0 count=37
+fill_rect rect=0.0,0.0,1280.0,720.0 color=surface.scrim@1.0 role=quick_menu_scrim
+fill_rect rect=290.0,115.2,700.0,231.2 color=surface.panel@1.0 role=quick_menu
+outline_rect rect=290.0,115.2,700.0,231.2 w=1.0 color=border.default@1.0 role=quick_menu
+fill_rect rect=290.0,115.2,3.5,231.2 color=accent.lime@1.0 role=quick_menu
+push_clip rect=290.0,115.2,700.0,231.2 role=quick_menu
+fill_rect rect=293.5,116.2,695.5,50.9 color=surface.header@1.0 role=quick_menu
+line p=290.0,166.1->990.0,166.1 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,119.2,678.3,22.0 size=15.7 bold "Room server" color=accent.lime@1.0 role=quick_menu
+text rect=301.8,141.2,678.3,16.5 size=11.8 "Active: relay.example.org:27779" color=text.secondary@1.0 role=quick_menu
+text rect=301.8,170.6,678.3,16.5 size=11.8 bold "Servers" color=accent.lime@1.0 role=menu_section
+line p=362.8,179.7->980.0,179.7 w=1.0 color=border.subtle@1.0 role=menu_section
+fill_rect rect=293.0,188.1,694.0,19.6 color=selection.fill@1.0 role=menu_row
+fill_rect rect=293.0,188.1,3.0,19.6 color=selection.indicator@1.0 role=menu_row
+fill_rect rect=907.5,189.6,72.5,16.5 color=surface.input@1.0 role=menu_badge
+outline_rect rect=907.5,189.6,72.5,16.5 w=1.0 color=border.focus@1.0 role=menu_badge
+text rect=914.5,193.5,58.5,16.5 size=10.1 bold "[Default]" color=accent.lime@1.0 role=menu_badge
+fill_rect rect=846.5,189.6,53.0,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=846.5,189.6,53.0,16.5 w=1.0 color=status.good@1.0 role=menu_pill
+text rect=853.5,193.5,39.0,16.5 size=10.1 bold "Active" color=status.good@1.0 role=menu_pill
+text rect=301.8,191.8,536.8,19.6 size=14.0 bold "Primary US" color=text.primary@1.0 role=menu_row
+fill_rect rect=293.0,207.7,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+fill_rect rect=907.5,209.2,72.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=907.5,209.2,72.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=914.5,213.1,58.5,16.5 size=10.1 bold "No answer" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,211.4,597.8,19.6 size=14.0 "EU West" color=text.primary@1.0 role=menu_row
+fill_rect rect=894.5,228.8,85.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=894.5,228.8,85.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=901.5,232.7,71.5,16.5 size=10.1 bold "Checking..." color=status.neutral@1.0 role=menu_pill
+text rect=301.8,231.0,584.8,19.6 size=14.0 "AP Checking" color=text.primary@1.0 role=menu_row
+text rect=301.8,254.7,678.3,16.5 size=11.8 bold "Options" color=accent.lime@1.0 role=menu_section
+line p=362.8,263.8->980.0,263.8 w=1.0 color=border.subtle@1.0 role=menu_section
+fill_rect rect=293.0,272.2,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+text rect=301.8,275.9,678.3,19.6 size=14.0 "Type a server" color=text.primary@1.0 role=menu_row
+text rect=301.8,295.5,678.3,19.6 size=14.0 "Ping all servers" color=text.primary@1.0 role=menu_row
+line p=290.0,321.9->990.0,321.9 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,325.4,678.3,16.5 size=11.8 "[Up/Down] Move | [Enter] Pick | [Esc] Back" color=text.secondary@1.0 role=quick_menu
+pop_clip
