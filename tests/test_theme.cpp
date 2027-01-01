@@ -85,6 +85,9 @@ int main() {
     const ThemeLoadResult newer_ver = apply_theme_json(base, R"({"schemaVersion": 99})", "future");
     CHECK(!newer_ver.ok && !newer_ver.issues.empty() && newer_ver.theme == base);
 
+    const ThemeLoadResult huge_ver = apply_theme_json(base, R"({"schemaVersion": 999999999999})", "huge");
+    CHECK(!huge_ver.ok && !huge_ver.issues.empty() && huge_ver.theme == base);
+
     std::string oversized(kMaxThemeFileBytes + 16u, ' ');
     const ThemeLoadResult too_big = apply_theme_json(base, oversized, "big");
     CHECK(!too_big.ok && !too_big.issues.empty());

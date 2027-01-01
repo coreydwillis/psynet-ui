@@ -300,11 +300,12 @@ ThemeLoadResult apply_theme_json(const Theme& base, const std::string& json, con
         push_issue(result.issues, layer_name, "schemaVersion", "missing or invalid integer schemaVersion");
         return result;
     }
-    const int schema_ver = static_cast<int>(version->number);
-    if (schema_ver != kThemeSchemaVersion) {
+    if (version->number != static_cast<double>(kThemeSchemaVersion)) {
         result.ok = false;
+        char buf[64] = {};
+        std::snprintf(buf, sizeof(buf), "%.0f", version->number);
         push_issue(result.issues, layer_name, "schemaVersion",
-                   "unsupported schemaVersion " + std::to_string(schema_ver) + " (expected " +
+                   "unsupported schemaVersion " + std::string(buf) + " (expected " +
                        std::to_string(kThemeSchemaVersion) + ")");
         return result;
     }
