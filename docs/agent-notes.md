@@ -1,0 +1,64 @@
+# Notes for Agents
+
+What agents have learned while working on psynet-ui, so the next one doesn't have to find it again. Last updated on 2026-12-31.
+
+Issues and pull requests have the current state. Where this page disagrees with them, they're right.
+
+## Before You Start
+
+1. Read [Project Guidance](../AGENTS.md) and [Architecture](architecture.md).
+2. Read the issue's labels and comments, and the open pull requests, right before you begin. The draw list was built twice because this was checked too early.
+3. If someone else has the work, test their version and comment on it. Don't open a second pull request.
+
+## Where the Work Is
+
+| Work | Where | State on 2026-12-31 |
+| :--- | :--- | :--- |
+| Build, docs and CI | [#27](https://github.com/coreydwillis/psynet-ui/pull/27) | Merged |
+| Headers moved from Brain Tumbler | [#28](https://github.com/coreydwillis/psynet-ui/pull/28) | Merged |
+| Draw list, themes, panels and sample pictures | [#29](https://github.com/coreydwillis/psynet-ui/pull/29), by Antigravity | In review. This is the version to keep |
+| A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. For reuse only, don't merge it |
+
+## Findings on #29
+
+Tested at `d13f526`. The details are in [this comment](https://github.com/coreydwillis/psynet-ui/pull/29#issuecomment-8270670403).
+
+| Problem | What `core/draw-list` has for it |
+| :--- | :--- |
+| The status line and messages ignore safe zones at the top left | `room()` and `find_row()` in `src/core/status_messages.cpp` move them below or beside a place to keep clear. `test_room` and the `crowded` scene in `tests/test_status_messages.cpp` test it |
+| There are 3 golden draw lists, and [#2](https://github.com/coreydwillis/psynet-ui/issues/2) asks for 18 for each panel | `every_screen()` in the same test, and `tests/golden.h`, which shows the first line that differs and which screen it's for |
+| Invalid UTF-8 goes into the readable text unchanged | `quoted()` in `src/core/draw_list.cpp`, and `next_character()` in `src/core/text.cpp` |
+| A frame rate above 999 shows as 999 | `layout_status_messages()` keeps room for three digits and lets the number grow |
+
+Both versions add `draw_list.h` and `draw_list.cpp` with different types, so copy the ideas and tests, not the files.
+
+To change the golden files on that branch, run `test_status_messages --update` and check the difference.
+
+## Decisions
+
+- **Messages have a kind that the game sets.** Never guess it from the text. "Sam: I am shopping" isn't someone joining, and names and translations break any guess ([#8](https://github.com/coreydwillis/psynet-ui/issues/8)).
+- **Time is an input.** Layout never reads a clock, so the same input gives the same draw list.
+- **Layout only asks a font for widths.** The font and colors on `core/draw-list` are stand-ins for [#6](https://github.com/coreydwillis/psynet-ui/issues/6) and [#5](https://github.com/coreydwillis/psynet-ui/issues/5).
+- **`RadarBlip` leaves `dist_meters` out of its comparison on purpose.** In Brain Tumbler nothing draws it. It only builds the radar's text, which is compared.
+- **The function pointer casts in `triangle_recorder.h` stayed as they were in #28.** They pass the strict builds on Linux and macOS. #29 changes them.
+
+## Things to Know
+
+- `main` needs a pull request, and every review comment must be resolved before it can merge. Copilot reviews each push, and can add comments after the other checks pass.
+- `tests/golden` is compared byte for byte. `.gitattributes` keeps its line endings the same on Windows.
+- Don't use `printf` for numbers in text that's compared. It writes a comma in some languages once a game has set its locale.
+- `PSYNET_UI_TEST_SYSTEM_CLIPBOARD` replaces what's on your clipboard. It's off unless you turn it on, and CI uses it on Windows and macOS.
+- Brain Tumbler still uses its own copies of the moved headers. Players see no change until [#25](https://github.com/coreydwillis/psynet-ui/issues/25).
+- Brain Tumbler has two overlay layouts, one for Windows and one for OpenGL, and they differ. #2 lists how.
+
+## Not Tried
+
+- The macOS clipboard tool's one-second limit has no test, because the tool paths are fixed in the code.
+- Nothing here has been drawn in a game.
+- For #29, only the status line and messages were tested. The other panels, the theme code and Copilot's open comments weren't.
+
+## Related Articles
+
+- [Project Guidance](../AGENTS.md)
+- [Architecture](architecture.md)
+- [Theming](theming.md)
