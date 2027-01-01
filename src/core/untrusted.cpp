@@ -779,6 +779,23 @@ std::string sanitize_single_line_token(std::string_view input, std::size_t max_c
     return sanitize_untrusted_text(input, opts);
 }
 
+bool is_valid_endpoint_addr(std::string_view raw) {
+    if (raw.empty() || raw.size() > 260u) return false;
+    if (raw.find('/') != std::string_view::npos || raw.find('@') != std::string_view::npos ||
+        raw.find('#') != std::string_view::npos || raw.find('?') != std::string_view::npos) {
+        return false;
+    }
+    std::string candidate(raw);
+    const std::size_t colon = candidate.find(':');
+    if (colon == std::string::npos) {
+        candidate.append(":27779");
+    } else if (candidate.front() != '[' && candidate.find(':', colon + 1u) != std::string::npos) {
+        candidate = "[" + candidate + "]:27779";
+    }
+    const InviteParseResult parsed = parse_invite(candidate);
+    return parsed.ok && parsed.kind == InviteKind::DirectAddress && !parsed.host.empty() && parsed.port > 0u;
+}
+
 RoomEntry sanitize_room_entry(const RoomEntry& in) {
     RoomEntry out = in;
     out.code = sanitize_single_line_token(in.code, 32u);
@@ -787,7 +804,13 @@ RoomEntry sanitize_room_entry(const RoomEntry& in) {
     out.mode = sanitize_single_line_token(in.mode, 48u);
     out.world = sanitize_single_line_token(in.world, 48u);
     out.server_address = sanitize_single_line_token(in.server_address, 260u);
+    if (!out.server_address.empty() && !is_valid_endpoint_addr(out.server_address)) {
+        out.server_address.clear();
+    }
     out.direct_address = sanitize_single_line_token(in.direct_address, 260u);
+    if (!out.direct_address.empty() && !is_valid_endpoint_addr(out.direct_address)) {
+        out.direct_address.clear();
+    }
     out.fingerprint = sanitize_single_line_token(in.fingerprint, 128u);
     const PlayerCountBounds counts = clamp_player_counts(in.players, in.max_players);
     out.players = counts.players;
@@ -808,6 +831,9 @@ LobbySnapshot sanitize_lobby_snapshot(const LobbySnapshot& in) {
     out.online_error_message = sanitize_single_line_token(in.online_error_message, 160u);
     out.local_status = in.local_status;
     out.active_server = sanitize_single_line_token(in.active_server, 260u);
+    if (!out.active_server.empty() && !is_valid_endpoint_addr(out.active_server)) {
+        out.active_server.clear();
+    }
     out.server_ping_ms = clamp_ping_ms(in.server_ping_ms);
     out.local_protocol_version = std::max(0, in.local_protocol_version);
     out.local_version_label = sanitize_single_line_token(in.local_version_label, 32u);
@@ -815,7 +841,9 @@ LobbySnapshot sanitize_lobby_snapshot(const LobbySnapshot& in) {
     const std::size_t online_n = std::min(in.online_rooms.size(), kMaxRooms);
     out.online_rooms.reserve(online_n);
     for (std::size_t i = 0u; i < online_n; ++i) {
+        const bool had_srv = !in.online_rooms[i].server_address.empty();
         RoomEntry r = sanitize_room_entry(in.online_rooms[i]);
+        if (had_srv && r.server_address.empty()) continue;
         r.is_local = false;
         out.online_rooms.push_back(std::move(r));
     }
@@ -823,7 +851,9 @@ LobbySnapshot sanitize_lobby_snapshot(const LobbySnapshot& in) {
     const std::size_t local_n = std::min(in.local_rooms.size(), kMaxRooms);
     out.local_rooms.reserve(local_n);
     for (std::size_t i = 0u; i < local_n; ++i) {
+        const bool had_dir = !in.local_rooms[i].direct_address.empty();
         RoomEntry r = sanitize_room_entry(in.local_rooms[i]);
+        if (had_dir && r.direct_address.empty()) continue;
         r.is_local = true;
         out.local_rooms.push_back(std::move(r));
     }
@@ -833,6 +863,7 @@ LobbySnapshot sanitize_lobby_snapshot(const LobbySnapshot& in) {
     for (std::size_t i = 0u; i < srv_n; ++i) {
         ServerEntry s = in.servers[i];
         s.address = sanitize_single_line_token(s.address, 260u);
+        if (!s.address.empty() && !is_valid_endpoint_addr(s.address)) continue;
         s.name = sanitize_room_name(s.name);
         s.ping_ms = clamp_ping_ms(s.ping_ms);
         s.public_rooms = (s.public_rooms < 0) ? -1 : std::min(s.public_rooms, static_cast<int>(kMaxRooms));
@@ -844,6 +875,9 @@ LobbySnapshot sanitize_lobby_snapshot(const LobbySnapshot& in) {
     out.lookup.state = in.lookup.state;
     out.lookup.query_code = sanitize_single_line_token(in.lookup.query_code, 32u);
     out.lookup.server_address = sanitize_single_line_token(in.lookup.server_address, 260u);
+    if (!out.lookup.server_address.empty() && !is_valid_endpoint_addr(out.lookup.server_address)) {
+        out.lookup.server_address.clear();
+    }
     out.lookup.room = sanitize_room_entry(in.lookup.room);
     out.lookup.error_code = sanitize_single_line_token(in.lookup.error_code, 64u);
     out.lookup.error_message = sanitize_single_line_token(in.lookup.error_message, 160u);

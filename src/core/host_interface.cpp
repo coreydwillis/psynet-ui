@@ -118,7 +118,8 @@ std::string ascii_lower_copy(const std::string& in) {
 
 std::string RoomEntry::stable_key() const {
     if (is_local) {
-        return "local:" + ascii_lower_copy(direct_address) + "|" + ascii_lower_copy(name);
+        return "local:" + ascii_lower_copy(direct_address) + "|" + ascii_lower_copy(code) + "|" +
+               ascii_lower_copy(name);
     }
     return "online:" + ascii_lower_copy(code) + "@" + ascii_lower_copy(server_address);
 }

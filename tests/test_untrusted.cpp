@@ -235,6 +235,23 @@ void test_invite_parser() {
     CHECK(clean_lobby.servers[0].address == "relay.example.org:27779");
     CHECK(clean_lobby.servers[0].ping_ms == -1);
     CHECK(clean_lobby.servers[0].public_rooms == static_cast<int>(kMaxRooms));
+
+    LobbySnapshot bad_addr_lobby;
+    RoomEntry bad_on;
+    bad_on.code = "BAD1";
+    bad_on.server_address = "relay.example/evil";
+    bad_addr_lobby.online_rooms.push_back(bad_on);
+    RoomEntry good_on;
+    good_on.code = "OK1";
+    good_on.server_address = "relay.example.org:27779";
+    bad_addr_lobby.online_rooms.push_back(good_on);
+    ServerEntry bad_srv;
+    bad_srv.address = "bad host:99999";
+    bad_addr_lobby.servers.push_back(bad_srv);
+    const LobbySnapshot clean_bad = sanitize_lobby_snapshot(bad_addr_lobby);
+    CHECK(clean_bad.online_rooms.size() == 1u);
+    CHECK(clean_bad.online_rooms[0].code == "OK1");
+    CHECK(clean_bad.servers.empty());
 }
 
 void test_secrets_privacy_and_redaction() {

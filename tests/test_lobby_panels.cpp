@@ -639,6 +639,37 @@ void test_password_security_and_fingerprint_mismatch() {
     check_saved.load_from_host(fhs.make());
     CHECK(check_saved.favorites().size() == 1u);
     CHECK(check_saved.favorites()[0].code == "GOOD");
+
+    // 6. Local rooms with same address/name but different codes have unique stable keys.
+    RoomEntry l1;
+    l1.is_local = true;
+    l1.direct_address = "192.0.2.10:27777";
+    l1.name = "Couch Co-op";
+    l1.code = "LAN-A";
+    RoomEntry l2 = l1;
+    l2.code = "LAN-B";
+    CHECK(l1.stable_key() != l2.stable_key());
+
+    // 7. Lookup with request_id == 0 is ignored; matching lookup on another server warns.
+    OverlayHostSnapshot stale_lk = make_sample_snapshot(fhs);
+    stale_lk.lobby.lookup.request_id = 0u;
+    stale_lk.lobby.lookup.state = RoomLookupState::Found;
+    stale_lk.lobby.lookup.room = make_room("STALE", "Stale Room", "Eve", "coop", "station_hub", 1, 4, false, 10);
+    ctrl.open_room_preview("REAL-1", "relay.example.org:27779", "", false, stale_lk, host);
+    const std::uint64_t req_id = host.actions.back().request_id;
+    ctrl.sync_state(stale_lk);
+    const std::string dl_stale =
+        format_draw_list(build_overlay_draw_list(ctrl.build_frame(stale_lk, 1280, 720), default_theme()));
+    CHECK(dl_stale.find("Stale Room") == std::string::npos);
+
+    stale_lk.lobby.lookup.request_id = req_id;
+    stale_lk.lobby.lookup.server_address = "alt.example.org:27779";
+    stale_lk.lobby.lookup.room = make_room("REAL-1", "Redirected Room", "Alex", "coop", "station_hub", 2, 4, false,
+                                           20, "alt.example.org:27779");
+    ctrl.sync_state(stale_lk);
+    const std::string dl_redir =
+        format_draw_list(build_overlay_draw_list(ctrl.build_frame(stale_lk, 1280, 720), default_theme()));
+    CHECK(dl_redir.find("On alt.example.org:27779") != std::string::npos);
 }
 
 void test_gamepad_reachability_and_unresponsive_server() {

@@ -678,9 +678,9 @@ ActionStatus LobbyPanelsController::open_join(const OverlayHostSnapshot& snapsho
 }
 
 void LobbyPanelsController::open_join_by_code(const HostServices& services) {
-    clipboard_offer_raw_.clear();
+    secure_wipe(clipboard_offer_raw_);
     clipboard_offer_label_.clear();
-    code_buffer_.clear();
+    secure_wipe(code_buffer_);
     const std::string clip = trim_ascii(read_clipboard_once(services));
     if (!clip.empty() && clip.size() <= kMaxInviteBytes) {
         const InviteParseResult parsed = parse_invite(clip, config_.allowed_invite_schemes);
@@ -766,13 +766,27 @@ void LobbyPanelsController::sync_pending_from_lookup(const LobbySnapshot& lobby)
     if (view_ != LobbyView::RoomDetails && view_ != LobbyView::PasswordPrompt) return;
     if (pending_join_.is_local || pending_join_.is_direct) return;
     const RoomLookupSnapshot& lk = lobby.lookup;
-    if (lk.request_id != 0u && pending_lookup_request_id_ != 0u && lk.request_id != pending_lookup_request_id_) {
+    if (pending_lookup_request_id_ == 0u || lk.request_id != pending_lookup_request_id_) {
         return;
     }
     if (lk.state == RoomLookupState::Found) {
         pending_join_.has_room_snapshot = true;
         pending_join_.room = lk.room;
-        if (pending_join_.room.server_address.empty()) {
+        const std::string resolved_server =
+            !lk.server_address.empty() ? lk.server_address : lk.room.server_address;
+        if (!resolved_server.empty()) {
+            std::string norm;
+            if (parse_server_address(resolved_server, config_.default_relay_port, norm)) {
+                const std::string prev_server = pending_join_.server_address;
+                const std::string cur_active = !active_server_.empty() ? active_server_ : lobby.active_server;
+                pending_join_.server_address = norm;
+                pending_join_.room.server_address = norm;
+                if ((!prev_server.empty() && !ascii_iequals(prev_server, norm)) ||
+                    (!cur_active.empty() && !ascii_iequals(cur_active, norm))) {
+                    pending_join_.other_server = true;
+                }
+            }
+        } else if (pending_join_.room.server_address.empty()) {
             pending_join_.room.server_address = pending_join_.server_address;
         }
         if (!pending_join_.expected_fingerprint.empty() &&
@@ -1911,7 +1925,12 @@ LobbyStepResult LobbyPanelsController::handle_input(const InputFrame& frame, con
                 const std::string key = selected_row_id_.substr(std::string_view(kPrefixRoom).size());
                 for (const RoomEntry& r : lobby.online_rooms) {
                     if (r.stable_key() == key) {
-                        toggle_favorite({r.code, r.server_address, r.name}, snapshot.services, res);
+                        std::string norm_srv;
+                        if (!r.server_address.empty() &&
+                            !parse_server_address(r.server_address, config_.default_relay_port, norm_srv)) {
+                            break;
+                        }
+                        toggle_favorite({r.code, norm_srv, r.name}, snapshot.services, res);
                         break;
                     }
                 }
@@ -1967,8 +1986,16 @@ LobbyStepResult LobbyPanelsController::handle_input(const InputFrame& frame, con
                         pending_join_.is_local = r.is_local;
                         pending_join_.has_room_snapshot = true;
                         pending_join_.room = r;
+                        std::string target_srv = r.server_address.empty() ? active_server_ : r.server_address;
+                        if (!r.is_local && !target_srv.empty()) {
+                            std::string norm_srv;
+                            if (!parse_server_address(target_srv, config_.default_relay_port, norm_srv)) {
+                                break;
+                            }
+                            target_srv = std::move(norm_srv);
+                        }
                         pending_join_.code = r.code;
-                        pending_join_.server_address = r.server_address.empty() ? active_server_ : r.server_address;
+                        pending_join_.server_address = target_srv;
                         pending_join_.direct_address = r.direct_address;
                         pending_join_.expected_fingerprint = r.fingerprint;
                         push_view(LobbyView::RoomDetails);
