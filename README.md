@@ -3,30 +3,58 @@
 An in-game multiplayer overlay shared by PsyNet games on Windows, macOS and Linux.
 
 > [!NOTE]
-> psynet-ui is at an early stage and can't be used in a game yet. Today it has the build, the tests, and the parts of Brain Tumbler's overlay that don't depend on that game: panel data, layout positions, UI scale, mouse and controller input, the controller keyboard and the clipboard. Nothing draws yet.
+> `psynet-ui` is under active development. Today it includes the headless C++17 core (`psynet_ui::core`: `ui_scale`, `mode_hud_types`, data-driven `SafeZones`, input/controller-keyboard primitives, layered JSON theming with WCAG 2.1 contrast validation, token-based `DrawList`, deterministic layout engine and `TriangleRecorder`), the optional OS clipboard helper (`psynet_ui::clipboard`), unit and golden tests, and headless sample renders. Native OS graphics backends and the C ABI are planned next.
 
 ## What Is psynet-ui?
 
-psynet-ui will draw the multiplayer menus and HUD inside a game: joining and hosting, the quick menu, chat, messages and the radar. Each game uses the same code, so the overlay looks the same on every system and updates in one place.
+`psynet-ui` draws the multiplayer menus and HUD inside a game: joining and hosting, the quick menu, rules viewer, chat, messages and the radar. Each game uses the same headless layout and theme tokens, so the overlay looks consistent on every system and updates in one place.
 
-It's being extracted from the overlay in [Brain Tumbler](https://github.com/coreydwillis/brain-tumbler), a multiplayer mod for *Psychonauts*. The [DCotE Launcher](https://github.com/coreydwillis/DCotE-Launcher) is planned as the second game.
+It is being extracted from the overlay in [Brain Tumbler](https://github.com/coreydwillis/brain-tumbler) (MIT). The [DCotE Launcher](https://github.com/coreydwillis/DCotE-Launcher) is planned as the second game.
 
 ## Related Projects
 
 - **[psynet-server](https://github.com/coreydwillis/psynet-server)** - Lists rooms and relays traffic between players.
-- **[Psylaunch](https://github.com/coreydwillis/Psylaunch)** - The launcher framework. It runs before the game, and psynet-ui runs inside it.
+- **[Psylaunch](https://github.com/coreydwillis/Psylaunch)** - The launcher framework. It runs before the game, shares the `hosting-options.json` contract, and `psynet-ui` runs inside the game.
 
-## Build
+## Previews
 
-You need CMake 3.20 or later and a C++17 compiler.
+These previews are generated directly from the headless `DrawList` through `TriangleRecorder` and a software test rasterizer (with a temporary 5x7 ASCII preview font inside `tools/render_samples.cpp`). They will be replaced or joined by native OS backend captures once [#6](https://github.com/coreydwillis/psynet-ui/issues/6) and [#18](https://github.com/coreydwillis/psynet-ui/issues/18)-[#20](https://github.com/coreydwillis/psynet-ui/issues/20) land. All names shown are synthetic (*Skyline Sample*).
+
+| Join Browser (Default Theme) | Quick Menu (Default Theme) |
+| :---: | :---: |
+| ![Join browser panel rendered in the default PsyNet theme with Online, LAN, Favorites and By Code tabs](docs/images/sample-join-default.png) | ![F2 tabbed quick menu with status pills and shortcuts rendered over HUD cards in the default theme](docs/images/sample-quick-menu-default.png) |
+
+| HUD + Slash-Command Chat (Default Theme) | Quick Menu (Skyline Sample Game Theme) |
+| :---: | :---: |
+| ![In-game HUD showing FPS, status dot, multi-tone toasts, mode card, compass radar and slash-command chat console](docs/images/sample-hud-chat-default.png) | ![Same quick menu scene styled with the Skyline Sample indigo game theme override](docs/images/sample-quick-menu-skyline.png) |
+
+| Quick Menu (High Contrast Preset) |
+| :---: |
+| ![Same quick menu scene rendered with the opaque high-contrast accessibility preset and yellow focus indicators](docs/images/sample-hud-high-contrast.png) |
+
+## Themes
+
+- Schema: [`schemas/theme.schema.json`](schemas/theme.schema.json)
+- Default preset: [`themes/default.theme.json`](themes/default.theme.json)
+- High-contrast preset: [`themes/high-contrast.theme.json`](themes/high-contrast.theme.json)
+- Game theme override example: [`examples/themes/skyline-sample.theme.json`](examples/themes/skyline-sample.theme.json)
+- Player override example: [`examples/themes/player-override.theme.json`](examples/themes/player-override.theme.json)
+
+See [Theming](docs/theming.md) for the full token reference, override order (`default -> game -> player`) and contrast validation rules.
+
+## Build and Verify
+
+You need CMake 3.20 or later, Python 3, and a C++17 compiler.
 
 ```sh
-cmake -S . -B build
-cmake --build build --config Release
-ctest --test-dir build -C Release --output-on-failure
+python3 tools/check_repository.py
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPSYNET_UI_WERROR=ON
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure --no-tests=error
+python3 tools/generate_samples.py --binary build/psynet_ui_render_samples --check
 ```
 
-For a 32-bit build, add one of these to the first command:
+For a 32-bit build, add one of these to the CMake configure command:
 
 - **Windows:** `-A Win32`
 - **Linux:** `-DCMAKE_CXX_FLAGS=-m32`, with your distribution's 32-bit compiler packages installed
@@ -36,10 +64,10 @@ For a 32-bit build, add one of these to the first command:
 ### Phase 1: Foundation
 
 - [x] [#1](https://github.com/coreydwillis/psynet-ui/issues/1) Repository setup
-- [ ] [#2](https://github.com/coreydwillis/psynet-ui/issues/2) Headless core and draw list
+- [x] [#2](https://github.com/coreydwillis/psynet-ui/issues/2) Headless core and draw list
 - [ ] [#3](https://github.com/coreydwillis/psynet-ui/issues/3) Host interface
 - [ ] [#4](https://github.com/coreydwillis/psynet-ui/issues/4) Overlay manifest and hosting options
-- [ ] [#5](https://github.com/coreydwillis/psynet-ui/issues/5) Theme files
+- [x] [#5](https://github.com/coreydwillis/psynet-ui/issues/5) Theme files
 - [ ] [#6](https://github.com/coreydwillis/psynet-ui/issues/6) Fonts and UTF-8 text
 - [ ] [#7](https://github.com/coreydwillis/psynet-ui/issues/7) Input, hints and controller keyboard
 - [ ] [#8](https://github.com/coreydwillis/psynet-ui/issues/8) Message kinds

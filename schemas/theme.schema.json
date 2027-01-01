@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/coreydwillis/psynet-ui/blob/main/schemas/theme.schema.json",
+  "title": "PsyNet UI Theme",
+  "description": "Backend-agnostic theme tokens for psynet-ui. Layers (built-in default, game theme, player override) may specify any subset of tokens.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion"],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "surface.panel": { "$ref": "#/$defs/hexColor" },
+        "surface.card": { "$ref": "#/$defs/hexColor" },
+        "surface.header": { "$ref": "#/$defs/hexColor" },
+        "surface.input": { "$ref": "#/$defs/hexColor" },
+        "surface.scrim": { "$ref": "#/$defs/hexColor" },
+        "surface.row_alt": { "$ref": "#/$defs/hexColor" },
+        "border.default": { "$ref": "#/$defs/hexColor" },
+        "border.subtle": { "$ref": "#/$defs/hexColor" },
+        "border.focus": { "$ref": "#/$defs/hexColor" },
+        "selection.fill": { "$ref": "#/$defs/hexColor" },
+        "selection.indicator": { "$ref": "#/$defs/hexColor" },
+        "text.primary": { "$ref": "#/$defs/hexColor" },
+        "text.secondary": { "$ref": "#/$defs/hexColor" },
+        "text.disabled": { "$ref": "#/$defs/hexColor" },
+        "text.on_accent": { "$ref": "#/$defs/hexColor" },
+        "accent.lime": { "$ref": "#/$defs/hexColor" },
+        "accent.red": { "$ref": "#/$defs/hexColor" },
+        "accent.cyan": { "$ref": "#/$defs/hexColor" },
+        "accent.gold": { "$ref": "#/$defs/hexColor" },
+        "accent.header_tint": { "$ref": "#/$defs/hexColor" },
+        "status.good": { "$ref": "#/$defs/hexColor" },
+        "status.warning": { "$ref": "#/$defs/hexColor" },
+        "status.bad": { "$ref": "#/$defs/hexColor" },
+        "status.neutral": { "$ref": "#/$defs/hexColor" },
+        "message.info": { "$ref": "#/$defs/hexColor" },
+        "message.success": { "$ref": "#/$defs/hexColor" },
+        "message.alert": { "$ref": "#/$defs/hexColor" },
+        "message.celebrate": { "$ref": "#/$defs/hexColor" },
+        "message.whisper": { "$ref": "#/$defs/hexColor" }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fonts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "base_size": {
+          "type": "number",
+          "minimum": 10.0,
+          "maximum": 28.0
+        },
+        "line_height": {
+          "type": "number",
+          "minimum": 1.1,
+          "maximum": 2.2
+        },
+        "weight_regular": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 900
+        },
+        "weight_bold": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 900
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 2.0
+        }
+      }
+    },
+    "shape": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "spacing": {
+          "type": "number",
+          "minimum": 2.0,
+          "maximum": 24.0
+        },
+        "padding": {
+          "type": "number",
+          "minimum": 4.0,
+          "maximum": 32.0
+        },
+        "corner_radius": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 24.0
+        },
+        "border_width": {
+          "type": "number",
+          "minimum": 1.0,
+          "maximum": 6.0
+        },
+        "accent_bar_width": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 12.0
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "modal_enter_ms": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1000.0
+        },
+        "toast_enter_ms": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1000.0
+        },
+        "toast_exit_ms": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 5000.0
+        },
+        "pulse_period_ms": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 10000.0
+        }
+      }
+    }
+  },
+  "$defs": {
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+    }
+  }
+}

@@ -12,13 +12,18 @@ static void test_menu_rows() {
         const QuickMenuRow r = quick_menu_row(label);
         return r.text + "|" + r.tag;
     };
-    CHECK(row("Psychic Compass Radar: ON") == "Psychic Compass Radar|ON");
+    CHECK(row("Compass Radar: ON") == "Compass Radar|ON");
     CHECK(row("Player Collision: OFF (Pass-Through)") == "Player Collision (Pass-Through)|OFF");
-    CHECK(row("Lili Zanotto  (ACTIVE)") == "Lili Zanotto|ACTIVE");
+    CHECK(row("Sample Character  (ACTIVE)") == "Sample Character|ACTIVE");
     CHECK(row("Co-op Areas: Free-Roam ON (Restore Gates)") == "Co-op Areas: Free-Roam (Restore Gates)|ON");
     CHECK(row("Play: ONLINE") == "Play: ONLINE|");
     CHECK(row("Server Gravity: 100%") == "Server Gravity: 100%|");
+    CHECK(row("Slot 1: READY") == "Slot 1|READY");
+    CHECK(row("Room Access: LOCKED") == "Room Access|LOCKED");
     CHECK(quick_menu_row("Friendly Fire (PvP): ON").tone == QuickMenuRow::Tone::OnRisky);
+    CHECK(quick_menu_row("One-Hit KO: ON").tone == QuickMenuRow::Tone::OnRisky);
+    CHECK(quick_menu_row("Compass Radar: ON").tone == QuickMenuRow::Tone::On);
+    CHECK(quick_menu_row("Compass Radar: OFF").tone == QuickMenuRow::Tone::Off);
 }
 
 static void test_row_groups() {
@@ -34,8 +39,20 @@ static void test_row_groups() {
     CHECK(is_state_badge("ON") && is_state_badge("OFF") && !is_state_badge("F3"));
 }
 
+static void test_radar_blip_kind() {
+    RadarBlip b;
+    CHECK(b.effective_kind() == RadarBlipKind::Teammate);
+    b.kind = RadarBlipKind::Objective;
+    CHECK(b.effective_kind() == RadarBlipKind::Objective);
+    b.is_seeker = true;
+    CHECK(b.effective_kind() == RadarBlipKind::Seeker);
+    b.is_ping = true;
+    CHECK(b.effective_kind() == RadarBlipKind::Ping);
+}
+
 int main() {
     test_menu_rows();
     test_row_groups();
+    test_radar_blip_kind();
     return failures == 0 ? 0 : 1;
 }

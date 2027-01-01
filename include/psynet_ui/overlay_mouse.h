@@ -265,7 +265,7 @@ private:
     float y_ = 0.0f;
 };
 
-// Windows: Psychonauts reads the mouse as 20-byte DIDEVICEOBJECTDATA events and the keyboard as a
+// Windows: DirectInput games read the mouse as 20-byte DIDEVICEOBJECTDATA events and the keyboard as a
 // 256-byte state. Drops hidden events in place and returns the number left.
 inline std::uint32_t filter_dinput_mouse_events(OverlayMouse& mouse, std::uint8_t* events, std::size_t size,
                                                 std::uint32_t count) {

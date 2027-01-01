@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "Skyline Sample",
+  "description": "Partial game-theme override example for the synthetic Skyline Sample fixture.",
+  "colors": {
+    "surface.panel": "#131024EB",
+    "surface.card": "#131024EB",
+    "surface.header": "#1E1938F2",
+    "surface.input": "#1A1533F5",
+    "selection.fill": "#2F2654F5",
+    "selection.indicator": "#63E6FFFF",
+    "border.default": "#8E84C8FF",
+    "border.subtle": "#5B538C80",
+    "border.focus": "#FFCA5CFF",
+    "text.primary": "#F6F4FFFF",
+    "text.secondary": "#C5BEE8FF",
+    "text.on_accent": "#131024FF",
+    "accent.lime": "#7BFFB2FF",
+    "accent.red": "#FF8C9EFF",
+    "accent.cyan": "#63E6FFFF",
+    "accent.gold": "#FFCF5CFF",
+    "accent.header_tint": "#63E6FF2E",
+    "status.good": "#7BFFB2FF",
+    "status.warning": "#FFCF5CFF",
+    "status.bad": "#FF8C9EFF",
+    "status.neutral": "#C5BEE8FF",
+    "message.info": "#6CE8FFFF",
+    "message.success": "#7BFFB2FF",
+    "message.alert": "#FF8C9EFF",
+    "message.celebrate": "#FFDA6BFF",
+    "message.whisper": "#E6A8FFFF"
+  },
+  "shape": {
+    "corner_radius": 6.0,
+    "accent_bar_width": 4.0
+  }
+}

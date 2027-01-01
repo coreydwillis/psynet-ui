@@ -2,63 +2,127 @@
 
 #include "psynet_ui/mode_hud_types.h"
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace psynet_ui {
 
-// Where the radar goes, and what the overlay keeps clear. Sizes are in layout pixels, see ui_scale.h.
-// These are the places that Psychonauts needs. It puts its own display on a 640x480 grid and stretches it
-// over the whole screen, so what it covers is the same share of any screen, wide or not.
+// Axis-aligned rectangle in layout coordinates (1280x720 reference space, scaled by ui_scale_factor).
+struct Rect {
+    float x = 0.0f;
+    float y = 0.0f;
+    float w = 0.0f;
+    float h = 0.0f;
 
-// The width at the right of the screen's bottom edge that the game's ability icons need.
-// Measured at 0.195 of the width in a picture of the game.
-template <typename T>
-T ability_icons_width(T screen_w) {
-    return screen_w / 5;
-}
+    float right() const { return x + w; }
+    float bottom() const { return y + h; }
+    bool empty() const { return w <= 0.0f || h <= 0.0f; }
 
-// The same with the ammo count, which is left of the icons and a bit higher. EPersistentHUD draws both
-// from x = 457 of 640.
-template <typename T>
-T ability_ammo_width(T screen_w) {
-    return screen_w * 2 / 7;
-}
+    bool intersects(const Rect& other) const {
+        if (empty() || other.empty()) return false;
+        return x < other.right() && right() > other.x && y < other.bottom() && bottom() > other.y;
+    }
 
-// The top of the game's speech box. ESayLineDisplayManager draws the portrait of whoever is speaking at
-// the left edge, from y = 320 of 480 down, with the words beside it.
-template <typename T>
-T speech_box_top(T screen_h) {
-    return screen_h * 2 / 3;
-}
+    bool contains(float px, float py) const {
+        return !empty() && px >= x && px <= right() && py >= y && py <= bottom();
+    }
+};
 
-// The top of the radar's card when it sits just above something else
+enum class SafeZoneKind : std::uint8_t {
+    BottomLeftHud = 0,  // Dialogue portraits, subtitles or corner prompts (pushes radar upward)
+    BottomRightHud = 1, // Ability icons, ammo counts or corner meters (trims hotkey strip and chat width)
+    Custom = 2,         // Generic keep-clear area
+};
+
+// A normalized [0, 1] screen rectangle describing part of a game's own HUD that the overlay avoids.
+struct SafeZone {
+    std::string name;
+    SafeZoneKind kind = SafeZoneKind::Custom;
+    float x_frac = 0.0f;
+    float y_frac = 0.0f;
+    float w_frac = 0.0f;
+    float h_frac = 0.0f;
+
+    Rect to_layout_rect(float layout_w, float layout_h) const {
+        return Rect{x_frac * layout_w, y_frac * layout_h, w_frac * layout_w, h_frac * layout_h};
+    }
+};
+
+struct SafeZones {
+    std::vector<SafeZone> zones;
+
+    // Lowest Y coordinate available above any BottomLeftHud zone (defaults to layout_h).
+    float bottom_left_clearance_y(float layout_h) const {
+        float limit = layout_h;
+        for (const SafeZone& z : zones) {
+            if (z.kind == SafeZoneKind::BottomLeftHud && z.h_frac > 0.0f) {
+                limit = std::min(limit, z.y_frac * layout_h);
+            }
+        }
+        return std::max(0.0f, limit);
+    }
+
+    // Width reserved from the right edge by any BottomRightHud zone (defaults to 0).
+    float bottom_right_reserved_w(float layout_w) const {
+        float reserved = 0.0f;
+        for (const SafeZone& z : zones) {
+            if (z.kind == SafeZoneKind::BottomRightHud && z.w_frac > 0.0f) {
+                const float from_right = (1.0f - z.x_frac) * layout_w;
+                reserved = std::max(reserved, from_right);
+            }
+        }
+        return std::clamp(reserved, 0.0f, layout_w);
+    }
+
+    bool overlaps_any(const Rect& rect, float layout_w, float layout_h) const {
+        for (const SafeZone& z : zones) {
+            if (rect.intersects(z.to_layout_rect(layout_w, layout_h))) return true;
+        }
+        return false;
+    }
+
+    static SafeZones none() { return SafeZones{}; }
+
+    // Example layout matching a classic 4:3-stretched HUD with a bottom-left dialogue band
+    // and bottom-right action icons/counters.
+    static SafeZones standard_hud_example() {
+        SafeZones out;
+        out.zones.push_back(SafeZone{"dialogue_band", SafeZoneKind::BottomLeftHud, 0.0f, 2.0f / 3.0f, 0.60f, 1.0f / 3.0f});
+        out.zones.push_back(SafeZone{"bottom_right_hud", SafeZoneKind::BottomRightHud, 5.0f / 7.0f, 0.80f, 2.0f / 7.0f, 0.20f});
+        return out;
+    }
+};
+
+// The top of the radar card when it sits just above another element.
 template <typename T>
 T radar_top(T top_of_below, T radar_h) {
-    return top_of_below - 8 - radar_h;
+    return top_of_below - static_cast<T>(8) - radar_h;
 }
 
-// The radar needs this much free above it too, so at least the newest message is always shown
+// Minimum free vertical room kept above the radar so at least the newest message stays visible.
 inline constexpr int kMessageRoom = 32;
 
-// On a small screen, the mode's card at the top right can reach as far as the radar. The radar gives way.
+// On a small screen, the mode card at the top right can reach down toward the radar.
 template <typename T>
-bool card_reaches_radar(T card_left, T card_bottom, T radar_right, T radar_top) {
-    return card_left < radar_right + 8 && card_bottom + 8 > radar_top;
+bool card_reaches_radar(T card_left, T card_bottom, T radar_right, T radar_top_y) {
+    return card_left < radar_right + static_cast<T>(8) && card_bottom + static_cast<T>(8) > radar_top_y;
 }
 
-// A menu at the left edge needs the radar's place, so the radar makes way for it
+// A menu docked at the left edge needs the radar's space, so the radar gives way to it.
 inline bool radar_shown(const ModeHudPanel& panel, const QuickMenuOverlayState& menu) {
     return panel.visible && panel.show_radar && !panel.radar_blips.empty() && !(menu.open && menu.dock_left);
 }
 
-// Leaves whole keys out at the end of the hotkey strip until fits(strip) says there's room
+// Leaves whole keys out at the end of the hotkey strip until fits(strip) says there is room.
 template <typename Fits>
 std::string fit_hotkeys(std::string strip, Fits fits) {
     while (!fits(strip)) {
         const std::size_t cut = strip.rfind("  [");
         if (cut == std::string::npos || cut == 0) break;
         strip.resize(cut);
-        // The divider after a mode's own keys goes too when nothing follows it
         while (!strip.empty() && (strip.back() == ' ' || strip.back() == '|')) strip.pop_back();
     }
     return strip;

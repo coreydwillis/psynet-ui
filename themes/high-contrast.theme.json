@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "name": "High Contrast",
+  "description": "High-contrast theme preset with opaque dark surfaces, crisp borders, yellow focus indicators and reduced motion.",
+  "colors": {
+    "surface.panel": "#000000FA",
+    "surface.card": "#000000FA",
+    "surface.header": "#0D1117FC",
+    "surface.input": "#000000FF",
+    "surface.scrim": "#000000A8",
+    "surface.row_alt": "#FFFFFF14",
+    "border.default": "#D6E4FFFF",
+    "border.subtle": "#A3B8D8B3",
+    "border.focus": "#FFE600FF",
+    "selection.fill": "#19335CFF",
+    "selection.indicator": "#FFE600FF",
+    "text.primary": "#FFFFFFFF",
+    "text.secondary": "#E0EEFFFF",
+    "text.disabled": "#C0D0E4FF",
+    "text.on_accent": "#000000FF",
+    "accent.lime": "#B8FF5CFF",
+    "accent.red": "#FF9494FF",
+    "accent.cyan": "#70F0FFFF",
+    "accent.gold": "#FFE45CFF",
+    "accent.header_tint": "#FFE6002E",
+    "status.good": "#A6FF6EFF",
+    "status.warning": "#FFE45CFF",
+    "status.bad": "#FF9494FF",
+    "status.neutral": "#E0EEFFFF",
+    "message.info": "#7CF2FFFF",
+    "message.success": "#A6FF6EFF",
+    "message.alert": "#FF9494FF",
+    "message.celebrate": "#FFE45CFF",
+    "message.whisper": "#EAB8FFFF"
+  },
+  "typography": {
+    "fonts": ["psynet-bundled", "DejaVu Sans Mono", "Consolas", "Menlo", "monospace"],
+    "base_size": 14.0,
+    "line_height": 1.45,
+    "weight_regular": 400,
+    "weight_bold": 700,
+    "scale": 1.0
+  },
+  "shape": {
+    "spacing": 8.0,
+    "padding": 10.0,
+    "corner_radius": 2.0,
+    "border_width": 2.0,
+    "accent_bar_width": 4.0
+  },
+  "motion": {
+    "modal_enter_ms": 0.0,
+    "toast_enter_ms": 0.0,
+    "toast_exit_ms": 0.0,
+    "pulse_period_ms": 0.0
+  }
+}
