@@ -18,7 +18,8 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | Headers moved from Brain Tumbler | [#28](https://github.com/coreydwillis/psynet-ui/pull/28) | Merged |
 | Draw list, themes, panels and sample pictures | [#29](https://github.com/coreydwillis/psynet-ui/pull/29), by Antigravity | Merged (`33af30a`) |
 | Structured message/status/row kinds and host interface (`#3`, `#8`) | [#31](https://github.com/coreydwillis/psynet-ui/pull/31), by Antigravity | Merged (`9445f0e`) |
-| Overlay manifest, pinned `hosting-options.json`, provisional session/status files (`#4`) | Branch `feat/manifest-hosting-session`, by Antigravity | In progress |
+| Overlay manifest, pinned `hosting-options.json`, provisional session/status files (`#4`) | [#32](https://github.com/coreydwillis/psynet-ui/pull/32), by Antigravity | Merged (`1104401`) |
+| Input actions, `InputGate`, device hints, and multi-page controller keyboard (`#7`) | Branch `feat/input-hints-keyboard`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings Carried Forward from #29

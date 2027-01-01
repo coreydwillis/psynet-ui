@@ -1,6 +1,7 @@
 #include "check.h"
 
 #include "psynet_ui/pad_input.h"
+#include "psynet_ui/pad_platform_helpers.h"
 
 #include <cstdint>
 
