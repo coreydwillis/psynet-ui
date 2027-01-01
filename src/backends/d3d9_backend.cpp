@@ -62,37 +62,47 @@ bool D3d9Backend::ensure_textures(const TriangleHandoffFrame& frame) {
     const bool need_atlas = (!atlas_tex_.valid() || frame.atlas_dirty ||
                              atlas_version_ != frame.atlas_version ||
                              atlas_w_ != frame.atlas_width || atlas_h_ != frame.atlas_height);
-    if (need_atlas && frame.atlas_alpha_pixels && frame.atlas_width > 0 && frame.atlas_height > 0) {
-        if (atlas_tex_.valid() && (atlas_w_ != frame.atlas_width || atlas_h_ != frame.atlas_height)) {
-            adapter_->release_texture(atlas_tex_);
-            atlas_tex_ = D3d9TextureHandle{};
-        }
-        if (!atlas_tex_.valid()) {
-            atlas_tex_ = adapter_->create_rgba_texture(frame.atlas_width, frame.atlas_height, pool_);
-        }
-        if (atlas_tex_.valid()) {
-            const std::size_t count =
-                static_cast<std::size_t>(frame.atlas_width) * static_cast<std::size_t>(frame.atlas_height);
-            rgba_scratch_.resize(count * 4u);
-            for (std::size_t i = 0u; i < count; ++i) {
-                const std::uint8_t a = (i < frame.atlas_alpha_size) ? frame.atlas_alpha_pixels[i] : 0u;
-                rgba_scratch_[i * 4u + 0u] = 255u;
-                rgba_scratch_[i * 4u + 1u] = 255u;
-                rgba_scratch_[i * 4u + 2u] = 255u;
-                rgba_scratch_[i * 4u + 3u] = a;
-            }
-            if (adapter_->upload_rgba_texture(atlas_tex_, frame.atlas_width, frame.atlas_height,
-                                              rgba_scratch_.data())) {
-                atlas_version_ = frame.atlas_version;
-                atlas_w_ = frame.atlas_width;
-                atlas_h_ = frame.atlas_height;
-                uploaded = true;
-            } else {
+    if (need_atlas) {
+        if (!frame.atlas_alpha_pixels || frame.atlas_width <= 0 || frame.atlas_height <= 0) {
+            if (atlas_tex_.valid()) {
                 adapter_->release_texture(atlas_tex_);
                 atlas_tex_ = D3d9TextureHandle{};
-                atlas_version_ = 0u;
-                atlas_w_ = 0;
-                atlas_h_ = 0;
+            }
+            atlas_version_ = 0u;
+            atlas_w_ = 0;
+            atlas_h_ = 0;
+        } else {
+            if (atlas_tex_.valid() && (atlas_w_ != frame.atlas_width || atlas_h_ != frame.atlas_height)) {
+                adapter_->release_texture(atlas_tex_);
+                atlas_tex_ = D3d9TextureHandle{};
+            }
+            if (!atlas_tex_.valid()) {
+                atlas_tex_ = adapter_->create_rgba_texture(frame.atlas_width, frame.atlas_height, pool_);
+            }
+            if (atlas_tex_.valid()) {
+                const std::size_t count =
+                    static_cast<std::size_t>(frame.atlas_width) * static_cast<std::size_t>(frame.atlas_height);
+                rgba_scratch_.resize(count * 4u);
+                for (std::size_t i = 0u; i < count; ++i) {
+                    const std::uint8_t a = (i < frame.atlas_alpha_size) ? frame.atlas_alpha_pixels[i] : 0u;
+                    rgba_scratch_[i * 4u + 0u] = 255u;
+                    rgba_scratch_[i * 4u + 1u] = 255u;
+                    rgba_scratch_[i * 4u + 2u] = 255u;
+                    rgba_scratch_[i * 4u + 3u] = a;
+                }
+                if (adapter_->upload_rgba_texture(atlas_tex_, frame.atlas_width, frame.atlas_height,
+                                                  rgba_scratch_.data())) {
+                    atlas_version_ = frame.atlas_version;
+                    atlas_w_ = frame.atlas_width;
+                    atlas_h_ = frame.atlas_height;
+                    uploaded = true;
+                } else {
+                    adapter_->release_texture(atlas_tex_);
+                    atlas_tex_ = D3d9TextureHandle{};
+                    atlas_version_ = 0u;
+                    atlas_w_ = 0;
+                    atlas_h_ = 0;
+                }
             }
         }
     }

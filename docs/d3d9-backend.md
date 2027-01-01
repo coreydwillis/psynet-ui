@@ -18,5 +18,5 @@ Before removing the old layered popup window (`UpdateLayeredWindow`) in game int
 
 ## Testing Status
 
-- **Tried:** cross-platform mock adapter tests (`tests/test_d3d9_backend.cpp`) verifying half-pixel offset, `D3DCOLOR` packing, state block capture/release balance, `D3D9` vs `D3D9Ex` texture pool selection, frame deduplication, and 100 device-loss/reset cycles with zero leaks.
+- **Tried:** cross-platform mock adapter tests (`tests/test_d3d9_backend.cpp`) verifying half-pixel offset, `D3DCOLOR` packing, state block capture/release balance, `D3D9` vs `D3D9Ex` texture pool selection, frame deduplication, and 1,000 device-loss/reset cycles with zero leaks.
 - **Not tried yet:** real Windows `IDirect3DDevice9`/`IDirect3DDevice9Ex` device adapter execution inside games, ReShade, dgVoodoo, DXVK, Wine, or CrossOver (tracked in `#25` and `#26`).
