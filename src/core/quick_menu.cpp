@@ -988,6 +988,11 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
     if (confirm_needs_release_ && !activate_button_held && !pick_trig) {
         confirm_needs_release_ = false;
     }
+    const bool hold_interrupted =
+        input.stop_capture_reason_focus_or_menu || !std::isfinite(dt_sec) || dt_sec < 0.0f || dt_sec >= 0.5f;
+    if (confirm_hold_active_ && hold_interrupted) {
+        clear_confirm();
+    }
 
     const bool nav_up = input.is_triggered(UiAction::Up);
     const bool nav_down = input.is_triggered(UiAction::Down);
@@ -1024,7 +1029,7 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
                 else if (confirm_hold_active_ && !pick_trig) {
                     const std::string expected_key = "tab:" + tab.id + ":" + selected_row_id_;
                     const int ridx = find_row_index(tab.rows, selected_row_id_);
-                    if (options_.confirm_mode != ConfirmMode::Hold || !activate_button_held ||
+                    if (hold_interrupted || options_.confirm_mode != ConfirmMode::Hold || !activate_button_held ||
                         armed_confirm_key_ != expected_key || ridx < 0 ||
                         tab.rows[static_cast<std::size_t>(ridx)].disabled) {
                         clear_confirm();
@@ -1144,7 +1149,7 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
             else if (confirm_hold_active_ && !pick_trig) {
                 const std::string expected_key = "player:" + target->id + ":" + selected_action_id_;
                 const int aidx = find_row_index(arows, selected_action_id_);
-                if (options_.confirm_mode != ConfirmMode::Hold || !activate_button_held ||
+                if (hold_interrupted || options_.confirm_mode != ConfirmMode::Hold || !activate_button_held ||
                     armed_confirm_key_ != expected_key || aidx < 0 ||
                     arows[static_cast<std::size_t>(aidx)].disabled) {
                     clear_confirm();

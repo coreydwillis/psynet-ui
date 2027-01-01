@@ -1031,6 +1031,43 @@ void test_copilot_review_regressions() {
         if (iss.key == "border.focus on surface.input") saw_focus_input = true;
     }
     CHECK(saw_focus_input);
+
+    // 15. Stalled frames (dt >= 0.5s) and capture interruption cancel hold-to-confirm in Tabs and PlayerActions.
+    QuickMenuController stall_qm;
+    QuickMenuOptions stall_opts;
+    stall_opts.confirm_mode = ConfirmMode::Hold;
+    stall_opts.confirm_hold_sec = 0.5f;
+    stall_qm.set_options(stall_opts);
+    FakeHost stall_host;
+    stall_qm.set_open(true);
+    stall_qm.sync_state(sw_snap, nullptr);
+    for (int i = 0; i < 8 && stall_qm.selected_row_id() != "reset"; ++i) {
+        (void)stall_qm.handle_processed_input(sw_up, false, 0.016f, sw_snap, stall_host);
+    }
+    ProcessedInput stop_input;
+    stop_input.stop_capture_reason_focus_or_menu = true;
+
+    // Tabs stall
+    CHECK(stall_qm.handle_processed_input(sw_press, true, 0.016f, sw_snap, stall_host).confirm_armed);
+    const QuickMenuStepResult tab_stall = stall_qm.handle_processed_input(sw_idle, true, 0.6f, sw_snap, stall_host);
+    CHECK(!tab_stall.action_dispatched && !stall_qm.confirm_armed() && stall_host.actions.empty());
+    // Tabs capture stop
+    CHECK(stall_qm.handle_processed_input(sw_press, true, 0.016f, sw_snap, stall_host).confirm_armed);
+    const QuickMenuStepResult tab_stop = stall_qm.handle_processed_input(stop_input, true, 0.1f, sw_snap, stall_host);
+    CHECK(!tab_stop.action_dispatched && !stall_qm.confirm_armed() && stall_host.actions.empty());
+
+    // PlayerActions stall & capture stop
+    stall_qm.open_players();
+    stall_qm.sync_state(sw_snap, nullptr);
+    (void)stall_qm.handle_processed_input(sw_press, true, 0.016f, sw_snap, stall_host);
+    (void)stall_qm.handle_processed_input(sw_idle, false, 0.016f, sw_snap, stall_host);
+    (void)stall_qm.handle_processed_input(sw_down, false, 0.016f, sw_snap, stall_host);
+    CHECK(stall_qm.handle_processed_input(sw_press, true, 0.016f, sw_snap, stall_host).confirm_armed);
+    const QuickMenuStepResult pa_stall = stall_qm.handle_processed_input(sw_idle, true, 0.6f, sw_snap, stall_host);
+    CHECK(!pa_stall.action_dispatched && !stall_qm.confirm_armed() && stall_host.actions.empty());
+    CHECK(stall_qm.handle_processed_input(sw_press, true, 0.016f, sw_snap, stall_host).confirm_armed);
+    const QuickMenuStepResult pa_stop = stall_qm.handle_processed_input(stop_input, true, 0.1f, sw_snap, stall_host);
+    CHECK(!pa_stop.action_dispatched && !stall_qm.confirm_armed() && stall_host.actions.empty());
 }
 
 } // namespace
