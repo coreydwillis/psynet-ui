@@ -32,12 +32,16 @@ WORD_LETTERS = re.compile(r"[A-Za-z]{2,}")
 HEX_ESCAPE = re.compile(r"\\x[0-9A-Fa-f]{2}")
 
 UI_SOURCE_FILES = (
+    "src/core/chat_console.cpp",
+    "src/core/hud_controller.cpp",
     "src/core/layout.cpp",
     "src/core/host_interface.cpp",
     "src/core/quick_menu.cpp",
     "src/core/radial_wheel.cpp",
     "src/core/rules_viewer.cpp",
     "src/core/screen_keyboard.cpp",
+    "include/psynet_ui/chat_console.h",
+    "include/psynet_ui/hud_controller.h",
     "include/psynet_ui/mode_hud_types.h",
     "include/psynet_ui/quick_menu.h",
     "include/psynet_ui/radial_wheel.h",
@@ -58,7 +62,7 @@ ALLOWED_LITERALS = {
     "clipboard", "clipboard_read", "settings", "open_link", "log",
     "modes", "worlds", "characters", "save_slots", "rules",
     "mode.select", "world.select", "character.pick", "save.select", "rule.change",
-    "selection_wheel", "wheel.select",
+    "selection_wheel", "wheel.select", "chat.send", "chat.command",
     "room", "invite", "host", "how_to_play", "changed", "this_mode", "everyone",
     "mute", "unmute", "kick", "ban", "pick", "true", "false", "tab:", "player:",
     "psynet.open_players", "psynet.open_rules", "psynet.open_chat", "psynet.leave",
@@ -73,12 +77,13 @@ ALLOWED_LITERALS = {
     "psynet.rules.item", "psynet.rules.changed", "psynet.rules.changed.extra",
     "psynet.rules.changed.extra.", "psynet.rules.changed.none",
     "psynet.rules.this_mode.none", "psynet.rules.everyone.none", "psynet.rules.popup.more",
-    # Command prefixes parsed in mask_chat_input_text
-    "/password ", "/pass ",
+    # Command prefixes and names parsed in chat and layout
+    "/password ", "/pass ", "/help", ", /", "password", "pass", "arg",
     # Template parameter names used with StringCatalog::format
     "left", "right", "code", "players", "max", "ms", "reason", "detail",
     "service", "item", "min", "value", "start", "end", "total", "hint", "meters",
     "mode", "normal", "help", "count", "player", "name", "tag",
+    "used", "match", "more", "index", "cmd", "usage", "commands",
 }
 
 

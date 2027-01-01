@@ -25,7 +25,8 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | Untrusted text sanitizer, invite parser, secrets, privacy, and fuzzing (`#15`) | [#36](https://github.com/coreydwillis/psynet-ui/pull/36), by Antigravity | Merged (`23cdb2b`) |
 | Translated string catalog, Psylaunch `strings.schema.json`, `qps-ploc`, and CI string guard (`#16`) | [#37](https://github.com/coreydwillis/psynet-ui/pull/37), by Antigravity | Merged (`b602896`) |
 | Quick menu, player list/actions, 4-tab rules viewer, and non-interactive rules pop-up (`#12`) | [#38](https://github.com/coreydwillis/psynet-ui/pull/38), by Antigravity | Merged (`dc6bf8f`) |
-| Single-player overlay preset, `CustomHudPanel`, and reusable `RadialWheelController` (`#39`) | Branch `feat/single-player-and-wheel`, by Antigravity | In progress |
+| Single-player overlay preset, `CustomHudPanel`, and reusable `RadialWheelController` (`#39`) | [#40](https://github.com/coreydwillis/psynet-ui/pull/40), by Antigravity | Merged (`be79706`) |
+| Chat console, slash command registry, `HudController`, safe-zone/overlap fixes, and 50%/200% goldens (`#13`) | Branch `feat/chat-commands-and-hud`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings Carried Forward from #29
@@ -34,10 +35,10 @@ Tested at `d13f526`. The details are in [this comment](https://github.com/coreyd
 
 | Problem | What `core/draw-list` has for it |
 | :--- | :--- |
-| The status line and messages ignore safe zones at the top left | `room()` and `find_row()` in `src/core/status_messages.cpp` move them below or beside a place to keep clear. `test_room` and the `crowded` scene in `tests/test_status_messages.cpp` test it |
-| There are 3 golden draw lists, and [#2](https://github.com/coreydwillis/psynet-ui/issues/2) asks for 18 for each panel | `every_screen()` in the same test, and `tests/golden.h`, which shows the first line that differs and which screen it's for |
+| The status line and messages ignore safe zones at the top left | Resolved in `#13` via `shift_below_obstacles()` in `src/core/layout.cpp` |
+| There are 3 golden draw lists, and [#2](https://github.com/coreydwillis/psynet-ui/issues/2) asks for 18 for each panel | 4 new 50%/200% HUD+chat goldens added in `#13`; full 18-per-panel matrix remains open |
 | Invalid UTF-8 goes into the readable text unchanged | `quoted()` in `src/core/draw_list.cpp`, and `next_character()` in `src/core/text.cpp` |
-| A frame rate above 999 shows as 999 | `layout_status_messages()` keeps room for three digits and lets the number grow |
+| A frame rate above 999 shows as 999 | Resolved in `#13`: `layout.cpp` reserves 3-digit width and prints up to `kMaxFps` (`9999`) |
 
 Both versions add `draw_list.h` and `draw_list.cpp` with different types, so copy the ideas and tests, not the files.
 
@@ -56,6 +57,7 @@ To change the golden files on that branch, run `test_status_messages --update` a
 - **Translations reuse Psylaunch's `schemas/strings.schema.json` verbatim.** `strings/en.strings.json` is embedded at build time by `tools/embed_strings.py` in natural case; themes opt into uppercase labels with `typography.uppercase_labels`. Plurals use suffix keys (`.zero`, `.one`, `.few`, `.many`, `.other`) so the schema stays identical. `tools/check_strings.py` enforces schema, casing, placeholder, `str_id` parity, and zero hardcoded UI copy in core files.
 - **Quick Menu selection tracks stable string IDs, and confirmations cannot be held through.** `QuickMenuController` keeps host rows separated from shared tabs, hides empty tabs, ignores `ActionStatus::message` on invite-copy actions so passwords never appear, and requires releasing `Pick`/`Confirm` for at least one frame after arming before a second press can dispatch. `RulesPopupController` never captures input and hides immediately when any menu opens.
 - **Core UI elements work for single-player as well as multiplayer.** `RadialWheelController` works standalone (no `IOverlayHost`) or with `SelectWheelItem` dispatch; `QuickMenuOptions::single_player()` hides multiplayer rows and the offline status pill; `CustomHudPanel` lets games draw passive corner mini-cards with safe-zone avoidance.
+- **Chat enforces byte limits, anti-spoofing, and password secrecy in core.** `ChatController` counts UTF-8 bytes (`96` by default), forces player messages to `Chat`/`Whisper`, drops muted players and filtered lines, keeps `/help` built in while unknown commands stay local without echoing args, and masks/wipes `/password`, `/pass`, and registered secret command arguments so they never reach history, draw lists, or failure messages.
 
 ## Things to Know
 
@@ -80,6 +82,7 @@ To change the golden files on that branch, run `test_status_messages --update` a
 - [Project Guidance](../AGENTS.md)
 - [Architecture](architecture.md)
 - [C ABI and C++17 Wrapper](c-abi.md)
+- [Chat, Slash Commands, and HUD](chat-and-hud.md)
 - [Fonts and UTF-8 Text](fonts.md)
 - [Manifest and Session](manifest-and-session.md)
 - [Quick Menu and Rules Viewer](quick-menu-and-rules.md)

@@ -207,6 +207,23 @@
     "wheel.status.unavailable": "[Üñáváîłábłé áéî]",
     "wheel.footer.hold": "[{nav} Áîm | Réłéášé tö šéłéçt | {back} Çáñçéł áéîöüñçł]",
     "wheel.footer.toggle": "[{nav} Áîm | {pick} Šéłéçt | {back} Çáñçéł áéîöüñ]",
-    "wheel.footer.disabled": "[{reason} | {back} Çáñçéł áéî]"
+    "wheel.footer.disabled": "[{reason} | {back} Çáñçéł áéî]",
+    "chat.sender.default": "[Płáyér áé]",
+    "chat.hint.bytes": "[{used}/{max} B | {back} Çłöšé áéî]",
+    "chat.hint.limit": "[Łîmît réáçhéd ({used}/{max} B) | {back} Çłöšé áéîöü]",
+    "chat.hint.complete_one": "[Táb -> {match} | {used}/{max} B | {back} Çłöšé áéîö]",
+    "chat.hint.complete_many": "[Táb -> {match} (+{more} möré) | {used}/{max} B | {back} Çłöšé áéîöüñ]",
+    "chat.hint.complete_cycle": "[Táb çyçłé ({index}/{total}) | {used}/{max} B | {back} Çłöšé áéîöüñ]",
+    "chat.error.unknown_command": "[Üñkñöwñ çömmáñd: /{cmd}. Typé /héłp för çömmáñdš. áéîöüñ]",
+    "chat.error.host_only": "[Öñły thé höšt çáñ üšé /{cmd}. áéîö]",
+    "chat.error.filtered": "[Méššágé błöçkéd by wörd fîłtér. áéîöü]",
+    "chat.error.rate_limited": "[Šéñdîñg töö fášt. Płéášé wáît á möméñt. áéîöüñ]",
+    "chat.error.send_failed": "[Méššágé çöüłd ñöt bé šéñt. áéîö]",
+    "chat.error.command_failed": "[Çömmáñd fáîłéd. áé]",
+    "chat.help.header": "[Çömmáñdš: {commands} áéî]",
+    "chat.help.detail": "[{usage} - {help} áé]",
+    "chat.help.detail_no_desc": "[{usage} áé]",
+    "chat.help.builtin": "[Šhöw áváîłábłé çömmáñdš. áéîö]",
+    "chat.command.secret_hidden": "[(árgüméñt hîddéñ) áéî]"
   }
 }

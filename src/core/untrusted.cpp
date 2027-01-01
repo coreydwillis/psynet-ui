@@ -827,6 +827,17 @@ OverlayFrameState sanitize_overlay_frame(const OverlayFrameState& in, const Priv
 
     out.chat_overlay.prompt_title = sanitize_room_name(in.chat_overlay.prompt_title);
     out.chat_overlay.input_text = sanitize_untrusted_message(in.chat_overlay.input_text);
+    if (out.chat_overlay.cursor_pos >= 0) {
+        std::size_t pos = std::min<std::size_t>(static_cast<std::size_t>(out.chat_overlay.cursor_pos),
+                                                out.chat_overlay.input_text.size());
+        while (pos > 0u &&
+               (static_cast<unsigned char>(out.chat_overlay.input_text[pos]) & 0xC0u) == 0x80u) {
+            --pos;
+        }
+        out.chat_overlay.cursor_pos = static_cast<int>(pos);
+    } else {
+        out.chat_overlay.cursor_pos = -1;
+    }
     out.chat_overlay.ghost_suffix = sanitize_untrusted_message(in.chat_overlay.ghost_suffix);
     out.chat_overlay.hint_line = sanitize_untrusted_message(in.chat_overlay.hint_line);
     const std::size_t match_n = std::min(in.chat_overlay.autocomplete_matches.size(), kMaxCommands);

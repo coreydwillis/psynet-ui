@@ -80,7 +80,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 
 - [ ] [#11](https://github.com/coreydwillis/psynet-ui/issues/11) Join, Host, Profile and Server panels
 - [x] [#12](https://github.com/coreydwillis/psynet-ui/issues/12) Quick menu and rules
-- [ ] [#13](https://github.com/coreydwillis/psynet-ui/issues/13) Chat, commands and HUD
+- [x] [#13](https://github.com/coreydwillis/psynet-ui/issues/13) Chat, commands and HUD
 - [ ] [#14](https://github.com/coreydwillis/psynet-ui/issues/14) Theme settings
 - [x] [#15](https://github.com/coreydwillis/psynet-ui/issues/15) Untrusted text and passwords
 - [x] [#16](https://github.com/coreydwillis/psynet-ui/issues/16) Translations
@@ -106,6 +106,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 
 - [Architecture](docs/architecture.md)
 - [C ABI and C++17 Wrapper](docs/c-abi.md)
+- [Chat, Slash Commands, and HUD](docs/chat-and-hud.md)
 - [Fonts and UTF-8 Text](docs/fonts.md)
 - [Input, Hints, and Controller Keyboard](docs/input.md)
 - [Manifest and Session](docs/manifest-and-session.md)
