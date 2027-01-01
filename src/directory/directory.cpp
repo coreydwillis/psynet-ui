@@ -600,6 +600,7 @@ struct DirectoryClient::Impl {
                                                 now >= next_menu_tick)) {
                         do_menu = true;
                         menu_cfg_copy = menu_cfg;
+                        menu_cancel_flag.store(false, std::memory_order_relaxed);
                         next_menu_tick = now + std::chrono::milliseconds(config.menu_interval_ms);
                     } else if (bg_polling_enabled && !bg_server.empty() && now >= next_bg_poll) {
                         do_bg_poll = true;
@@ -653,7 +654,10 @@ struct DirectoryClient::Impl {
                     std::string host;
                     std::uint16_t port = kDefaultPort;
                     if (parse_endpoint(menu_cfg_copy.server_address, host, port)) {
-                        const auto addrs = resolve_udp_addresses(host, port, config.timeout_ms, &stop_flag);
+                        const auto addrs = resolve_udp_addresses(host, port, config.timeout_ms, &menu_cancel_flag);
+                        if (menu_cancel_flag.load(std::memory_order_relaxed)) {
+                            continue;
+                        }
                         if (!addrs.empty() && menu_sock.open_for_family(addrs.front().family)) {
                             menu_target = addrs.front();
                             menu_has_target = true;
@@ -664,6 +668,9 @@ struct DirectoryClient::Impl {
                                                     DirectoryErrorKind::Offline));
                         continue;
                     }
+                }
+                if (menu_cancel_flag.load(std::memory_order_relaxed)) {
+                    continue;
                 }
 
                 const std::string req =
@@ -682,7 +689,10 @@ struct DirectoryClient::Impl {
                 SocketAddress from;
                 std::string buf;
                 const int menu_wait_ms = clamp_ms(std::min(config.timeout_ms, config.challenge_timeout_ms), 50, 4000);
-                const int rc = menu_sock.recv_from(from, buf, kMaxPacketBytes + 64u, menu_wait_ms, &stop_flag);
+                const int rc = menu_sock.recv_from(from, buf, kMaxPacketBytes + 64u, menu_wait_ms, &menu_cancel_flag);
+                if (menu_cancel_flag.load(std::memory_order_relaxed)) {
+                    continue;
+                }
                 if (rc > 0 && from.matches(menu_target)) {
                     const ParsedPacket pkt = parse_server_packet(buf);
                     if (pkt.kind == PacketKind::ListChallenge) {
@@ -693,7 +703,10 @@ struct DirectoryClient::Impl {
                         if (!ch_req.empty()) {
                             menu_sock.send_to(menu_target, ch_req.data(), ch_req.size());
                             const int rc2 = menu_sock.recv_from(from, buf, kMaxPacketBytes + 64u, menu_wait_ms,
-                                                                &stop_flag);
+                                                                &menu_cancel_flag);
+                            if (menu_cancel_flag.load(std::memory_order_relaxed)) {
+                                continue;
+                            }
                             if (rc2 > 0 && from.matches(menu_target)) {
                                 const ParsedPacket pkt2 = parse_server_packet(buf);
                                 if (pkt2.kind == PacketKind::Menu) {
@@ -744,6 +757,7 @@ struct DirectoryClient::Impl {
             std::lock_guard<std::mutex> lock(mu);
             stop_requested = true;
             stop_flag.store(true, std::memory_order_relaxed);
+            menu_cancel_flag.store(true, std::memory_order_relaxed);
             cancel_flag.store(true, std::memory_order_relaxed);
             jobs.clear();
             menu_enabled = false;
@@ -764,6 +778,7 @@ struct DirectoryClient::Impl {
     std::thread worker;
     bool stop_requested = false;
     std::atomic<bool> stop_flag{false};
+    std::atomic<bool> menu_cancel_flag{false};
     std::atomic<bool> cancel_flag{false};
     bool active_list_unforced = false;
 
@@ -834,6 +849,8 @@ void DirectoryClient::set_menu_presence_enabled(bool enabled, const MenuPresence
         if (enabled) {
             impl_->menu_cfg = config;
             impl_->ensure_worker_locked();
+        } else {
+            impl_->menu_cancel_flag.store(true, std::memory_order_relaxed);
         }
     }
     impl_->cv.notify_all();
