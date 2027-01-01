@@ -70,6 +70,13 @@ int main() {
     CHECK(roundtrip.theme.shape == layered.theme.shape);
     CHECK(roundtrip.theme.motion == layered.theme.motion);
 
+    Theme precise = game_only.theme;
+    precise.typography.scale = 1.23456f;
+    const std::string precise_json = serialize_player_overrides(game_only.theme, precise);
+    const ThemeLoadResult precise_rt = resolve_theme(sky_json, precise_json);
+    CHECK(precise_rt.ok && precise_rt.issues.empty());
+    CHECK(precise_rt.theme.typography.scale == precise.typography.scale);
+
     // Invalid inputs fall back cleanly and report issues
     const Theme base = default_theme();
     const ThemeLoadResult bad_json = apply_theme_json(base, "{not json", "bad");

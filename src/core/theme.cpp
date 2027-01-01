@@ -157,7 +157,7 @@ std::string json_escape(const std::string& s) {
 
 std::string format_number(float v) {
     char buf[32] = {};
-    std::snprintf(buf, sizeof(buf), "%.4g", static_cast<double>(v));
+    std::snprintf(buf, sizeof(buf), "%.9g", static_cast<double>(v));
     return std::string(buf);
 }
 
