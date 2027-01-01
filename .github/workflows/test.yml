@@ -59,3 +59,24 @@ jobs:
       - name: Verify sample images
         if: runner.os == 'Linux' && matrix.bits == 64
         run: python3 tools/generate_samples.py --binary build/psynet_ui_render_samples --check
+
+  sanitize:
+    name: Linux ASan + UBSan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPSYNET_UI_WERROR=ON -DPSYNET_UI_SANITIZERS=ON
+      - name: Build
+        run: cmake --build build --config RelWithDebInfo --parallel
+      - name: Test
+        env:
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Fuzz parsers (short PR run)
+        env:
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ./build/psynet_ui_fuzz_parsers --duration-sec 15

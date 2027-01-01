@@ -2,11 +2,14 @@
 
 #include "psynet_ui/font.h"
 #include "psynet_ui/ui_scale.h"
+#include "psynet_ui/untrusted.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace psynet_ui {
 
@@ -130,7 +133,37 @@ std::string fit_text_utf8(const std::string& text, float max_width, float font_s
     return text.substr(0, best_end);
 }
 
-DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& theme, const TextMeasurer& measurer) {
+std::string mask_chat_input_text(const ChatOverlayState& chat, bool& out_secret_cmd) {
+    out_secret_cmd = false;
+    if (chat.mask_input) {
+        return std::string(utf8_codepoint_count(chat.input_text), '*');
+    }
+    if (!chat.input_text.empty() && chat.input_text[0] == '/') {
+        auto starts_ci = [&](std::string_view prefix) {
+            if (chat.input_text.size() < prefix.size()) return false;
+            for (std::size_t i = 0u; i < prefix.size(); ++i) {
+                const unsigned char a = static_cast<unsigned char>(chat.input_text[i]);
+                const unsigned char b = static_cast<unsigned char>(prefix[i]);
+                if (std::tolower(a) != std::tolower(b)) return false;
+            }
+            return true;
+        };
+        std::size_t cmd_len = 0u;
+        if (starts_ci("/password ")) cmd_len = 10u;
+        else if (starts_ci("/pass ")) cmd_len = 6u;
+        if (cmd_len > 0u) {
+            out_secret_cmd = true;
+            const std::string arg = chat.input_text.substr(cmd_len);
+            return chat.input_text.substr(0u, cmd_len) + std::string(utf8_codepoint_count(arg), '*');
+        }
+    }
+    return chat.input_text;
+}
+
+DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme& theme,
+                                 const TextMeasurer& measurer) {
+    const OverlayFrameState state =
+        sanitize_overlay_frame(raw_state, PrivacyOptions{raw_state.hide_room_codes, false});
     DrawList list;
     list.screen_w = state.screen_w > 0 ? state.screen_w : 1280;
     list.screen_h = state.screen_h > 0 ? state.screen_h : 720;
@@ -656,7 +689,8 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
         list.outline_rect(ibox, bw, ColorToken::BorderFocus, modal_t, "chat_input");
 
         const bool caret_on = std::fmod(std::max(0.0f, state.time_sec), 1.0f) < 0.55f;
-        const std::string shown = is_pw ? std::string(chat.input_text.size(), '*') : chat.input_text;
+        bool is_secret_cmd = false;
+        const std::string shown = mask_chat_input_text(chat, is_secret_cmd);
         std::string prompt = "> " + shown;
         const float in_text_w = std::max(20.0f, ibox.w - 16.0f);
         const bool clipped_left = text_width(measurer, prompt, body_sz) > in_text_w - 6.0f;
@@ -684,7 +718,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& th
                                   is_pw ? "Enter password..." : "Type message or /command...", body_sz, false, false,
                                   ColorToken::TextDisabled, modal_t, measurer, "chat_input");
             }
-        } else if (!is_pw && !clipped_left && !chat.ghost_suffix.empty()) {
+        } else if (!is_pw && !is_secret_cmd && !clipped_left && !chat.ghost_suffix.empty()) {
             const float gx_off = text_width(measurer, prompt, body_sz) + 4.0f;
             const float g_avail = in_text_w - gx_off;
             if (g_avail > 16.0f) {
