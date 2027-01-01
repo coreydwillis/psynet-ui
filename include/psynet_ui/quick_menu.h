@@ -5,6 +5,7 @@
 // stable ID-based selection, non-holdable consequence confirmations, Player List
 // and Player Actions, and integrated 4-tab Read the Rules + Rules Pop-Up.
 
+#include "psynet_ui/accessibility.h"
 #include "psynet_ui/hints.h"
 #include "psynet_ui/host_interface.h"
 #include "psynet_ui/input.h"
@@ -26,6 +27,7 @@ enum class QuickMenuView : std::uint8_t {
     Players,
     PlayerActions,
     RulesViewer,
+    RecentMessages,
 };
 
 struct QuickMenuOptions {
@@ -38,8 +40,11 @@ struct QuickMenuOptions {
     bool include_rules_popup_toggle = true;
     bool include_leave_row = true;
     bool include_host_show_rules_row = true;
+    bool include_recent_messages_row = false;
     bool separate_host_rows = true;
     bool show_offline_status = true;
+    ConfirmMode confirm_mode = ConfirmMode::PressTwice;
+    float confirm_hold_sec = kDefaultConfirmHoldSec;
     float steady_width = 660.0f;
     std::string title_override;
     std::string room_tab_id = "room";
@@ -56,6 +61,7 @@ struct QuickMenuStepResult {
     bool action_dispatched = false;
     ActionStatus action_status;
     bool confirm_armed = false;
+    float confirm_hold_progress = 0.0f;
     bool hide_input_from_game = false;
 };
 
@@ -63,6 +69,9 @@ class QuickMenuController {
 public:
     void set_strings(const StringCatalog* strings) noexcept { strings_ = strings; }
     const StringCatalog* strings() const noexcept { return strings_; }
+
+    void set_announcer(AccessibilityAnnouncer* announcer) noexcept { announcer_ = announcer; }
+    AccessibilityAnnouncer* announcer() const noexcept { return announcer_; }
 
     void set_options(const QuickMenuOptions& options) { options_ = options; }
     const QuickMenuOptions& options() const noexcept { return options_; }
@@ -75,6 +84,8 @@ public:
     void set_open(bool open);
     void open_players();
     void open_rules_viewer();
+    void open_recent_messages();
+    void set_recent_messages(const std::vector<HudToast>& messages);
 
     QuickMenuView view() const noexcept { return view_; }
     const std::string& selected_tab_id() const noexcept { return selected_tab_id_; }
@@ -84,6 +95,7 @@ public:
     const std::string& rules_row_id() const noexcept { return rules_row_id_; }
     const std::string& notice_text() const noexcept { return notice_text_; }
     bool confirm_armed() const noexcept { return !armed_confirm_key_.empty(); }
+    float confirm_hold_progress() const noexcept;
     const std::string& armed_confirm_key() const noexcept { return armed_confirm_key_; }
 
     RulesPopupController& rules_popup() noexcept { return rules_popup_; }
@@ -121,6 +133,7 @@ private:
     std::vector<MenuRow> build_player_rows(const SessionSnapshot& session) const;
     std::vector<MenuRow> build_player_action_rows(const SessionSnapshot& session,
                                                   const PlayerEntry& target) const;
+    std::vector<MenuRow> build_recent_message_rows() const;
     const PlayerEntry* find_player(const SessionSnapshot& session, const std::string& player_id) const;
     void clear_confirm() noexcept;
     void clear_feedback() noexcept;
@@ -141,8 +154,11 @@ private:
     void move_row(int delta, const std::vector<MenuRow>& rows, std::string& sel_id, bool& cleared_flag);
     std::string format_hint(const char* str_key, const InputBindings& bindings) const;
     void populate_steady_metrics(QuickMenuOverlayState& qm, const std::vector<std::vector<MenuRow>>& all_pages) const;
+    void emit_announcements(const OverlayHostSnapshot& snapshot, const RulesSnapshot* rules,
+                            const InputBindings& bindings);
 
     const StringCatalog* strings_ = nullptr;
+    AccessibilityAnnouncer* announcer_ = nullptr;
     QuickMenuOptions options_;
     HintDeviceTracker device_tracker_;
     InputProcessor input_processor_;
@@ -171,9 +187,18 @@ private:
     std::string rules_row_id_;
     bool rules_row_cleared_ = false;
 
+    std::vector<HudToast> recent_messages_;
+    int recent_selected_index_ = 0;
+
     std::string armed_confirm_key_;
     std::string armed_confirm_banner_;
     bool confirm_needs_release_ = false;
+    bool confirm_hold_active_ = false;
+    float confirm_hold_elapsed_ = 0.0f;
+
+    std::string last_announced_focus_;
+    std::string last_announced_confirm_;
+    std::string last_announced_notice_;
 
     struct PendingActionInfo {
         OverlayActionKind kind = OverlayActionKind::CustomGameAction;

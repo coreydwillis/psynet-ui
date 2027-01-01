@@ -96,6 +96,9 @@
         },
         "uppercase_labels": {
           "type": "boolean"
+        },
+        "bold_text": {
+          "type": "boolean"
         }
       }
     },

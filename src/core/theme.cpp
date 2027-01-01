@@ -393,7 +393,8 @@ ThemeLoadResult apply_theme_json(const Theme& base, const std::string& json, con
             push_issue(result.issues, layer_name, "typography", "expected object; keeping fallback values");
         } else {
             static constexpr const char* kTypoKeys[] = {"fonts", "base_size", "line_height",
-                                                        "weight_regular", "weight_bold", "scale", "uppercase_labels"};
+                                                        "weight_regular", "weight_bold", "scale", "uppercase_labels",
+                                                        "bold_text"};
             warn_unknown_keys(*typo, kTypoKeys, sizeof(kTypoKeys) / sizeof(kTypoKeys[0]), "typography",
                               layer_name, result.issues);
             if (const detail::JsonValue* fonts = typo->find("fonts")) {
@@ -438,6 +439,14 @@ ThemeLoadResult apply_theme_json(const Theme& base, const std::string& json, con
                     result.theme.typography.uppercase_labels = upper->boolean;
                 }
             }
+            if (const detail::JsonValue* bold = typo->find("bold_text")) {
+                if (bold->kind != detail::JsonValue::Kind::Bool) {
+                    push_issue(result.issues, layer_name, "typography.bold_text",
+                               "expected boolean; keeping fallback value");
+                } else {
+                    result.theme.typography.bold_text = bold->boolean;
+                }
+            }
         }
     }
 
@@ -476,8 +485,20 @@ ThemeLoadResult apply_theme_json(const Theme& base, const std::string& json, con
                               result.theme.motion.toast_enter_ms, layer_name, result.issues);
             apply_float_field(*motion, "toast_exit_ms", "motion", 0.0f, 5000.0f,
                               result.theme.motion.toast_exit_ms, layer_name, result.issues);
-            apply_float_field(*motion, "pulse_period_ms", "motion", 0.0f, 10000.0f,
-                              result.theme.motion.pulse_period_ms, layer_name, result.issues);
+            {
+                float candidate_pulse = result.theme.motion.pulse_period_ms;
+                const std::size_t prev_issues = result.issues.size();
+                apply_float_field(*motion, "pulse_period_ms", "motion", 0.0f, 10000.0f,
+                                  candidate_pulse, layer_name, result.issues);
+                if (result.issues.size() == prev_issues) {
+                    if (candidate_pulse > 0.0f && candidate_pulse < kMinSafePulsePeriodMs) {
+                        push_issue(result.issues, layer_name, "motion.pulse_period_ms",
+                                   "must be 0 or at least 334 ms (max 3 flashes per second); keeping fallback value");
+                    } else {
+                        result.theme.motion.pulse_period_ms = candidate_pulse;
+                    }
+                }
+            }
         }
     }
 
@@ -573,6 +594,10 @@ std::string serialize_player_overrides(const Theme& base, const Theme& player) {
     if (player.typography.uppercase_labels != base.typography.uppercase_labels) {
         typo_entries.push_back(std::string("    \"uppercase_labels\": ") +
                                (player.typography.uppercase_labels ? "true" : "false"));
+    }
+    if (player.typography.bold_text != base.typography.bold_text) {
+        typo_entries.push_back(std::string("    \"bold_text\": ") +
+                               (player.typography.bold_text ? "true" : "false"));
     }
 
     std::vector<std::string> shape_entries;
@@ -715,6 +740,78 @@ std::vector<ContrastViolation> validate_theme_contrast(const Theme& theme) {
         }
     }
     return violations;
+}
+
+bool is_reduced_motion_theme(const Theme& theme) noexcept {
+    return theme.motion.modal_enter_ms <= 0.0f && theme.motion.toast_enter_ms <= 0.0f &&
+           theme.motion.toast_exit_ms <= 0.0f && theme.motion.pulse_period_ms <= 0.0f;
+}
+
+std::vector<HighContrastIssue> validate_high_contrast_theme(const Theme& theme) {
+    std::vector<HighContrastIssue> issues;
+    const ColorToken solid_tokens[] = {
+        ColorToken::SurfacePanel, ColorToken::SurfaceCard, ColorToken::SurfaceHeader, ColorToken::SurfaceInput,
+    };
+    for (ColorToken tok : solid_tokens) {
+        if (theme.color(tok).a != 255u) {
+            issues.push_back(HighContrastIssue{color_token_name(tok), "surface must be fully opaque (alpha 255)"});
+        }
+    }
+    struct CheckPair {
+        ColorToken fg;
+        ColorToken bg;
+        float min_ratio;
+    };
+    static constexpr CheckPair kPairs[] = {
+        {ColorToken::TextPrimary, ColorToken::SurfacePanel, 7.0f},
+        {ColorToken::TextPrimary, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::TextPrimary, ColorToken::SurfaceHeader, 7.0f},
+        {ColorToken::TextPrimary, ColorToken::SurfaceInput, 7.0f},
+        {ColorToken::TextPrimary, ColorToken::SelectionFill, 7.0f},
+        {ColorToken::TextSecondary, ColorToken::SurfacePanel, 7.0f},
+        {ColorToken::TextSecondary, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::AccentLime, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::AccentRed, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::AccentCyan, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::AccentGold, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::StatusGood, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::StatusWarning, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::StatusBad, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::StatusNeutral, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::MessageInfo, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::MessageSuccess, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::MessageAlert, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::MessageCelebrate, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::MessageWhisper, ColorToken::SurfaceCard, 7.0f},
+        {ColorToken::TextOnAccent, ColorToken::AccentLime, 7.0f},
+        {ColorToken::TextOnAccent, ColorToken::AccentRed, 7.0f},
+        {ColorToken::TextOnAccent, ColorToken::AccentCyan, 7.0f},
+        {ColorToken::TextOnAccent, ColorToken::AccentGold, 7.0f},
+        {ColorToken::BorderDefault, ColorToken::SurfaceCard, 4.5f},
+        {ColorToken::BorderDefault, ColorToken::SurfacePanel, 4.5f},
+        {ColorToken::BorderFocus, ColorToken::SurfacePanel, 4.5f},
+        {ColorToken::SelectionIndicator, ColorToken::SurfacePanel, 4.5f},
+    };
+    const Color black{0, 0, 0, 255};
+    const Color white{255, 255, 255, 255};
+    for (const CheckPair& pair : kPairs) {
+        const Color fg = theme.color(pair.fg);
+        const Color bg = theme.color(pair.bg);
+        const float worst = std::min(contrast_over_base(fg, bg, black), contrast_over_base(fg, bg, white));
+        if (worst < pair.min_ratio) {
+            issues.push_back(HighContrastIssue{
+                std::string(color_token_name(pair.fg)) + " on " + color_token_name(pair.bg),
+                "fails high-contrast minimum ratio",
+            });
+        }
+    }
+    if (theme.shape.border_width < 2.0f) {
+        issues.push_back(HighContrastIssue{"shape.border_width", "must be at least 2.0"});
+    }
+    if (!is_reduced_motion_theme(theme)) {
+        issues.push_back(HighContrastIssue{"motion", "all motion durations must be 0 ms"});
+    }
+    return issues;
 }
 
 namespace {
@@ -873,7 +970,8 @@ std::string export_theme_json(const Theme& theme) {
         << "    \"weight_regular\": " << theme.typography.weight_regular << ",\n"
         << "    \"weight_bold\": " << theme.typography.weight_bold << ",\n"
         << "    \"scale\": " << format_number(theme.typography.scale) << ",\n"
-        << "    \"uppercase_labels\": " << (theme.typography.uppercase_labels ? "true" : "false") << "\n"
+        << "    \"uppercase_labels\": " << (theme.typography.uppercase_labels ? "true" : "false") << ",\n"
+        << "    \"bold_text\": " << (theme.typography.bold_text ? "true" : "false") << "\n"
         << "  }";
 
     out << ",\n  \"shape\": {\n"

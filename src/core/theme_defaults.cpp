@@ -70,11 +70,11 @@ Theme high_contrast_theme() {
     Theme t;
     t.schema_version = kThemeSchemaVersion;
     t.name = "High Contrast";
-    t.description = "High-contrast theme preset with opaque dark surfaces, crisp borders, yellow focus indicators and reduced motion.";
+    t.description = "High-contrast theme preset with solid opaque panels, 7:1 text contrast, crisp borders, yellow focus indicators and reduced motion.";
 
-    t.set_color(ColorToken::SurfacePanel, Color{0x00, 0x00, 0x00, 0xFA});
-    t.set_color(ColorToken::SurfaceCard, Color{0x00, 0x00, 0x00, 0xFA});
-    t.set_color(ColorToken::SurfaceHeader, Color{0x0D, 0x11, 0x17, 0xFC});
+    t.set_color(ColorToken::SurfacePanel, Color{0x00, 0x00, 0x00, 0xFF});
+    t.set_color(ColorToken::SurfaceCard, Color{0x00, 0x00, 0x00, 0xFF});
+    t.set_color(ColorToken::SurfaceHeader, Color{0x0D, 0x11, 0x17, 0xFF});
     t.set_color(ColorToken::SurfaceInput, Color{0x00, 0x00, 0x00, 0xFF});
     t.set_color(ColorToken::SurfaceScrim, Color{0x00, 0x00, 0x00, 0xA8});
     t.set_color(ColorToken::SurfaceRowAlt, Color{0xFF, 0xFF, 0xFF, 0x14});
@@ -124,6 +124,35 @@ Theme high_contrast_theme() {
     t.motion.toast_enter_ms = 0.0f;
     t.motion.toast_exit_ms = 0.0f;
     t.motion.pulse_period_ms = 0.0f;
+    return t;
+}
+
+Theme colorblind_safe_theme() {
+    Theme t = default_theme();
+    t.name = "Colorblind Safe";
+    t.description = "Colorblind-safe theme preset with accents verified for protanopia, deuteranopia and tritanopia.";
+
+    t.set_color(ColorToken::SurfacePanel, Color{0x0B, 0x0E, 0x1A, 0xF2});
+    t.set_color(ColorToken::SurfaceCard, Color{0x0B, 0x0E, 0x1A, 0xF2});
+    t.set_color(ColorToken::SurfaceHeader, Color{0x14, 0x1D, 0x30, 0xF5});
+    t.set_color(ColorToken::SurfaceInput, Color{0x12, 0x1A, 0x2E, 0xF5});
+    t.set_color(ColorToken::BorderFocus, Color{0x52, 0x9A, 0xFF, 0xFF});
+    t.set_color(ColorToken::SelectionIndicator, Color{0xFF, 0xEA, 0x4D, 0xFF});
+
+    t.set_color(ColorToken::AccentLime, Color{0x33, 0xE6, 0x99, 0xFF});
+    t.set_color(ColorToken::AccentRed, Color{0xFF, 0x5E, 0x8E, 0xFF});
+    t.set_color(ColorToken::AccentCyan, Color{0x52, 0x9A, 0xFF, 0xFF});
+    t.set_color(ColorToken::AccentGold, Color{0xFF, 0xEA, 0x4D, 0xFF});
+    t.set_color(ColorToken::AccentHeaderTint, Color{0x52, 0x9A, 0xFF, 0x2E});
+
+    t.set_color(ColorToken::StatusGood, Color{0x33, 0xE6, 0x99, 0xFF});
+    t.set_color(ColorToken::StatusWarning, Color{0xFF, 0xEA, 0x4D, 0xFF});
+    t.set_color(ColorToken::StatusBad, Color{0xFF, 0x5E, 0x8E, 0xFF});
+
+    t.set_color(ColorToken::MessageInfo, Color{0x52, 0x9A, 0xFF, 0xFF});
+    t.set_color(ColorToken::MessageSuccess, Color{0x33, 0xE6, 0x99, 0xFF});
+    t.set_color(ColorToken::MessageAlert, Color{0xFF, 0x5E, 0x8E, 0xFF});
+    t.set_color(ColorToken::MessageCelebrate, Color{0xFF, 0xEA, 0x4D, 0xFF});
     return t;
 }
 

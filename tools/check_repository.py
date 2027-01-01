@@ -275,6 +275,97 @@ def check_themes():
             if worst + 0.001 < req:
                 print(f"{rel}: contrast fail {fg_tok} on {bg_tok} = {worst:.2f} (min {req:.1f})")
                 problems += 1
+        motion = data.get("motion", {})
+        if isinstance(motion, dict) and "pulse_period_ms" in motion:
+            pp = motion["pulse_period_ms"]
+            if isinstance(pp, (int, float)) and not isinstance(pp, bool) and 0 < pp < 334:
+                print(f"{rel}: motion.pulse_period_ms={pp} exceeds 3 flashes/sec limit (must be 0 or >= 334)")
+                problems += 1
+        if rel == "themes/high-contrast.theme.json":
+            for stok in ("surface.panel", "surface.card", "surface.header", "surface.input"):
+                sc = parse_hex(merged.get(stok))
+                if sc is None or sc[3] != 255:
+                    print(f"{rel}: '{stok}' must be solid opaque (alpha 255)")
+                    problems += 1
+            for fg_tok, bg_tok, req in CONTRAST_PAIRS:
+                aaa_req = 7.0 if req >= 4.5 else 4.5
+                fg = parse_hex(merged.get(fg_tok))
+                bg = parse_hex(merged.get(bg_tok))
+                if fg is None or bg is None:
+                    continue
+                r_blk = contrast(composite(fg, composite(bg, (0, 0, 0))), composite(bg, (0, 0, 0)))
+                r_wht = contrast(composite(fg, composite(bg, (255, 255, 255))), composite(bg, (255, 255, 255)))
+                worst = min(r_blk, r_wht)
+                if worst < aaa_req:
+                    print(f"{rel}: high-contrast fail {fg_tok} on {bg_tok} = {worst:.2f} (min {aaa_req:.1f})")
+                    problems += 1
+            shape = data.get("shape", {})
+            if not isinstance(shape, dict) or shape.get("border_width", 0) < 2.0:
+                print(f"{rel}: shape.border_width must be >= 2.0")
+                problems += 1
+            for mk in ("modal_enter_ms", "toast_enter_ms", "toast_exit_ms", "pulse_period_ms"):
+                if not isinstance(motion, dict) or motion.get(mk, -1) != 0:
+                    print(f"{rel}: motion.{mk} must be 0")
+                    problems += 1
+        if rel == "themes/colorblind-safe.theme.json":
+            cvd_mats = {
+                "protanopia": (
+                    (0.152286, 1.052583, -0.204868),
+                    (0.114503, 0.786281, 0.099216),
+                    (-0.003882, -0.048116, 1.051998),
+                ),
+                "deuteranopia": (
+                    (0.367322, 0.860646, -0.227968),
+                    (0.280085, 0.672501, 0.047413),
+                    (-0.011820, 0.042940, 0.968881),
+                ),
+                "tritanopia": (
+                    (1.255528, -0.076749, -0.178779),
+                    (-0.078411, 0.930809, 0.147602),
+                    (0.004733, 0.691367, 0.303900),
+                ),
+            }
+
+            def lin_to_srgb(v):
+                v = max(0.0, min(1.0, v))
+                return round((12.92 * v if v <= 0.0031308 else 1.055 * (v ** (1.0 / 2.4)) - 0.055) * 255.0)
+
+            def sim_cvd(rgb, mat):
+                r, g, b = srgb_to_linear(rgb[0]), srgb_to_linear(rgb[1]), srgb_to_linear(rgb[2])
+                return (
+                    lin_to_srgb(mat[0][0] * r + mat[0][1] * g + mat[0][2] * b),
+                    lin_to_srgb(mat[1][0] * r + mat[1][1] * g + mat[1][2] * b),
+                    lin_to_srgb(mat[2][0] * r + mat[2][1] * g + mat[2][2] * b),
+                )
+
+            def to_oklab(rgb):
+                r, g, b = srgb_to_linear(rgb[0]), srgb_to_linear(rgb[1]), srgb_to_linear(rgb[2])
+                lv = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
+                mv = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
+                sv = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
+                l_ = math.copysign(abs(lv) ** (1.0 / 3.0), lv)
+                m_ = math.copysign(abs(mv) ** (1.0 / 3.0), mv)
+                s_ = math.copysign(abs(sv) ** (1.0 / 3.0), sv)
+                return (
+                    0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
+                    1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
+                    0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_,
+                )
+
+            acc_toks = ("accent.lime", "accent.red", "accent.cyan", "accent.gold")
+            acc_cols = {t: parse_hex(merged.get(t)) for t in acc_toks}
+            for kind, mat in cvd_mats.items():
+                for i in range(len(acc_toks)):
+                    for j in range(i + 1, len(acc_toks)):
+                        c1, c2 = acc_cols[acc_toks[i]], acc_cols[acc_toks[j]]
+                        if c1 is None or c2 is None:
+                            continue
+                        o1 = to_oklab(sim_cvd(c1[:3], mat))
+                        o2 = to_oklab(sim_cvd(c2[:3], mat))
+                        de = math.sqrt(sum((a - b) ** 2 for a, b in zip(o1, o2)))
+                        if de < 0.095:
+                            print(f"{rel}: {kind} OKLab dE {acc_toks[i]} vs {acc_toks[j]} = {de:.3f} (min 0.095)")
+                            problems += 1
     return problems
 
 

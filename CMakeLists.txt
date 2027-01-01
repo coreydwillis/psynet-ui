@@ -54,7 +54,7 @@ else()
 endif()
 
 # The core has no graphics, window or game code. See docs/architecture.md
-set(core_headers chat_console draw_list font hints host_interface hosting_options hud_controller hud_layout input
+set(core_headers accessibility chat_console draw_list font hints host_interface hosting_options hud_controller hud_layout input
     layout manifest mode_hud_types overlay_mouse pad_input quick_menu radial_wheel rules_viewer screen_keyboard
     session_files strings theme theme_settings triangle_recorder ui_scale untrusted version)
 list(TRANSFORM core_headers PREPEND include/psynet_ui/ OUTPUT_VARIABLE core_header_files)
@@ -98,6 +98,7 @@ add_library(psynet_ui_core STATIC
     ${core_header_files}
     ${bundled_font_source}
     ${embedded_strings_cpp}
+    src/core/accessibility.cpp
     src/core/chat_console.cpp
     src/core/draw_list.cpp
     src/core/font.cpp
@@ -196,6 +197,7 @@ endif()
 if (PSYNET_UI_BUILD_TESTS)
     enable_testing()
     set(tests
+        test_accessibility
         test_chat_and_hud
         test_font
         test_host_interface
@@ -232,7 +234,7 @@ if (PSYNET_UI_BUILD_TESTS)
         add_test(NAME ${name} COMMAND ${name})
     endforeach()
     target_compile_definitions(test_version PRIVATE PSYNET_UI_CMAKE_VERSION="${PROJECT_VERSION}")
-    foreach (name IN ITEMS test_chat_and_hud test_font test_hosting_options test_layout_and_draw_list test_manifest test_quick_menu_and_rules test_radial_wheel_and_single_player test_session_files test_strings test_theme test_theme_settings)
+    foreach (name IN ITEMS test_accessibility test_chat_and_hud test_font test_hosting_options test_layout_and_draw_list test_manifest test_quick_menu_and_rules test_radial_wheel_and_single_player test_session_files test_strings test_theme test_theme_settings)
         target_compile_definitions(${name} PRIVATE PSYNET_UI_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     endforeach()
     foreach (name IN ITEMS test_clipboard test_system_clipboard)

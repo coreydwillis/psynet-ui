@@ -6,7 +6,8 @@ Every color, font preference, spacing value and animation duration in `psynet-ui
 
 - Schema: [`schemas/theme.schema.json`](../schemas/theme.schema.json) (`schemaVersion: 1`, JSON Schema Draft 2020-12)
 - Built-in default: [`themes/default.theme.json`](../themes/default.theme.json) (mirrored in `src/core/theme_defaults.cpp`)
-- High-contrast preset: [`themes/high-contrast.theme.json`](../themes/high-contrast.theme.json)
+- High-contrast preset: [`themes/high-contrast.theme.json`](../themes/high-contrast.theme.json) (solid opaque surfaces, 7:1+ text/accent AAA contrast, thicker borders, and reduced motion)
+- Colorblind-safe preset: [`themes/colorblind-safe.theme.json`](../themes/colorblind-safe.theme.json) (accents verified with Machado 2009 simulation and OKLab distance)
 - Game theme example: [`examples/themes/skyline-sample.theme.json`](../examples/themes/skyline-sample.theme.json)
 - Player override example: [`examples/themes/player-override.theme.json`](../examples/themes/player-override.theme.json)
 
@@ -39,9 +40,9 @@ Colors use `#RRGGBB` or `#RRGGBBAA` uppercase or lowercase hex strings.
 
 Non-color sections:
 
-- **`typography`**: `fonts` (1 to 8 fallback family names), `base_size` (10 to 28), `line_height` (1.1 to 2.2), `weight_regular` (100 to 900), `weight_bold` (100 to 900), `scale` (0.75 to 2.0), `uppercase_labels` (boolean, default `false`; applies UTF-8-aware uppercasing to titles, tabs, section headers, pills, and message tags so catalogs stay natural case)
+- **`typography`**: `fonts` (1 to 8 fallback family names), `base_size` (10 to 28), `line_height` (1.1 to 2.2), `weight_regular` (100 to 900), `weight_bold` (100 to 900), `scale` (0.75 to 2.0), `uppercase_labels` (boolean, default `false`; applies UTF-8-aware uppercasing to titles, tabs, section headers, pills, and message tags so catalogs stay natural case), `bold_text` (boolean, default `false`; requests bold rendering across overlay text runs)
 - **`shape`**: `spacing` (2 to 24), `padding` (4 to 32), `corner_radius` (0 to 24), `border_width` (1 to 6), `accent_bar_width` (0 to 12)
-- **`motion`**: `modal_enter_ms` (0 to 1000), `toast_enter_ms` (0 to 1000), `toast_exit_ms` (0 to 5000), `pulse_period_ms` (0 to 10000). Setting durations to `0` disables animations for reduced motion.
+- **`motion`**: `modal_enter_ms` (0 to 1000), `toast_enter_ms` (0 to 1000), `toast_exit_ms` (0 to 5000), `pulse_period_ms` (`0`, or `334` to `10000`; values in `(0, 334)` are rejected to keep flashing at or below 3 Hz). Setting durations to `0` disables animations for reduced motion.
 
 ## Contrast Validation (WCAG 2.1)
 
@@ -50,22 +51,25 @@ Because overlay panels are translucent over arbitrary game frames, `validate_the
 - Text, accent, status, message and `text.on_accent` pairs require at least **4.5:1**.
 - `border.default`, `border.focus` and `selection.indicator` require at least **3.0:1**.
 
+The high-contrast preset is additionally validated by `validate_high_contrast_theme()` for opaque surfaces (`alpha == 255`), **7.0:1** AAA text/accent contrast, **4.5:1** border/focus contrast, `border_width >= 2.0`, and zero-duration motion.
+
 The shipped default theme fixes two regressions found in Brain Tumbler's original hard-coded overlays:
 
 - Alert red message text improved from ~3.4:1 over white (`#FF6161` on translucent dark card) to **6.83:1** (`#FF8A8AFF`).
 - Card border improved from ~2.1:1 against its card (`#364862`) to **4.61:1** (`#6F8EB8FF`).
 
-All shipped themes (`default`, `high-contrast`) and the `skyline-sample` example pass contrast validation in both C++ tests (`test_theme`) and `tools/check_repository.py`.
+All shipped themes (`default`, `high-contrast`, `colorblind-safe`) and the `skyline-sample` example pass contrast validation in both C++ tests (`test_theme`) and `tools/check_repository.py`.
 
 ## In-Game Theme Settings
 
 `ThemeSettingsController` (`include/psynet_ui/theme_settings.h`, `src/core/theme_settings.cpp`) provides the headless settings page and live side-by-side preview (`ThemePreviewOverlayState`) for players on keyboard, mouse, or controller:
 
-- **Presets (`Theme` tab):** Game theme (`"game"`), Built-in default (`"default"`), High contrast (`"high_contrast"`), and any `extra_presets` shipped by the game.
+- **Presets (`Theme` tab):** Game theme (`"game"`), Built-in default (`"default"`), High contrast (`"high_contrast"`), Colorblind safe (`"colorblind_safe"`), and any `extra_presets` shipped by the game.
 - **Colors (`Colors` tab):** Panel background, panel opacity (`0%` to `100%`), card background, primary and secondary text, all four accents (`accent.lime`, `accent.red`, `accent.cyan`, `accent.gold`), and focus border. Each color row opens the color editor with Red/Green/Blue (and Alpha for surfaces) sliders, a hex entry field (`ScreenKeyboard` on controller, keyboard typing and paste on desktop), live WCAG 2.1 contrast ratio, and a one-click **Use nearest passing color** action (`find_nearest_passing_color()`).
-- **Font and size (`Font and size` tab):** Picks from the bundled font, game-shipped fonts, and installed fonts (showing a live sample), UI scale (`50%` to `200%`), independent text size (`10` to `28`), text scale (`0.75` to `2.00`), and uppercase label toggling.
+- **Font and size (`Font and size` tab):** Picks from the bundled font, game-shipped fonts, and installed fonts (showing a live sample), UI scale (`50%` to `200%`), independent text size (`10` to `28`), text scale (`0.75` to `2.00`), uppercase label toggling, and bold text toggling.
+- **Accessibility (`Accessibility` tab):** Configures reduced motion (`System` / `Off` / `On`), bold text, message duration (`5` to `60` seconds), confirmation mode (`Press twice` / `Hold`), and one-handed keyboard presets with live key help lines.
 - **Manage (`Manage` tab):** Exports/imports theme JSON without `typography.fonts` (`export_theme_json()`, `import_theme_json()`, `export_theme_file()`, `import_theme_file()`), resets all settings to the game theme, or resets to the built-in default. Pressing `Extra` (`F` / controller north button) resets a single focused row.
-- **Sparse persistence:** `save_to_host()` stores only the active preset (`psynet.ui.theme.preset`), sparse overrides (`psynet.ui.theme.overrides`, empty when matching the preset), and non-default UI scale (`psynet.ui.scale`, empty at `100%`). When a game updates its shipped theme, `update_game_theme()` reapplies the player's sparse diff so updated tokens still arrive.
+- **Sparse persistence:** `save_to_host()` stores only the active preset (`psynet.ui.theme.preset`), sparse overrides (`psynet.ui.theme.overrides`, empty when matching the preset), non-default UI scale (`psynet.ui.scale`, empty at `100%`), and non-default accessibility keys (`psynet.ui.a11y.*`). When a game updates its shipped theme, `update_game_theme()` reapplies the player's sparse diff so updated tokens still arrive.
 - **Safe recovery:** Any applied color or imported theme that makes `is_theme_unreadable()` true arms a 15-second revert countdown (`ConfirmRevert`) that requires releasing the confirm button before accepting. Players can also recover without seeing the menu by holding `Shift+F2` (or `LB+RB+L3+R3` / `LB+RB+Back` on controller) for 2 seconds at startup (`StartupThemeResetTracker`), or by deleting `psynet-theme-override.json`.
 
 ## Shared Ownership and Next Steps
@@ -73,8 +77,10 @@ All shipped themes (`default`, `high-contrast`) and the `skyline-sample` example
 - Coordinating final token names and ownership with [Psylaunch#31](https://github.com/coreydwillis/Psylaunch/issues/31).
 - Bundled SIL OFL font rendering (`Liberation Mono 2.1.5` via `stb_truetype`) and shared UTF-8 line breaking are documented in [Fonts and UTF-8 Text](fonts.md) ([#6](https://github.com/coreydwillis/psynet-ui/issues/6)).
 - In-game theme settings UI, live contrast feedback, 15-second unreadable-theme revert, and recovery controls landed in [#14](https://github.com/coreydwillis/psynet-ui/issues/14).
+- Accessibility presets, reduced motion, 3 Hz flash cap, message duration, hold-to-confirm, screen-reader announcements, and one-handed presets landed in [#17](https://github.com/coreydwillis/psynet-ui/issues/17).
 
 ## Related Articles
 
+- [Accessibility](accessibility.md)
 - [Architecture](architecture.md)
 - [Fonts and UTF-8 Text](fonts.md)

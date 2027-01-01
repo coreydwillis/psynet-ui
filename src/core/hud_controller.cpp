@@ -41,6 +41,67 @@ void HudController::handle_input(const InputFrame& frame, bool suppress_toggle, 
     }
 }
 
+void HudController::set_message_duration_sec(float sec) noexcept {
+    message_duration_sec_ = std::isfinite(sec) ? std::clamp(sec, 3.0f, 120.0f) : 10.0f;
+    custom_message_duration_ = true;
+}
+
+void HudController::record_recent_message(const HudToast& toast, float time_sec) {
+    const std::string clean = sanitize_untrusted_message(toast.text);
+    if (clean.empty()) return;
+    RecentMessageEntry entry;
+    entry.toast = toast;
+    entry.toast.text = clean;
+    entry.toast.sender = sanitize_player_name(toast.sender);
+    entry.toast.duration_sec =
+        std::isfinite(toast.duration_sec) ? std::max(0.1f, toast.duration_sec) : message_duration_sec_;
+    entry.toast.age_sec = 0.0f;
+    entry.created_sec = std::isfinite(time_sec) ? time_sec : 0.0f;
+    recent_messages_.push_back(std::move(entry));
+    while (recent_messages_.size() > kMaxRecentMessages) {
+        recent_messages_.pop_front();
+    }
+    if (announcer_ != nullptr) {
+        const AnnouncementPriority prio =
+            (toast.kind == MessageKind::Alert) ? AnnouncementPriority::Assertive : AnnouncementPriority::Polite;
+        announcer_->push(AnnouncementKind::Message, prio,
+                         describe_toast_plain_text(recent_messages_.back().toast, &effective_strings()));
+    }
+}
+
+QuickMenuOverlayState HudController::build_recent_messages_page(int selected_index, const InputBindings& bindings,
+                                                                InputDevice device, GamepadStyle style) const {
+    const StringCatalog& tr = effective_strings();
+    QuickMenuOverlayState qm;
+    qm.open = true;
+    qm.steady = true;
+    qm.show_row_numbers = false;
+    qm.title = tr.get(str_id::kA11yRecentTitle);
+    qm.subtitle = tr.get(str_id::kA11yRecentSubtitle);
+    qm.footer_hint = format_hint_template(tr.get(str_id::kQmenuFooterSub), device, style, bindings);
+    if (recent_messages_.empty()) {
+        MenuRow empty;
+        empty.id = "recent_empty";
+        empty.label = tr.get(str_id::kA11yRecentEmpty);
+        empty.tone = MenuRowTone::Neutral;
+        qm.rows.push_back(std::move(empty));
+        qm.selected_index = 0;
+        return qm;
+    }
+    for (std::size_t i = recent_messages_.size(); i > 0u; --i) {
+        const RecentMessageEntry& entry = recent_messages_[i - 1u];
+        MenuRow row;
+        row.id = "recent_" + std::to_string(recent_messages_.size() - i);
+        row.label = format_hud_message(entry.toast, tr, false);
+        row.tone = (entry.toast.kind == MessageKind::Alert) ? MenuRowTone::Danger
+                   : (entry.toast.kind == MessageKind::Success) ? MenuRowTone::Positive
+                                                                : MenuRowTone::Neutral;
+        qm.rows.push_back(std::move(row));
+    }
+    qm.selected_index = std::clamp(selected_index, 0, static_cast<int>(qm.rows.size()) - 1);
+    return qm;
+}
+
 void HudController::push_toast(const HudToast& toast, float time_sec) {
     const std::string clean = sanitize_untrusted_message(toast.text);
     if (clean.empty()) return;
@@ -48,9 +109,12 @@ void HudController::push_toast(const HudToast& toast, float time_sec) {
     st.toast = toast;
     st.toast.text = clean;
     st.toast.sender = sanitize_player_name(toast.sender);
-    st.toast.duration_sec = std::isfinite(toast.duration_sec) ? std::max(0.1f, toast.duration_sec) : 10.0f;
+    st.toast.duration_sec = custom_message_duration_
+                                ? message_duration_sec_
+                                : (std::isfinite(toast.duration_sec) ? std::max(0.1f, toast.duration_sec) : 10.0f);
     st.toast.age_sec = 0.0f;
     st.created_sec = std::isfinite(time_sec) ? time_sec : 0.0f;
+    record_recent_message(st.toast, st.created_sec);
     local_toasts_.push_back(std::move(st));
     while (local_toasts_.size() > kMaxMessages) {
         local_toasts_.pop_front();
@@ -71,7 +135,9 @@ bool HudController::push_player_toast(const std::string& sender_id, const std::s
     toast.sender = sanitize_player_name(sender_name);
     if (toast.sender.empty()) toast.sender = effective_strings().get(str_id::kChatSenderDefault);
     toast.kind = (kind == MessageKind::Whisper) ? MessageKind::Whisper : MessageKind::Chat;
-    toast.duration_sec = std::isfinite(duration_sec) ? std::max(0.1f, duration_sec) : 10.0f;
+    toast.duration_sec = custom_message_duration_
+                             ? message_duration_sec_
+                             : (std::isfinite(duration_sec) ? std::max(0.1f, duration_sec) : 10.0f);
     push_toast(toast, time_sec);
     return true;
 }
@@ -80,7 +146,8 @@ void HudController::prune_expired(float current_time_sec) {
     const float now = std::isfinite(current_time_sec) ? current_time_sec : 0.0f;
     while (!local_toasts_.empty()) {
         const StoredToast& front = local_toasts_.front();
-        if (now - front.created_sec >= front.toast.duration_sec) {
+        const float eff_dur = custom_message_duration_ ? message_duration_sec_ : front.toast.duration_sec;
+        if (now - front.created_sec >= eff_dur) {
             local_toasts_.pop_front();
         } else {
             break;
@@ -89,7 +156,8 @@ void HudController::prune_expired(float current_time_sec) {
     std::vector<StoredToast> kept;
     kept.reserve(local_toasts_.size());
     for (StoredToast& st : local_toasts_) {
-        if (now - st.created_sec < st.toast.duration_sec) kept.push_back(std::move(st));
+        const float eff_dur = custom_message_duration_ ? message_duration_sec_ : st.toast.duration_sec;
+        if (now - st.created_sec < eff_dur) kept.push_back(std::move(st));
     }
     local_toasts_.assign(kept.begin(), kept.end());
 }
@@ -189,18 +257,32 @@ OverlayFrameState HudController::build_frame(const OverlayHostSnapshot& snapshot
         std::vector<HudToast> merged;
         merged.reserve(snapshot.hud.toasts.size() + local_toasts_.size() + max_toast_count);
         for (const HudToast& t : snapshot.hud.toasts) {
-            const float dur = t.duration_sec > 0.01f ? t.duration_sec : 10.0f;
-            if (t.age_sec < dur) merged.push_back(t);
+            const float dur = custom_message_duration_ ? message_duration_sec_
+                                                       : (t.duration_sec > 0.01f ? t.duration_sec : 10.0f);
+            if (t.age_sec < dur) {
+                HudToast copy = t;
+                copy.duration_sec = dur;
+                merged.push_back(std::move(copy));
+            }
         }
         if (chat != nullptr) {
             const std::vector<HudToast> chat_toasts = chat->active_toasts(frame.time_sec, max_toast_count);
-            for (const HudToast& t : chat_toasts) merged.push_back(t);
+            for (const HudToast& t : chat_toasts) {
+                const float dur = custom_message_duration_ ? message_duration_sec_ : t.duration_sec;
+                if (t.age_sec < dur) {
+                    HudToast copy = t;
+                    copy.duration_sec = dur;
+                    merged.push_back(std::move(copy));
+                }
+            }
         }
         for (const StoredToast& st : local_toasts_) {
             const float age = std::max(0.0f, frame.time_sec - st.created_sec);
-            if (age < st.toast.duration_sec) {
+            const float dur = custom_message_duration_ ? message_duration_sec_ : st.toast.duration_sec;
+            if (age < dur) {
                 HudToast copy = st.toast;
                 copy.age_sec = age;
+                copy.duration_sec = dur;
                 merged.push_back(std::move(copy));
             }
         }

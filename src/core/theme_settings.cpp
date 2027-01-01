@@ -17,11 +17,13 @@ namespace {
 constexpr const char* kPresetGameId = "game";
 constexpr const char* kPresetDefaultId = "default";
 constexpr const char* kPresetHighContrastId = "high_contrast";
+constexpr const char* kPresetColorblindId = "colorblind_safe";
 constexpr const char* kPresetRowPrefix = "preset:";
 
 constexpr const char* kTabTheme = "theme";
 constexpr const char* kTabColors = "colors";
 constexpr const char* kTabFontSize = "font_size";
+constexpr const char* kTabAccessibility = "accessibility";
 constexpr const char* kTabManage = "manage";
 
 constexpr const char* kRowSurfacePanel = "color.surface_panel";
@@ -40,6 +42,13 @@ constexpr const char* kRowUiScale = "ui_scale";
 constexpr const char* kRowTextSize = "text_size";
 constexpr const char* kRowTextScale = "text_scale";
 constexpr const char* kRowUppercase = "uppercase_labels";
+constexpr const char* kRowBoldText = "bold_text";
+
+constexpr const char* kRowA11yReducedMotion = "a11y.reduced_motion";
+constexpr const char* kRowA11yBoldText = "a11y.bold_text";
+constexpr const char* kRowA11yMessageDuration = "a11y.message_duration";
+constexpr const char* kRowA11yConfirmMode = "a11y.confirm_mode";
+constexpr const char* kRowA11yOneHanded = "a11y.one_handed";
 
 constexpr const char* kRowExportTheme = "export_theme";
 constexpr const char* kRowImportTheme = "import_theme";
@@ -216,6 +225,14 @@ float pair_worst_contrast(Color candidate, Color paired, bool editing_fg) {
     return worst_case_contrast(fg, bg);
 }
 
+int find_duration_index(int seconds) {
+    const int valid = valid_message_duration_sec(seconds);
+    for (std::size_t i = 0u; i < kMessageDurationChoiceCount; ++i) {
+        if (kMessageDurationChoices[i] == valid) return static_cast<int>(i);
+    }
+    return 1;
+}
+
 int find_scale_index(int percent) {
     const int valid = valid_ui_scale(percent);
     for (std::size_t i = 0u; i < kUiScaleChoiceCount; ++i) {
@@ -285,6 +302,17 @@ void ThemeSettingsController::set_strings(const StringCatalog* strings) {
     if (!font_options_.empty()) rebuild_font_options();
 }
 
+void ThemeSettingsController::set_accessibility(const AccessibilitySettings& settings) {
+    accessibility_ = settings;
+    accessibility_.message_duration_sec = valid_message_duration_sec(settings.message_duration_sec);
+    accessibility_.text_scale = std::isfinite(settings.text_scale) ? std::clamp(settings.text_scale, 0.75f, 2.0f) : 1.0f;
+    current_theme_.typography.bold_text = accessibility_.bold_text;
+}
+
+InputBindings ThemeSettingsController::effective_bindings() const {
+    return make_one_handed_bindings(accessibility_.one_handed);
+}
+
 void ThemeSettingsController::configure(const ThemeSettingsConfig& config) {
     config_ = config;
     if (!std::isfinite(config_.revert_timeout_sec) || config_.revert_timeout_sec <= 0.0f) {
@@ -307,6 +335,8 @@ void ThemeSettingsController::configure(const ThemeSettingsConfig& config) {
     editor_row_id_.clear();
     hex_buffer_.clear();
     notice_text_.clear();
+    last_announced_focus_.clear();
+    last_announced_notice_.clear();
     sync_main_selection();
 }
 
@@ -343,6 +373,7 @@ void ThemeSettingsController::set_open(bool open) {
         confirm_choice_ = 0;
         mouse_slider_accum_ = 0.0f;
         hex_buffer_.clear();
+        last_announced_focus_.clear();
         keyboard_.reset();
         input_processor_.reset();
         return;
@@ -402,6 +433,39 @@ void ThemeSettingsController::load_from_host(const HostServices& services) {
     } else {
         ui_scale_percent_ = kUiScaleDefault;
     }
+    std::string a11y_val;
+    if (read_host_setting(services, kSettingA11yReducedMotion, a11y_val)) {
+        if (a11y_val == "on") accessibility_.reduced_motion = ReducedMotionChoice::On;
+        else if (a11y_val == "off") accessibility_.reduced_motion = ReducedMotionChoice::Off;
+        else accessibility_.reduced_motion = ReducedMotionChoice::System;
+    } else {
+        accessibility_.reduced_motion = ReducedMotionChoice::System;
+    }
+    if (read_host_setting(services, kSettingA11yBoldText, a11y_val) && !a11y_val.empty()) {
+        accessibility_.bold_text = (a11y_val == "true");
+        current_theme_.typography.bold_text = accessibility_.bold_text;
+    } else {
+        accessibility_.bold_text = current_theme_.typography.bold_text;
+    }
+    if (read_host_setting(services, kSettingA11yMessageDuration, a11y_val) && !a11y_val.empty()) {
+        int parsed = kDefaultMessageDurationSec;
+        accessibility_.message_duration_sec =
+            parse_strict_int(a11y_val, parsed) ? valid_message_duration_sec(parsed) : kDefaultMessageDurationSec;
+    } else {
+        accessibility_.message_duration_sec = kDefaultMessageDurationSec;
+    }
+    if (read_host_setting(services, kSettingA11yConfirmMode, a11y_val)) {
+        accessibility_.confirm_mode = (a11y_val == "hold") ? ConfirmMode::Hold : ConfirmMode::PressTwice;
+    } else {
+        accessibility_.confirm_mode = ConfirmMode::PressTwice;
+    }
+    if (read_host_setting(services, kSettingA11yOneHanded, a11y_val)) {
+        if (a11y_val == "left") accessibility_.one_handed = OneHandedPreset::LeftHandKeyboard;
+        else if (a11y_val == "right") accessibility_.one_handed = OneHandedPreset::RightHandKeyboard;
+        else accessibility_.one_handed = OneHandedPreset::Standard;
+    } else {
+        accessibility_.one_handed = OneHandedPreset::Standard;
+    }
     sync_main_selection();
 }
 
@@ -418,8 +482,22 @@ bool ThemeSettingsController::save_to_host(const HostServices& services) {
 
     const bool ok_preset = services.save_setting(kSettingThemePreset, active_preset_id_.c_str(), services.user_data);
     const bool ok_ov = services.save_setting(kSettingThemeOverrides, overrides.c_str(), services.user_data);
+    const char* rm_str = accessibility_.reduced_motion == ReducedMotionChoice::On ? "on"
+                         : (accessibility_.reduced_motion == ReducedMotionChoice::Off ? "off" : "");
+    const char* bold_str = accessibility_.bold_text ? "true" : "";
+    const std::string dur_str = accessibility_.message_duration_sec == kDefaultMessageDurationSec
+                                    ? std::string()
+                                    : std::to_string(accessibility_.message_duration_sec);
+    const char* confirm_str = accessibility_.confirm_mode == ConfirmMode::Hold ? "hold" : "";
+    const char* hand_str = accessibility_.one_handed == OneHandedPreset::LeftHandKeyboard ? "left"
+                           : (accessibility_.one_handed == OneHandedPreset::RightHandKeyboard ? "right" : "");
     const bool ok_scale = services.save_setting(kSettingUiScale, scale_str.c_str(), services.user_data);
-    const bool ok = ok_preset && ok_ov && ok_scale;
+    const bool ok_rm = services.save_setting(kSettingA11yReducedMotion, rm_str, services.user_data);
+    const bool ok_bold = services.save_setting(kSettingA11yBoldText, bold_str, services.user_data);
+    const bool ok_dur = services.save_setting(kSettingA11yMessageDuration, dur_str.c_str(), services.user_data);
+    const bool ok_cfm = services.save_setting(kSettingA11yConfirmMode, confirm_str, services.user_data);
+    const bool ok_hand = services.save_setting(kSettingA11yOneHanded, hand_str, services.user_data);
+    const bool ok = ok_preset && ok_ov && ok_scale && ok_rm && ok_bold && ok_dur && ok_cfm && ok_hand;
     if (!ok) notice_text_ = tr.get(str_id::kActionStatusFailed);
     return ok;
 }
@@ -468,6 +546,33 @@ bool ThemeSettingsController::reset_one_setting(const std::string& row_id, const
             current_theme_.typography.uppercase_labels = base.typography.uppercase_labels;
             changed = true;
         }
+    } else if (row_id == kRowBoldText || row_id == kRowA11yBoldText) {
+        if (current_theme_.typography.bold_text != base.typography.bold_text ||
+            accessibility_.bold_text != base.typography.bold_text) {
+            current_theme_.typography.bold_text = base.typography.bold_text;
+            accessibility_.bold_text = base.typography.bold_text;
+            changed = true;
+        }
+    } else if (row_id == kRowA11yReducedMotion) {
+        if (accessibility_.reduced_motion != ReducedMotionChoice::System) {
+            accessibility_.reduced_motion = ReducedMotionChoice::System;
+            changed = true;
+        }
+    } else if (row_id == kRowA11yMessageDuration) {
+        if (accessibility_.message_duration_sec != kDefaultMessageDurationSec) {
+            accessibility_.message_duration_sec = kDefaultMessageDurationSec;
+            changed = true;
+        }
+    } else if (row_id == kRowA11yConfirmMode) {
+        if (accessibility_.confirm_mode != ConfirmMode::PressTwice) {
+            accessibility_.confirm_mode = ConfirmMode::PressTwice;
+            changed = true;
+        }
+    } else if (row_id == kRowA11yOneHanded) {
+        if (accessibility_.one_handed != OneHandedPreset::Standard) {
+            accessibility_.one_handed = OneHandedPreset::Standard;
+            changed = true;
+        }
     } else {
         return false;
     }
@@ -484,6 +589,12 @@ bool ThemeSettingsController::reset_all_to_game(const HostServices& services) {
     active_preset_id_ = kPresetGameId;
     current_theme_ = base_theme();
     ui_scale_percent_ = kUiScaleDefault;
+    accessibility_.reduced_motion = ReducedMotionChoice::System;
+    accessibility_.bold_text = current_theme_.typography.bold_text;
+    accessibility_.text_scale = 1.0f;
+    accessibility_.message_duration_sec = kDefaultMessageDurationSec;
+    accessibility_.confirm_mode = ConfirmMode::PressTwice;
+    accessibility_.one_handed = OneHandedPreset::Standard;
     view_ = ThemeSettingsView::Main;
     revert_preset_id_.clear();
     revert_remaining_sec_ = 0.0f;
@@ -499,6 +610,12 @@ bool ThemeSettingsController::reset_all_to_default(const HostServices& services)
     active_preset_id_ = kPresetDefaultId;
     current_theme_ = base_theme();
     ui_scale_percent_ = kUiScaleDefault;
+    accessibility_.reduced_motion = ReducedMotionChoice::System;
+    accessibility_.bold_text = current_theme_.typography.bold_text;
+    accessibility_.text_scale = 1.0f;
+    accessibility_.message_duration_sec = kDefaultMessageDurationSec;
+    accessibility_.confirm_mode = ConfirmMode::PressTwice;
+    accessibility_.one_handed = OneHandedPreset::Standard;
     view_ = ThemeSettingsView::Main;
     revert_preset_id_.clear();
     revert_remaining_sec_ = 0.0f;
@@ -514,6 +631,12 @@ bool ThemeSettingsController::reset_all_to_safe_default(const HostServices& serv
     active_preset_id_ = kPresetDefaultId;
     current_theme_ = base_theme();
     ui_scale_percent_ = kUiScaleDefault;
+    accessibility_.reduced_motion = ReducedMotionChoice::System;
+    accessibility_.bold_text = current_theme_.typography.bold_text;
+    accessibility_.text_scale = 1.0f;
+    accessibility_.message_duration_sec = kDefaultMessageDurationSec;
+    accessibility_.confirm_mode = ConfirmMode::PressTwice;
+    accessibility_.one_handed = OneHandedPreset::Standard;
     view_ = ThemeSettingsView::Main;
     revert_preset_id_.clear();
     revert_remaining_sec_ = 0.0f;
@@ -596,6 +719,7 @@ ThemeSettingsStepResult ThemeSettingsController::handle_input(const InputFrame& 
     res.hide_input_from_game = open_ && proc.hide_input_from_game;
     if (res.notice.empty()) res.notice = notice_text_;
 
+    emit_announcements(bindings);
     prev_keys_ = frame.keys;
     prev_pad_ = combined_pad;
     return res;
@@ -665,7 +789,7 @@ OverlayFrameState ThemeSettingsController::build_frame(int screen_w, int screen_
                 MenuRow line;
                 line.id = "kb" + std::to_string(i);
                 line.label = kb_lines[i];
-                line.disabled = true;
+                line.tone = MenuRowTone::Neutral;
                 qm.rows.push_back(std::move(line));
             }
         }
@@ -730,6 +854,10 @@ OverlayFrameState ThemeSettingsController::build_frame(int screen_w, int screen_
         tp.revert_banner = tr.format(str_id::kTsetConfirmBanner, {{"seconds", std::to_string(secs)}});
     }
 
+    frame.accessibility.reduced_motion = accessibility_.effective_reduced_motion();
+    frame.accessibility.bold_text = accessibility_.bold_text || current_theme_.typography.bold_text;
+    frame.accessibility.text_scale = accessibility_.text_scale;
+    frame.accessibility.high_visibility_focus = (active_preset_id_ == kPresetHighContrastId);
     return frame;
 }
 
@@ -754,6 +882,7 @@ void ThemeSettingsController::rebuild_presets() {
     });
     presets_.push_back(ThemePreset{kPresetDefaultId, tr.get(str_id::kTsetPresetDefault), default_theme()});
     presets_.push_back(ThemePreset{kPresetHighContrastId, tr.get(str_id::kTsetPresetHighContrast), high_contrast_theme()});
+    presets_.push_back(ThemePreset{kPresetColorblindId, tr.get(str_id::kTsetPresetColorblind), colorblind_safe_theme()});
 
     for (const ThemePreset& extra : config_.extra_presets) {
         if (extra.id.empty() || find_preset(extra.id) != nullptr) continue;
@@ -1288,6 +1417,47 @@ bool ThemeSettingsController::step_main_row(const std::string& row_id, int delta
         res.saved = save_to_host(services);
         return true;
     }
+    if (row_id == kRowBoldText || row_id == kRowA11yBoldText) {
+        const bool next = !(accessibility_.bold_text || current_theme_.typography.bold_text);
+        accessibility_.bold_text = next;
+        current_theme_.typography.bold_text = next;
+        res.theme_changed = true;
+        res.saved = save_to_host(services);
+        return true;
+    }
+    if (row_id == kRowA11yReducedMotion) {
+        const int cur = static_cast<int>(accessibility_.reduced_motion);
+        const int next = (cur + delta % 3 + 3) % 3;
+        accessibility_.reduced_motion = static_cast<ReducedMotionChoice>(next);
+        res.theme_changed = true;
+        res.saved = save_to_host(services);
+        return true;
+    }
+    if (row_id == kRowA11yMessageDuration) {
+        const int cur = find_duration_index(accessibility_.message_duration_sec);
+        const int max_idx = static_cast<int>(kMessageDurationChoiceCount) - 1;
+        const int next = std::clamp(cur + delta, 0, max_idx);
+        const int next_sec = kMessageDurationChoices[static_cast<std::size_t>(next)];
+        if (next_sec != accessibility_.message_duration_sec) {
+            accessibility_.message_duration_sec = next_sec;
+            res.saved = save_to_host(services);
+        }
+        return true;
+    }
+    if (row_id == kRowA11yConfirmMode) {
+        accessibility_.confirm_mode = (accessibility_.confirm_mode == ConfirmMode::PressTwice)
+                                          ? ConfirmMode::Hold
+                                          : ConfirmMode::PressTwice;
+        res.saved = save_to_host(services);
+        return true;
+    }
+    if (row_id == kRowA11yOneHanded) {
+        const int cur = static_cast<int>(accessibility_.one_handed);
+        const int next = (cur + delta % 3 + 3) % 3;
+        accessibility_.one_handed = static_cast<OneHandedPreset>(next);
+        res.saved = save_to_host(services);
+        return true;
+    }
     return false;
 }
 
@@ -1414,6 +1584,84 @@ std::vector<MenuTab> ThemeSettingsController::build_main_tabs() const {
             row.group = grp;
             row.value_text = tr.get(current_theme_.typography.uppercase_labels ? str_id::kRulesValueOn
                                                                                : str_id::kRulesValueOff);
+            tab.rows.push_back(std::move(row));
+        }
+        {
+            MenuRow row;
+            row.id = kRowBoldText;
+            row.label = tr.get(str_id::kA11yRowBoldText);
+            row.group = grp;
+            const bool bold_on = accessibility_.bold_text || current_theme_.typography.bold_text;
+            row.value_text = tr.get(bold_on ? str_id::kRulesValueOn : str_id::kRulesValueOff);
+            tab.rows.push_back(std::move(row));
+        }
+        tabs.push_back(std::move(tab));
+    }
+
+    {
+        MenuTab tab;
+        tab.id = kTabAccessibility;
+        tab.label = tr.get(str_id::kTsetTabAccessibility);
+        const std::string grp = tr.get(str_id::kTsetGroupAccessibility);
+        {
+            MenuRow row;
+            row.id = kRowA11yReducedMotion;
+            row.label = tr.get(str_id::kA11yRowReducedMotion);
+            row.group = grp;
+            const char* rm_key = accessibility_.reduced_motion == ReducedMotionChoice::On
+                                     ? str_id::kRulesValueOn
+                                     : (accessibility_.reduced_motion == ReducedMotionChoice::Off
+                                            ? str_id::kRulesValueOff
+                                            : str_id::kA11yMotionSystem);
+            row.value_text = tr.get(rm_key);
+            tab.rows.push_back(std::move(row));
+        }
+        {
+            MenuRow row;
+            row.id = kRowA11yBoldText;
+            row.label = tr.get(str_id::kA11yRowBoldText);
+            row.group = grp;
+            const bool bold_on = accessibility_.bold_text || current_theme_.typography.bold_text;
+            row.value_text = tr.get(bold_on ? str_id::kRulesValueOn : str_id::kRulesValueOff);
+            tab.rows.push_back(std::move(row));
+        }
+        {
+            MenuRow row;
+            row.id = kRowA11yMessageDuration;
+            row.label = tr.get(str_id::kA11yRowMessageDuration);
+            row.group = grp;
+            row.value_text = tr.format(str_id::kA11yDurationSeconds,
+                                       {{"seconds", std::to_string(accessibility_.message_duration_sec)}});
+            tab.rows.push_back(std::move(row));
+        }
+        {
+            MenuRow row;
+            row.id = kRowA11yConfirmMode;
+            row.label = tr.get(str_id::kA11yRowConfirmMode);
+            row.group = grp;
+            row.value_text = tr.get(accessibility_.confirm_mode == ConfirmMode::Hold
+                                        ? str_id::kA11yConfirmHold
+                                        : str_id::kA11yConfirmPressTwice);
+            tab.rows.push_back(std::move(row));
+        }
+        {
+            MenuRow row;
+            row.id = kRowA11yOneHanded;
+            row.label = tr.get(str_id::kA11yRowOneHanded);
+            row.group = grp;
+            const char* hk = accessibility_.one_handed == OneHandedPreset::LeftHandKeyboard
+                                 ? str_id::kA11yHandLeft
+                                 : (accessibility_.one_handed == OneHandedPreset::RightHandKeyboard
+                                        ? str_id::kA11yHandRight
+                                        : str_id::kA11yHandStandard);
+            row.value_text = tr.get(hk);
+            const std::vector<std::string> help =
+                build_one_handed_help_lines(effective_bindings(), device_tracker_.device(),
+                                            device_tracker_.gamepad_style(), &tr);
+            for (std::size_t i = 0u; i < help.size(); ++i) {
+                if (i > 0u) row.description += " | ";
+                row.description += help[i];
+            }
             tab.rows.push_back(std::move(row));
         }
         tabs.push_back(std::move(tab));
@@ -1576,6 +1824,26 @@ std::string ThemeSettingsController::format_overall_contrast_text(bool& out_warn
 std::string ThemeSettingsController::format_hint(const char* key, const InputBindings& bindings) const {
     return format_hint_template(effective_strings().get(key), device_tracker_.device(), device_tracker_.gamepad_style(),
                                 bindings);
+}
+
+void ThemeSettingsController::emit_announcements(const InputBindings& bindings) {
+    if (announcer_ == nullptr || !open_) return;
+    const StringCatalog& tr = effective_strings();
+    const OverlayFrameState frame = build_frame(1280, 720, 0.0f, bindings);
+    const std::string focus = describe_frame_focus_plain_text(frame, &tr);
+    if (!focus.empty() && focus != last_announced_focus_) {
+        last_announced_focus_ = focus;
+        announcer_->push(AnnouncementKind::FocusChanged, AnnouncementPriority::Polite, focus);
+    }
+    if (!notice_text_.empty() && notice_text_ != last_announced_notice_) {
+        last_announced_notice_ = notice_text_;
+        const AnnouncementPriority prio = (view_ == ThemeSettingsView::ConfirmRevert)
+                                              ? AnnouncementPriority::Assertive
+                                              : AnnouncementPriority::Polite;
+        announcer_->push(AnnouncementKind::Notice, prio, notice_text_);
+    } else if (notice_text_.empty()) {
+        last_announced_notice_.clear();
+    }
 }
 
 } // namespace psynet_ui

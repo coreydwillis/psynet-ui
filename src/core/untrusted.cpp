@@ -1011,6 +1011,10 @@ OverlayFrameState sanitize_overlay_frame(const OverlayFrameState& in, const Priv
         tp.editing_hex = redact_labeled_room_codes(tp.editing_hex);
     }
 
+    out.accessibility.text_scale = std::isfinite(in.accessibility.text_scale)
+                                       ? std::clamp(in.accessibility.text_scale, 0.75f, 2.0f)
+                                       : 1.0f;
+
     const std::size_t zone_n = std::min(in.safe_zones.zones.size(), kMaxSafeZones);
     out.safe_zones.zones.clear();
     for (std::size_t i = 0u; i < zone_n; ++i) {

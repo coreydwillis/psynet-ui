@@ -37,6 +37,7 @@ These previews are generated directly from the headless `DrawList` through `Tria
 - Schema: [`schemas/theme.schema.json`](schemas/theme.schema.json)
 - Default preset: [`themes/default.theme.json`](themes/default.theme.json)
 - High-contrast preset: [`themes/high-contrast.theme.json`](themes/high-contrast.theme.json)
+- Colorblind-safe preset: [`themes/colorblind-safe.theme.json`](themes/colorblind-safe.theme.json)
 - Game theme override example: [`examples/themes/skyline-sample.theme.json`](examples/themes/skyline-sample.theme.json)
 - Player override example: [`examples/themes/player-override.theme.json`](examples/themes/player-override.theme.json)
 
@@ -84,7 +85,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [x] [#14](https://github.com/coreydwillis/psynet-ui/issues/14) Theme settings
 - [x] [#15](https://github.com/coreydwillis/psynet-ui/issues/15) Untrusted text and passwords
 - [x] [#16](https://github.com/coreydwillis/psynet-ui/issues/16) Translations
-- [ ] [#17](https://github.com/coreydwillis/psynet-ui/issues/17) Accessibility
+- [x] [#17](https://github.com/coreydwillis/psynet-ui/issues/17) Accessibility
 - [x] [#39](https://github.com/coreydwillis/psynet-ui/issues/39) Single-player UI and radial selection wheel
 
 ### Phase 3: Backends and Parity
@@ -104,6 +105,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 
 ## Related Articles
 
+- [Accessibility](docs/accessibility.md)
 - [Architecture](docs/architecture.md)
 - [C ABI and C++17 Wrapper](docs/c-abi.md)
 - [Chat, Slash Commands, and HUD](docs/chat-and-hud.md)

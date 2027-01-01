@@ -39,7 +39,8 @@ float modal_ease(float open_sec, float duration_ms) {
 
 float pulse_wave(float time_sec, float period_ms) {
     if (period_ms <= 0.0f) return 1.0f;
-    const float phase = (time_sec / (period_ms * 0.001f)) * kTwoPi;
+    const float safe_period = std::max(period_ms, kMinSafePulsePeriodMs);
+    const float phase = (time_sec / (safe_period * 0.001f)) * kTwoPi;
     return 0.65f + 0.35f * std::sin(phase);
 }
 
@@ -207,15 +208,33 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
     const float pad = theme.shape.padding;
     const float gap = theme.shape.spacing;
     const float bw = theme.shape.border_width;
-    const float body_sz = std::max(10.0f, theme.typography.base_size * theme.typography.scale);
+    const bool reduced_motion = state.accessibility.reduced_motion || is_reduced_motion_theme(theme);
+    const bool force_bold = theme.typography.bold_text || state.accessibility.bold_text;
+    const bool focus_ring = state.accessibility.high_visibility_focus || (bw >= 2.0f);
+    const float a11y_text_scale = std::clamp(state.accessibility.text_scale, 0.75f, 2.0f);
+    struct ForceBoldMeasurerCtx {
+        const TextMeasurer* base = nullptr;
+    };
+    auto force_bold_fn = [](const std::string& text, float font_size, bool, void* ud) -> TextMetrics {
+        return static_cast<const ForceBoldMeasurerCtx*>(ud)->base->measure(text, font_size, true);
+    };
+    ForceBoldMeasurerCtx fb_ctx{&measurer};
+    const TextMeasurer eff_measurer = force_bold ? TextMeasurer{force_bold_fn, &fb_ctx} : measurer;
+    auto draw_text_a11y = [&](DrawList& out_list, Rect box, const std::string& text, float font_size, bool bold,
+                              bool shadow, ColorToken token, float alpha_scale, const TextMeasurer&,
+                              const char* role) {
+        draw_clipped_text(out_list, box, text, font_size, bold || force_bold, shadow, token, alpha_scale,
+                          eff_measurer, role);
+    };
+    const float body_sz = std::max(10.0f, theme.typography.base_size * theme.typography.scale * a11y_text_scale);
     const float small_sz = std::max(9.0f, body_sz * 0.84f);
     const float tiny_sz = std::max(8.0f, body_sz * 0.72f);
     const float title_sz = std::max(11.0f, body_sz * 1.12f);
     const float line_h = std::max(body_sz + 2.0f, body_sz * theme.typography.line_height);
     const float small_lh = std::max(small_sz + 2.0f, small_sz * theme.typography.line_height);
     const float title_lh = std::max(title_sz + 2.0f, title_sz * theme.typography.line_height);
-    const float pulse = pulse_wave(state.time_sec, theme.motion.pulse_period_ms);
-    const float modal_t = modal_ease(state.modal_open_sec, theme.motion.modal_enter_ms);
+    const float pulse = reduced_motion ? 1.0f : pulse_wave(state.time_sec, theme.motion.pulse_period_ms);
+    const float modal_t = reduced_motion ? 1.0f : modal_ease(state.modal_open_sec, theme.motion.modal_enter_ms);
 
     ModeHudPanel panel = state.mode_panel;
     int fps = state.fps;
@@ -284,16 +303,16 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
     const bool has_bar = has_mode_card && panel.progress_fraction >= 0.0f;
     const bool has_board = has_mode_card && !panel.scoreboard_lines.empty();
     if (has_mode_card) {
-        float max_tw = text_width(measurer, mode_title, title_sz, true);
-        if (!panel.subtitle.empty()) max_tw = std::max(max_tw, text_width(measurer, panel.subtitle, body_sz));
+        float max_tw = text_width(eff_measurer, mode_title, title_sz, true);
+        if (!panel.subtitle.empty()) max_tw = std::max(max_tw, text_width(eff_measurer, panel.subtitle, body_sz));
         if (!mode_role.empty()) {
-            max_tw = std::max(max_tw, text_width(measurer, mode_role, body_sz, true));
+            max_tw = std::max(max_tw, text_width(eff_measurer, mode_role, body_sz, true));
         }
         if (has_bar) {
-            max_tw = std::max(max_tw, text_width(measurer, panel.progress_label, small_sz, true) + pad * 2.0f);
+            max_tw = std::max(max_tw, text_width(eff_measurer, panel.progress_label, small_sz, true) + pad * 2.0f);
         }
         for (const std::string& line : panel.scoreboard_lines) {
-            max_tw = std::max(max_tw, text_width(measurer, line, small_sz));
+            max_tw = std::max(max_tw, text_width(eff_measurer, line, small_sz));
         }
         const float mc_max_w = std::max(0.0f, std::min(360.0f, vw - kEdgeMargin * 2.0f));
         const float mc_min_w = std::min(196.0f, mc_max_w);
@@ -318,15 +337,15 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         const std::string fps_text =
             apply_text_case(tr.format(str_id::kHudFps, {{"fps", std::to_string(fps)}}), upper);
         const std::string fps_max_text = apply_text_case(tr.format(str_id::kHudFps, {{"fps", "999"}}), upper);
-        const float fps_w = std::min(left_max_w, std::max(text_width(measurer, fps_max_text, small_sz, true),
-                                                          text_width(measurer, fps_text, small_sz, true)) +
+        const float fps_w = std::min(left_max_w, std::max(text_width(eff_measurer, fps_max_text, small_sz, true),
+                                                          text_width(eff_measurer, fps_text, small_sz, true)) +
                                                      pad * 2.0f);
         const float fps_h = small_lh + pad * 0.8f;
         Rect fps_rect = clamp_rect(Rect{cur_x, kEdgeMargin, fps_w, fps_h}, vw, vh);
         if (shift_below_obstacles(fps_rect, state.safe_zones, hud_occupied, vw, vh, gap * 0.75f, true,
                                   vh - kEdgeMargin)) {
             draw_framed_panel(list, fps_rect, theme, ColorToken::BorderDefault, 1.0f, "fps");
-            draw_clipped_text(list,
+            draw_text_a11y(list,
                               Rect{fps_rect.x + pad, fps_rect.y + pad * 0.4f, std::max(0.0f, fps_rect.w - pad * 1.6f),
                                    small_lh},
                               fps_text, small_sz, true, true, ColorToken::TextPrimary, 1.0f, measurer, "fps");
@@ -340,7 +359,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         const float dot_r = std::max(3.0f, small_sz * 0.30f);
         const float dot_space = dot_r * 2.0f + gap;
         const float avail = std::max(60.0f, left_max_w - (cur_x - kEdgeMargin));
-        const float wanted = text_width(measurer, status, small_sz, true) + pad * 2.0f + dot_space;
+        const float wanted = text_width(eff_measurer, status, small_sz, true) + pad * 2.0f + dot_space;
         const float sw = std::min(avail, wanted);
         const float sh = small_lh + pad * 0.8f;
         Rect srect = clamp_rect(Rect{cur_x, kEdgeMargin, sw, sh}, vw, vh);
@@ -364,7 +383,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 list.outline_circle(dot_cx, dot_cy, dot_r, std::max(1.2f, bw), 14, dot_tok, 1.0f, "status");
             }
             const float tx = dot_cx + dot_r + gap * 0.75f;
-            draw_clipped_text(list,
+            draw_text_a11y(list,
                               Rect{tx, srect.y + pad * 0.4f, std::max(0.0f, srect.right() - tx - pad * 0.8f), small_lh},
                               status, small_sz, true, true, dot_tok, 1.0f, measurer, "status");
             hud_occupied.push_back(srect);
@@ -428,15 +447,15 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         const HudToast& toast = toasts[active_toasts[ti]];
         const float dur = toast.duration_sec > 0.01f ? toast.duration_sec : 10.0f;
         const float remaining = dur - toast.age_sec;
-        const float enter_s = theme.motion.toast_enter_ms * 0.001f;
-        const float exit_s = theme.motion.toast_exit_ms * 0.001f;
+        const float enter_s = reduced_motion ? 0.0f : (theme.motion.toast_enter_ms * 0.001f);
+        const float exit_s = reduced_motion ? 0.0f : (theme.motion.toast_exit_ms * 0.001f);
         const float in_t = enter_s > 0.0f ? ease_out_cubic(toast.age_sec / enter_s) : 1.0f;
         const float out_t = exit_s > 0.0f ? std::clamp(remaining / exit_s, 0.0f, 1.0f) : 1.0f;
         const float alpha = std::min(in_t, out_t);
         const float life_frac = std::clamp(remaining / dur, 0.0f, 1.0f);
         const ColorToken tok = message_color_token(toast.kind);
         const std::string toast_text = format_hud_message(toast, tr, upper);
-        const float tw = std::min(left_max_w, text_width(measurer, toast_text, small_sz) + pad * 2.0f + 6.0f);
+        const float tw = std::min(left_max_w, text_width(eff_measurer, toast_text, small_sz) + pad * 2.0f + 6.0f);
         const float th = small_lh + pad * 0.6f;
         if (feed_y + th > toast_max_y) break;
         const float slide = (enter_s > 0.0f ? (1.0f - in_t) * -10.0f : 0.0f);
@@ -449,7 +468,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         list.outline_rect(trect, bw, ColorToken::BorderSubtle, alpha, "toast");
         list.fill_rect(Rect{trect.x, trect.y, std::min(3.0f, trect.w), trect.h}, tok, alpha, "toast");
         list.fill_rect(Rect{trect.x, trect.bottom() - 2.0f, trect.w * life_frac, 2.0f}, tok, 0.72f * alpha, "toast");
-        draw_clipped_text(list,
+        draw_text_a11y(list,
                           Rect{trect.x + pad * 0.85f + 3.0f, trect.y + pad * 0.3f,
                                std::max(0.0f, trect.w - pad * 1.6f - 3.0f), small_lh},
                           toast_text, small_sz, false, true, tok, alpha, measurer, "toast");
@@ -484,17 +503,17 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
 
             const float inner_x = mode_card_rect.x + pad + theme.shape.accent_bar_width * 0.5f;
             const float inner_w = std::max(40.0f, mode_card_rect.right() - inner_x - pad);
-            draw_clipped_text(list, Rect{inner_x, mode_card_rect.y + pad * 0.35f, inner_w, title_lh}, mode_title,
+            draw_text_a11y(list, Rect{inner_x, mode_card_rect.y + pad * 0.35f, inner_w, title_lh}, mode_title,
                               title_sz, true, true, accent, 1.0f, measurer, "mode_card");
 
             float cy = mode_card_rect.y + hdr_h + pad * 0.5f;
             if (!panel.subtitle.empty() && cy + line_h <= mode_card_rect.bottom()) {
-                draw_clipped_text(list, Rect{inner_x, cy, inner_w, line_h}, panel.subtitle, body_sz, false, true,
+                draw_text_a11y(list, Rect{inner_x, cy, inner_w, line_h}, panel.subtitle, body_sz, false, true,
                                   ColorToken::TextPrimary, 1.0f, measurer, "mode_card");
                 cy += line_h;
             }
             if (!mode_role.empty() && cy + line_h <= mode_card_rect.bottom()) {
-                draw_clipped_text(list, Rect{inner_x, cy, inner_w, line_h}, mode_role, body_sz, true, true,
+                draw_text_a11y(list, Rect{inner_x, cy, inner_w, line_h}, mode_role, body_sz, true, true,
                                   accent, 1.0f, measurer, "mode_card");
                 cy += line_h;
             }
@@ -508,7 +527,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 }
                 list.outline_rect(track, bw, ColorToken::BorderDefault, 1.0f, "mode_card");
                 if (!panel.progress_label.empty()) {
-                    const float raw_lw = text_width(measurer, panel.progress_label, small_sz, true);
+                    const float raw_lw = text_width(eff_measurer, panel.progress_label, small_sz, true);
                     const float lbl_w = std::min(track.w - bw * 2.0f - 4.0f, raw_lw + 12.0f);
                     const float pill_x = track.x + std::max(bw + 2.0f, (track.w - lbl_w) * 0.5f);
                     const float pill_h = std::max(0.0f, track.h - bw * 2.0f);
@@ -517,7 +536,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                     const float text_box_w = std::max(0.0f, lbl_w - 8.0f);
                     const float text_x = pill_x + std::max(4.0f, (lbl_w - std::min(raw_lw, text_box_w)) * 0.5f);
                     const float text_y = track.y + (track.h - small_sz * 0.875f) * 0.5f;
-                    draw_clipped_text(list, Rect{text_x, text_y, text_box_w, small_lh},
+                    draw_text_a11y(list, Rect{text_x, text_y, text_box_w, small_lh},
                                       panel.progress_label, small_sz, true, true, ColorToken::TextPrimary, 1.0f,
                                       measurer, "mode_card");
                 }
@@ -539,7 +558,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                     if (idx == 0u) row_tok = ColorToken::AccentGold;
                     else if (is_local) row_tok = accent;
                     else if (idx == 1u || idx == 2u) row_tok = ColorToken::TextSecondary;
-                    draw_clipped_text(list, Rect{inner_x, cy, inner_w, small_lh}, sline, small_sz, is_local, true,
+                    draw_text_a11y(list, Rect{inner_x, cy, inner_w, small_lh}, sline, small_sz, is_local, true,
                                       row_tok, 1.0f, measurer, "mode_card");
                     cy += small_lh;
                 }
@@ -573,14 +592,14 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             list.outline_circle(rcx, rcy, rad * 0.52f, bw, 24, ColorToken::BorderSubtle, 0.7f, "radar");
             list.line(rcx - rad + 2.0f, rcy, rcx + rad - 2.0f, rcy, 1.0f, ColorToken::BorderSubtle, 0.65f, "radar");
             list.line(rcx, rcy - rad + 2.0f, rcx, rcy + rad - 2.0f, 1.0f, ColorToken::BorderSubtle, 0.65f, "radar");
-            draw_clipped_text(list, Rect{rcx - 6.0f, rrect.y + 4.0f, 12.0f, tiny_sz + 2.0f}, "^", tiny_sz, true, true,
+            draw_text_a11y(list, Rect{rcx - 6.0f, rrect.y + 4.0f, 12.0f, tiny_sz + 2.0f}, "^", tiny_sz, true, true,
                               accent, 1.0f, measurer, "radar");
             const std::string range_text =
                 apply_text_case(tr.format(str_id::kHudRadarRange, {{"meters", "24"}}), upper);
             const float range_max_w = std::max(0.0f, r_size * 0.44f - 4.0f);
             const float range_w =
-                std::min(range_max_w, std::max(26.0f, text_width(measurer, range_text, tiny_sz, false) + 4.0f));
-            draw_clipped_text(list, Rect{rrect.right() - range_w - 4.0f, rrect.y + 4.0f, range_w, tiny_sz + 2.0f},
+                std::min(range_max_w, std::max(26.0f, text_width(eff_measurer, range_text, tiny_sz, false) + 4.0f));
+            draw_text_a11y(list, Rect{rrect.right() - range_w - 4.0f, rrect.y + 4.0f, range_w, tiny_sz + 2.0f},
                               range_text, tiny_sz, false, true, ColorToken::TextSecondary, 1.0f, measurer, "radar");
 
             // Local player heading arrow.
@@ -592,7 +611,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                           rcx + (-hx * 0.85f + hy * 0.85f) * lp, rcy + (hy * 0.85f + hx * 0.85f) * lp,
                           ColorToken::AccentLime, 1.0f, "radar");
 
-            const float blip_ellipsis_w = text_width(measurer, "...", tiny_sz, true);
+            const float blip_ellipsis_w = text_width(eff_measurer, "...", tiny_sz, true);
             for (const RadarBlip& blip : panel.radar_blips) {
                 const float bx_rel = std::clamp(blip.rel_x, -1.0f, 1.0f);
                 const float by_rel = std::clamp(blip.rel_y, -1.0f, 1.0f);
@@ -622,7 +641,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 if (!blip.label.empty() && !blip.is_player) {
                     const float lw = std::max(0.0f, rrect.right() - (bx + br + 3.0f) - 4.0f);
                     if (lw >= std::max(tiny_sz * 2.0f, blip_ellipsis_w + 2.0f)) {
-                        draw_clipped_text(list, Rect{bx + br + 3.0f, std::max(rrect.y + 10.0f, by - tiny_sz * 0.5f), lw,
+                        draw_text_a11y(list, Rect{bx + br + 3.0f, std::max(rrect.y + 10.0f, by - tiny_sz * 0.5f), lw,
                                                      tiny_sz + 2.0f},
                                           blip.label, tiny_sz, true, true, btok, 1.0f, measurer, "radar");
                     }
@@ -638,7 +657,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 apply_text_case(panel.radar_footer.empty() ? tr.get(str_id::kHudRadarDefaultFooter)
                                                            : panel.radar_footer,
                                 upper);
-            draw_clipped_text(list,
+            draw_text_a11y(list,
                               Rect{frect.x + pad * 0.6f, frect.y + 3.0f, std::max(0.0f, frect.w - pad * 1.2f), small_lh},
                               foot, small_sz, true, true, accent, 1.0f, measurer, "radar");
         }
@@ -670,7 +689,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         const float a_lh = a_sz * theme.typography.line_height;
         const float ab_max_w = std::max(0.0f, vw - kEdgeMargin * 2.0f);
         const float ab_min_w = std::min(140.0f, ab_max_w);
-        const float aw = std::clamp(text_width(measurer, alert_text, a_sz, true) + pad * 2.8f, ab_min_w, ab_max_w);
+        const float aw = std::clamp(text_width(eff_measurer, alert_text, a_sz, true) + pad * 2.8f, ab_min_w, ab_max_w);
         const float ah = a_lh + pad * 1.0f;
         const float ax = std::max(kEdgeMargin, (vw - aw) * 0.5f);
         float ay = std::max(18.0f, vh * 0.085f);
@@ -736,7 +755,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             hud_occupied.push_back(arect);
             draw_framed_panel(list, arect, theme, accent, 1.0f, "alert_banner");
             list.fill_rect(Rect{arect.x, arect.y, arect.w, 2.5f}, accent, pulse, "alert_banner");
-            draw_clipped_text(list, Rect{arect.x + pad * 1.2f, arect.y + pad * 0.5f,
+            draw_text_a11y(list, Rect{arect.x + pad * 1.2f, arect.y + pad * 0.5f,
                                          std::max(0.0f, arect.w - pad * 2.4f), a_lh},
                               alert_text, a_sz, true, true, accent, 1.0f, measurer, "alert_banner");
         }
@@ -748,12 +767,12 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         !panel.hotkey_strip.empty()) {
         const float max_strip_w = std::max(80.0f, vw - br_reserved - kEdgeMargin - gap);
         auto fits = [&](const std::string& candidate) -> bool {
-            return text_width(measurer, candidate, small_sz, false) + pad * 2.0f <= max_strip_w;
+            return text_width(eff_measurer, candidate, small_sz, false) + pad * 2.0f <= max_strip_w;
         };
         std::string strip = fit_hotkeys(panel.hotkey_strip, fits);
         if (!fits(strip)) strip = fit_text_utf8(strip, std::max(40.0f, max_strip_w - pad * 2.0f), small_sz, false, measurer);
         if (!strip.empty()) {
-            const float hw = std::min(max_strip_w, text_width(measurer, strip, small_sz, false) + pad * 2.0f);
+            const float hw = std::min(max_strip_w, text_width(eff_measurer, strip, small_sz, false) + pad * 2.0f);
             const float hh = small_lh + pad * 0.8f;
             const Rect hrect = clamp_rect(Rect{kEdgeMargin, vh - hh - kEdgeMargin, hw, hh}, vw, vh);
             bool blocked_by_custom_zone = false;
@@ -767,7 +786,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 hud_occupied.push_back(hrect);
                 list.fill_rect(hrect, ColorToken::SurfaceCard, 0.94f, "hotkey_strip");
                 list.outline_rect(hrect, bw, ColorToken::BorderDefault, 0.9f, "hotkey_strip");
-                draw_clipped_text(list, Rect{hrect.x + pad, hrect.y + pad * 0.4f, std::max(0.0f, hrect.w - pad * 2.0f),
+                draw_text_a11y(list, Rect{hrect.x + pad, hrect.y + pad * 0.4f, std::max(0.0f, hrect.w - pad * 2.0f),
                                              small_lh},
                                   strip, small_sz, false, true, ColorToken::TextSecondary, 1.0f, measurer,
                                   "hotkey_strip");
@@ -781,7 +800,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         list.fill_rect(Rect{0.0f, 0.0f, vw, vh}, ColorToken::SurfaceScrim, modal_t, "roster");
         float max_rw = 360.0f;
         for (const std::string& line : roster) {
-            max_rw = std::max(max_rw, text_width(measurer, line, body_sz, false) + pad * 3.0f);
+            max_rw = std::max(max_rw, text_width(eff_measurer, line, body_sz, false) + pad * 3.0f);
         }
         const float rw = std::min(vw - kEdgeMargin * 2.0f, max_rw);
         const float hdr_h = line_h + pad * 0.6f;
@@ -804,7 +823,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 list.fill_rect(Rect{rcard.x + theme.shape.accent_bar_width, rcard.y + bw,
                                     std::max(0.0f, rcard.w - theme.shape.accent_bar_width - bw), hdr_h},
                                ColorToken::SurfaceHeader, modal_t, "roster");
-                draw_clipped_text(list, Rect{ix, cy, iw, line_h}, roster[idx], body_sz, true, true, accent, modal_t,
+                draw_text_a11y(list, Rect{ix, cy, iw, line_h}, roster[idx], body_sz, true, true, accent, modal_t,
                                   measurer, "roster");
                 cy += hdr_h;
                 continue;
@@ -820,7 +839,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                                     std::max(0.0f, rcard.w - bw * 2.0f - 4.0f), line_h},
                                ColorToken::SurfaceRowAlt, modal_t, "roster");
             }
-            draw_clipped_text(list, Rect{ix, cy, iw, line_h}, roster[idx], body_sz, is_you, true,
+            draw_text_a11y(list, Rect{ix, cy, iw, line_h}, roster[idx], body_sz, is_you, true,
                               ColorToken::TextPrimary, modal_t, measurer, "roster");
             cy += line_h;
         }
@@ -851,14 +870,14 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 ? chat.prompt_title
                 : tr.get(is_cmd ? str_id::kChatTitleCommand : str_id::kChatTitleDefault),
             upper);
-        draw_clipped_text(list, Rect{ix, crect.y + pad * 0.35f, iw, small_lh}, title, small_sz, true, true, ctok,
+        draw_text_a11y(list, Rect{ix, crect.y + pad * 0.35f, iw, small_lh}, title, small_sz, true, true, ctok,
                           modal_t, measurer, "chat");
 
         float y = crect.y + chat_hdr_h + pad * 0.4f;
         const float reserve_bottom = chat_in_h + chips_h + hint_h + pad * 0.7f;
         const float log_limit_y = crect.bottom() - reserve_bottom;
         if (chat.recent_lines.empty()) {
-            draw_clipped_text(list, Rect{ix, y, iw, small_lh}, tr.get(str_id::kChatEmpty),
+            draw_text_a11y(list, Rect{ix, y, iw, small_lh}, tr.get(str_id::kChatEmpty),
                               small_sz, false, true, ColorToken::TextSecondary, modal_t, measurer, "chat");
             y += small_lh;
         } else {
@@ -872,7 +891,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 const std::string sender = (li < chat.recent_senders.size()) ? chat.recent_senders[li] : std::string{};
                 const std::string formatted =
                     format_hud_message(HudToast{chat.recent_lines[li], kind, 0.0f, 1.0f, sender}, tr, upper);
-                draw_clipped_text(list, Rect{ix, y, iw, small_lh}, formatted, small_sz, false, true,
+                draw_text_a11y(list, Rect{ix, y, iw, small_lh}, formatted, small_sz, false, true,
                                   message_color_token(kind), modal_t, measurer, "chat");
                 y += small_lh;
             }
@@ -883,7 +902,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         list.fill_rect(ibox, ColorToken::SurfaceInput, modal_t, "chat_input");
         list.outline_rect(ibox, bw, ColorToken::BorderFocus, modal_t, "chat_input");
 
-        const bool caret_on = std::fmod(std::max(0.0f, state.time_sec), 1.0f) < 0.55f;
+        const bool caret_on = reduced_motion ? true : (std::fmod(std::max(0.0f, state.time_sec), 1.0f) < 0.55f);
         bool is_secret_cmd = false;
         std::size_t mask_start = 0u;
         const std::string shown = mask_chat_input_text(chat, is_secret_cmd, mask_start);
@@ -907,38 +926,38 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         const float in_text_w = std::max(20.0f, ibox.w - 16.0f);
         std::size_t cut = 0u;
         const std::string before_caret_full = "> " + shown.substr(0u, caret_byte);
-        const bool clipped_left = text_width(measurer, before_caret_full, body_sz) > in_text_w - 6.0f;
+        const bool clipped_left = text_width(eff_measurer, before_caret_full, body_sz) > in_text_w - 6.0f;
         if (clipped_left) {
             while (cut < caret_byte &&
-                   text_width(measurer, "> " + shown.substr(cut, caret_byte - cut), body_sz) > in_text_w - 6.0f) {
+                   text_width(eff_measurer, "> " + shown.substr(cut, caret_byte - cut), body_sz) > in_text_w - 6.0f) {
                 cut = std::min(utf8_next(shown, cut), caret_byte);
             }
         }
         const std::string prompt = "> " + shown.substr(cut);
         const std::string visible_before = "> " + shown.substr(cut, caret_byte - cut);
         const float in_ty = ibox.y + (ibox.h - body_sz * 0.875f) * 0.5f;
-        draw_clipped_text(list, Rect{ibox.x + 6.0f, in_ty, in_text_w, line_h}, prompt, body_sz, false, true,
+        draw_text_a11y(list, Rect{ibox.x + 6.0f, in_ty, in_text_w, line_h}, prompt, body_sz, false, true,
                           is_cmd ? ColorToken::AccentCyan : ColorToken::TextPrimary, modal_t, measurer, "chat_input");
         const float caret_x =
-            ibox.x + 6.0f + std::min(in_text_w - 3.0f, text_width(measurer, visible_before, body_sz) + 1.0f);
+            ibox.x + 6.0f + std::min(in_text_w - 3.0f, text_width(eff_measurer, visible_before, body_sz) + 1.0f);
         if (caret_on) {
             list.fill_rect(Rect{caret_x, ibox.y + 5.0f, 2.0f, std::max(8.0f, ibox.h - 10.0f)},
                            is_cmd ? ColorToken::AccentCyan : ColorToken::BorderFocus, modal_t, "chat_caret");
         }
-        const float body_ellipsis_w = text_width(measurer, "...", body_sz);
+        const float body_ellipsis_w = text_width(eff_measurer, "...", body_sz);
         if (chat.input_text.empty()) {
-            const float px_off = text_width(measurer, prompt, body_sz) + 8.0f;
+            const float px_off = text_width(eff_measurer, prompt, body_sz) + 8.0f;
             const float avail = in_text_w - px_off;
             if (avail > std::max(40.0f, body_ellipsis_w + 4.0f)) {
-                draw_clipped_text(list, Rect{ibox.x + 6.0f + px_off, in_ty, avail, line_h},
+                draw_text_a11y(list, Rect{ibox.x + 6.0f + px_off, in_ty, avail, line_h},
                                   tr.get(is_pw ? str_id::kChatPlaceholderPassword : str_id::kChatPlaceholderDefault),
                                   body_sz, false, false, ColorToken::TextDisabled, modal_t, measurer, "chat_input");
             }
         } else if (caret_at_end && !is_pw && !is_secret_cmd && !clipped_left && !chat.ghost_suffix.empty()) {
-            const float gx_off = text_width(measurer, prompt, body_sz) + 4.0f;
+            const float gx_off = text_width(eff_measurer, prompt, body_sz) + 4.0f;
             const float g_avail = in_text_w - gx_off;
             if (g_avail > std::max(16.0f, body_ellipsis_w + 4.0f)) {
-                draw_clipped_text(list, Rect{ibox.x + 6.0f + gx_off, in_ty, g_avail, line_h}, chat.ghost_suffix,
+                draw_text_a11y(list, Rect{ibox.x + 6.0f + gx_off, in_ty, g_avail, line_h}, chat.ghost_suffix,
                                   body_sz, false, false, ColorToken::TextSecondary, 0.72f * modal_t, measurer,
                                   "chat_input");
             }
@@ -951,7 +970,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             const float chip_h = small_lh + 4.0f;
             for (std::size_t ci = 0; ci < chat.autocomplete_matches.size(); ++ci) {
                 const std::string& cand = chat.autocomplete_matches[ci];
-                const float chip_w = text_width(measurer, cand, small_sz, true) + 12.0f;
+                const float chip_w = text_width(eff_measurer, cand, small_sz, true) + 12.0f;
                 if (chip_x + chip_w > ix + iw) break;
                 const bool act = static_cast<int>(ci) == chat.autocomplete_index;
                 const Rect chip_rect{chip_x, chip_y, chip_w, chip_h};
@@ -959,14 +978,14 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                                "chat_chip");
                 list.outline_rect(chip_rect, bw, act ? ColorToken::BorderFocus : ColorToken::BorderSubtle, modal_t,
                                   "chat_chip");
-                draw_clipped_text(list, Rect{chip_x + 6.0f, chip_y + 2.0f, chip_w - 12.0f, small_lh}, cand, small_sz,
+                draw_text_a11y(list, Rect{chip_x + 6.0f, chip_y + 2.0f, chip_w - 12.0f, small_lh}, cand, small_sz,
                                   act, true, act ? ColorToken::AccentCyan : ColorToken::TextSecondary, modal_t,
                                   measurer, "chat_chip");
                 chip_x += chip_w + 6.0f;
             }
             hint_y = chip_y + chip_h + 4.0f;
         }
-        draw_clipped_text(list, Rect{ix, hint_y, iw, small_lh}, chat.hint_line, small_sz, false, true,
+        draw_text_a11y(list, Rect{ix, hint_y, iw, small_lh}, chat.hint_line, small_sz, false, true,
                           ColorToken::TextSecondary, modal_t, measurer, "chat");
         list.pop_clip();
     }
@@ -983,6 +1002,8 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                     upper);
             }
             if (row.risky) return tr.get(str_id::kMenuRiskyBadge);
+            if (row.disabled) return apply_text_case(tr.get(str_id::kMenuDisabledBadge), upper);
+            if (row.tone == MenuRowTone::Danger) return tr.get(str_id::kMenuRiskyBadge);
             return {};
         };
         auto row_group_header = [&](std::size_t idx) -> std::string {
@@ -1003,16 +1024,16 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         const bool reserve_sub = has_sub || (qmenu.steady && qmenu.steady_reserve_subtitle);
         float tabs_w = 0.0f;
         for (const std::string& tab : qmenu.tabs) {
-            tabs_w += text_width(measurer, apply_text_case(tab, upper), small_sz, true) + 20.0f;
+            tabs_w += text_width(eff_measurer, apply_text_case(tab, upper), small_sz, true) + 20.0f;
         }
         const bool use_fixed_steady_w = qmenu.steady && qmenu.steady_width > 0.0f;
         float wanted_w = use_fixed_steady_w ? qmenu.steady_width
                                             : (qmenu.steady ? 640.0f : (qmenu.notice ? 360.0f : 480.0f));
         wanted_w = std::max(wanted_w, tabs_w + pad * 3.0f);
         if (!use_fixed_steady_w) {
-            wanted_w = std::max(wanted_w, text_width(measurer, qmenu_title, title_sz, true) + pad * 3.0f);
-            if (has_sub) wanted_w = std::max(wanted_w, text_width(measurer, qmenu.subtitle, small_sz) + pad * 3.0f);
-            wanted_w = std::max(wanted_w, text_width(measurer, qmenu.footer_hint, small_sz) + pad * 4.0f + 72.0f);
+            wanted_w = std::max(wanted_w, text_width(eff_measurer, qmenu_title, title_sz, true) + pad * 3.0f);
+            if (has_sub) wanted_w = std::max(wanted_w, text_width(eff_measurer, qmenu.subtitle, small_sz) + pad * 3.0f);
+            wanted_w = std::max(wanted_w, text_width(eff_measurer, qmenu.footer_hint, small_sz) + pad * 4.0f + 72.0f);
             for (std::size_t idx = 0; idx < total_items; ++idx) {
                 const std::string label = use_rows ? qmenu.rows[idx].label : qmenu.items[idx];
                 const std::string num_pfx =
@@ -1023,16 +1044,16 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 float extra_w = qmenu.notice ? 16.0f : 112.0f;
                 float exact_badges = 0.0f;
                 if (!shortcut.empty()) {
-                    exact_badges += text_width(measurer, "[" + shortcut + "]", tiny_sz, true) + bw * 2.0f + 24.0f;
+                    exact_badges += text_width(eff_measurer, "[" + shortcut + "]", tiny_sz, true) + bw * 2.0f + 24.0f;
                 }
                 if (use_rows) {
                     const std::string pill = format_row_pill(qmenu.rows[idx]);
                     if (!pill.empty()) {
-                        exact_badges += text_width(measurer, pill, tiny_sz, true) + bw * 2.0f + 24.0f;
+                        exact_badges += text_width(eff_measurer, pill, tiny_sz, true) + bw * 2.0f + 24.0f;
                     }
                 }
                 extra_w = std::max(extra_w, exact_badges + 24.0f);
-                const float rw = text_width(measurer, num_pfx + label, body_sz) + pad * 4.0f + extra_w;
+                const float rw = text_width(eff_measurer, num_pfx + label, body_sz) + pad * 4.0f + extra_w;
                 wanted_w = std::max(wanted_w, rw);
             }
         }
@@ -1115,7 +1136,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
 
         const float ix = qrect.x + pad + theme.shape.accent_bar_width * 0.5f;
         const float iw = std::max(40.0f, qrect.right() - ix - pad);
-        draw_clipped_text(list, Rect{ix, qrect.y + pad * 0.4f, iw, title_lh}, qmenu_title, title_sz, true, true,
+        draw_text_a11y(list, Rect{ix, qrect.y + pad * 0.4f, iw, title_lh}, qmenu_title, title_sz, true, true,
                           accent, modal_t, measurer, "quick_menu");
 
         if (!qmenu.tabs.empty()) {
@@ -1124,7 +1145,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             for (std::size_t ti = 0; ti < qmenu.tabs.size(); ++ti) {
                 const std::string tab = apply_text_case(qmenu.tabs[ti], upper);
                 const bool on = static_cast<int>(ti) == qmenu.tab_index;
-                float tw = text_width(measurer, tab, small_sz, true) + 14.0f;
+                float tw = text_width(eff_measurer, tab, small_sz, true) + 14.0f;
                 if (ti == 0u && tw > iw) {
                     tw = iw;
                 } else if (tx + tw > ix + iw) {
@@ -1135,8 +1156,11 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                     list.fill_rect(tab_rect, ColorToken::SelectionFill, modal_t, "menu_tab");
                     list.fill_rect(Rect{tab_rect.x, tab_rect.bottom() - 2.0f, tab_rect.w, 2.0f},
                                    ColorToken::SelectionIndicator, modal_t, "menu_tab");
+                    if (focus_ring) {
+                        list.outline_rect(tab_rect, bw, ColorToken::BorderFocus, modal_t, "menu_tab");
+                    }
                 }
-                draw_clipped_text(list, Rect{tx + 7.0f, ty + 2.0f, std::max(0.0f, tw - 14.0f), small_lh}, tab, small_sz,
+                draw_text_a11y(list, Rect{tx + 7.0f, ty + 2.0f, std::max(0.0f, tw - 14.0f), small_lh}, tab, small_sz,
                                   on, true, on ? ColorToken::TextPrimary : ColorToken::TextSecondary, modal_t, measurer,
                                   "menu_tab");
                 tx += tw + 4.0f;
@@ -1144,7 +1168,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         }
 
         if (has_sub) {
-            draw_clipped_text(list, Rect{ix, qrect.y + pad * 0.4f + title_lh + tabs_h, iw, small_lh}, qmenu.subtitle,
+            draw_text_a11y(list, Rect{ix, qrect.y + pad * 0.4f + title_lh + tabs_h, iw, small_lh}, qmenu.subtitle,
                               small_sz, false, true, ColorToken::TextSecondary, modal_t, measurer, "quick_menu");
         }
 
@@ -1160,9 +1184,9 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
 
             if (new_group && show_titles && grp.size() > 1u) {
                 if (cy + sec_title_h > footer_top_y) break;
-                draw_clipped_text(list, Rect{ix, cy, std::max(20.0f, iw - sb_reserve), small_lh}, grp, small_sz, true,
+                draw_text_a11y(list, Rect{ix, cy, std::max(20.0f, iw - sb_reserve), small_lh}, grp, small_sz, true,
                                   true, accent, modal_t, measurer, "menu_section");
-                const float gw = std::min(iw - sb_reserve, text_width(measurer, grp, small_sz, true) + 8.0f);
+                const float gw = std::min(iw - sb_reserve, text_width(eff_measurer, grp, small_sz, true) + 8.0f);
                 if (ix + gw + 8.0f < ix + iw - sb_reserve) {
                     list.line(ix + gw, cy + small_lh * 0.55f, ix + iw - sb_reserve, cy + small_lh * 0.55f, 1.0f,
                               ColorToken::BorderSubtle, modal_t, "menu_section");
@@ -1185,6 +1209,12 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                                                       : (is_disabled ? ColorToken::StatusNeutral
                                                                      : ColorToken::SelectionIndicator);
                 list.fill_rect(Rect{row_bg.x, row_bg.y, 3.0f, row_bg.h}, ind_tok, modal_t, "menu_row");
+                if (focus_ring) {
+                    const ColorToken ring_tok = is_confirm ? ColorToken::StatusBad
+                                                           : (is_disabled ? ColorToken::StatusNeutral
+                                                                          : ColorToken::BorderFocus);
+                    list.outline_rect(row_bg, bw, ring_tok, modal_t, "menu_row");
+                }
             } else if (idx % 2 == 1 && !qmenu.notice) {
                 list.fill_rect(row_bg, ColorToken::SurfaceRowAlt, modal_t, "menu_row");
             }
@@ -1199,7 +1229,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             if (!shortcut.empty()) {
                 const std::string badge = "[" + shortcut + "]";
                 const float badge_pad = bw + 6.0f;
-                const float badge_w = text_width(measurer, badge, tiny_sz, true) + badge_pad * 2.0f;
+                const float badge_w = text_width(eff_measurer, badge, tiny_sz, true) + badge_pad * 2.0f;
                 const float bx = ix + iw - badge_w - badge_reserve;
                 if (bx > ix + 80.0f) {
                     const Rect brect{bx, pill_y, badge_w, pill_h};
@@ -1210,7 +1240,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                                                           : (sel ? accent : ColorToken::TextSecondary);
                     list.fill_rect(brect, ColorToken::SurfaceInput, modal_t, "menu_badge");
                     list.outline_rect(brect, bw, b_border, modal_t, "menu_badge");
-                    draw_clipped_text(list, Rect{bx + badge_pad, pill_text_y, badge_w - badge_pad * 2.0f, small_lh},
+                    draw_text_a11y(list, Rect{bx + badge_pad, pill_text_y, badge_w - badge_pad * 2.0f, small_lh},
                                       badge, tiny_sz, true, true, b_text, modal_t, measurer, "menu_badge");
                     badge_reserve += badge_w + 8.0f;
                 }
@@ -1221,7 +1251,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 const std::string pill_text = format_row_pill(row);
                 if (!pill_text.empty()) {
                     const float pill_pad = bw + 6.0f;
-                    const float raw_pill_w = text_width(measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
+                    const float raw_pill_w = text_width(eff_measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
                     const float pill_cap_w = std::max(48.0f, iw * 0.42f);
                     const float pill_w = std::min(raw_pill_w, pill_cap_w);
                     const float px_pill = ix + iw - pill_w - badge_reserve;
@@ -1234,7 +1264,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                         const Rect prect{px_pill, pill_y, pill_w, pill_h};
                         list.fill_rect(prect, ColorToken::SurfaceInput, modal_t, "menu_pill");
                         list.outline_rect(prect, bw, ptok, modal_t, "menu_pill");
-                        draw_clipped_text(
+                        draw_text_a11y(
                             list, Rect{px_pill + pill_pad, pill_text_y, std::max(0.0f, pill_w - pill_pad * 2.0f), small_lh},
                             pill_text, tiny_sz, true, true, ptok, modal_t, measurer, "menu_pill");
                         badge_reserve += pill_w + 8.0f;
@@ -1256,7 +1286,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             const float text_w = std::max(0.0f, ix + iw - badge_reserve - text_x);
             const ColorToken txt_tok = is_confirm ? ColorToken::StatusBad
                                                   : (is_disabled ? ColorToken::TextDisabled : ColorToken::TextPrimary);
-            draw_clipped_text(list, Rect{text_x, cy + (line_h - body_sz * 0.875f) * 0.5f - 1.0f, text_w, line_h},
+            draw_text_a11y(list, Rect{text_x, cy + (line_h - body_sz * 0.875f) * 0.5f - 1.0f, text_w, line_h},
                               row_text, body_sz, sel, true, txt_tok, modal_t, measurer, "menu_row");
             cy += line_h;
         }
@@ -1291,7 +1321,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                                   {"total", std::to_string(total_items)},
                                   {"hint", qmenu.footer_hint}});
         }
-        draw_clipped_text(list, Rect{ix, footer_top_y + pad * 0.35f, iw, small_lh}, ftr_text, small_sz, false, true,
+        draw_text_a11y(list, Rect{ix, footer_top_y + pad * 0.35f, iw, small_lh}, ftr_text, small_sz, false, true,
                           ColorToken::TextSecondary, modal_t, measurer, "quick_menu");
         list.pop_clip();
     }
@@ -1375,7 +1405,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             const Rect lbox = clamp_rect(Rect{lx - box_w * 0.5f, lbl_y, box_w, small_lh}, vw, vh);
             const ColorToken lbl_tok = item.disabled ? ColorToken::TextDisabled
                                                      : (sel ? w_accent : ColorToken::TextPrimary);
-            draw_clipped_text(list, lbox, item_label, small_sz, sel, true, lbl_tok, modal_t, measurer,
+            draw_text_a11y(list, lbox, item_label, small_sz, sel, true, lbl_tok, modal_t, measurer,
                               "radial_slice_label");
             if (!item.badge.empty()) {
                 const Rect bbox = clamp_rect(Rect{lx - box_w * 0.5f, lbox.bottom(), box_w, tiny_sz + 3.0f}, vw, vh);
@@ -1383,7 +1413,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                                                       : (item.tone == MenuRowTone::None
                                                              ? ColorToken::TextSecondary
                                                              : menu_row_tone_color_token(item.tone, false));
-                draw_clipped_text(list, bbox, item.badge, tiny_sz, true, true, btok, modal_t, measurer,
+                draw_text_a11y(list, bbox, item.badge, tiny_sz, true, true, btok, modal_t, measurer,
                                   "radial_slice_badge");
             }
         }
@@ -1411,26 +1441,26 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         }
         const float total_ch = (tiny_sz + 2.0f) + small_lh + (c_detail.empty() ? 0.0f : (tiny_sz + 2.0f));
         float cy0 = wcy - total_ch * 0.5f;
-        draw_clipped_text(list, clamp_rect(Rect{cx0, cy0, cw, tiny_sz + 2.0f}, vw, vh), c_title, tiny_sz, true, true,
+        draw_text_a11y(list, clamp_rect(Rect{cx0, cy0, cw, tiny_sz + 2.0f}, vw, vh), c_title, tiny_sz, true, true,
                           w_accent, modal_t, measurer, "radial_center");
         cy0 += tiny_sz + 2.0f;
-        draw_clipped_text(list, clamp_rect(Rect{cx0, cy0, cw, small_lh}, vw, vh), c_main, small_sz, true, true,
+        draw_text_a11y(list, clamp_rect(Rect{cx0, cy0, cw, small_lh}, vw, vh), c_main, small_sz, true, true,
                           c_main_tok, modal_t, measurer, "radial_center");
         cy0 += small_lh;
         if (!c_detail.empty()) {
-            draw_clipped_text(list, clamp_rect(Rect{cx0, cy0, cw, tiny_sz + 2.0f}, vw, vh), c_detail, tiny_sz, false,
+            draw_text_a11y(list, clamp_rect(Rect{cx0, cy0, cw, tiny_sz + 2.0f}, vw, vh), c_detail, tiny_sz, false,
                               true, ColorToken::TextSecondary, modal_t, measurer, "radial_center");
         }
 
         if (!rw.footer_hint.empty()) {
             const float fw_max = std::max(40.0f, vw - kEdgeMargin * 2.0f);
-            const float fw = std::min(fw_max, text_width(measurer, rw.footer_hint, small_sz, false) + pad * 2.0f);
+            const float fw = std::min(fw_max, text_width(eff_measurer, rw.footer_hint, small_sz, false) + pad * 2.0f);
             const float fh = small_lh + pad * 0.7f;
             const float fy = std::min(vh - fh - kEdgeMargin, wcy + outer_r + 8.0f + gap);
             const Rect frect = clamp_rect(Rect{(vw - fw) * 0.5f, fy, fw, fh}, vw, vh);
             list.fill_rect(frect, ColorToken::SurfaceCard, 0.94f * modal_t, "radial_footer");
             list.outline_rect(frect, bw, ColorToken::BorderDefault, 0.9f * modal_t, "radial_footer");
-            draw_clipped_text(list, Rect{frect.x + pad, frect.y + pad * 0.35f, std::max(0.0f, frect.w - pad * 2.0f),
+            draw_text_a11y(list, Rect{frect.x + pad, frect.y + pad * 0.35f, std::max(0.0f, frect.w - pad * 2.0f),
                                          small_lh},
                               rw.footer_hint, small_sz, false, true, ColorToken::TextSecondary, modal_t, measurer,
                               "radial_footer");
@@ -1475,13 +1505,13 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             const float ly = wcy + std::sin(center_ang) * mid_r;
             const float box_w = std::min(110.0f, outer_r * 0.65f);
             const Rect lbox = clamp_rect(Rect{lx - box_w * 0.5f, ly - small_lh * 0.5f, box_w, small_lh}, vw, vh);
-            draw_clipped_text(list, lbox, ew.labels[static_cast<std::size_t>(i)], small_sz, sel, true,
+            draw_text_a11y(list, lbox, ew.labels[static_cast<std::size_t>(i)], small_sz, sel, true,
                               sel ? accent : ColorToken::TextPrimary, modal_t, measurer, "emote_label");
         }
         const Rect cbox = clamp_rect(Rect{wcx - inner_r + 8.0f, wcy - small_lh * 0.5f,
                                           std::max(20.0f, inner_r * 2.0f - 16.0f), small_lh},
                                      vw, vh);
-        draw_clipped_text(list, cbox, ew.character_name, small_sz, true, true, ColorToken::TextPrimary, modal_t,
+        draw_text_a11y(list, cbox, ew.character_name, small_sz, true, true, ColorToken::TextPrimary, modal_t,
                           measurer, "emote_center");
     }
 
@@ -1495,20 +1525,20 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         const float min_pw = std::min(240.0f, max_pw);
         float wanted_pw = min_pw;
         if (!popup_title.empty()) {
-            wanted_pw = std::max(wanted_pw, text_width(measurer, popup_title, small_sz, true) + pad * 2.5f +
+            wanted_pw = std::max(wanted_pw, text_width(eff_measurer, popup_title, small_sz, true) + pad * 2.5f +
                                                 theme.shape.accent_bar_width);
         }
         if (has_sub) {
-            wanted_pw = std::max(wanted_pw, text_width(measurer, popup.subtitle, tiny_sz) + pad * 2.5f);
+            wanted_pw = std::max(wanted_pw, text_width(eff_measurer, popup.subtitle, tiny_sz) + pad * 2.5f);
         }
         if (has_ftr) {
-            wanted_pw = std::max(wanted_pw, text_width(measurer, popup.footer_hint, tiny_sz) + pad * 2.5f);
+            wanted_pw = std::max(wanted_pw, text_width(eff_measurer, popup.footer_hint, tiny_sz) + pad * 2.5f);
         }
         for (const MenuRow& row : popup.rows) {
-            float rw = text_width(measurer, row.label, small_sz) + pad * 2.5f + theme.shape.accent_bar_width;
+            float rw = text_width(eff_measurer, row.label, small_sz) + pad * 2.5f + theme.shape.accent_bar_width;
             if (!row.value_text.empty()) {
                 const std::string pill = apply_text_case(row.value_text, upper);
-                rw += std::min(140.0f, text_width(measurer, pill, tiny_sz, true) + bw * 2.0f + 12.0f) + 12.0f;
+                rw += std::min(140.0f, text_width(eff_measurer, pill, tiny_sz, true) + bw * 2.0f + 12.0f) + 12.0f;
             }
             wanted_pw = std::max(wanted_pw, rw);
         }
@@ -1571,12 +1601,12 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             const float piw = std::max(0.0f, prect.right() - pix - pad * 0.75f);
             float hy = prect.y + pad * 0.35f;
             if (!popup_title.empty()) {
-                draw_clipped_text(list, Rect{pix, hy, piw, small_lh}, popup_title, small_sz, true, true, accent, 1.0f,
+                draw_text_a11y(list, Rect{pix, hy, piw, small_lh}, popup_title, small_sz, true, true, accent, 1.0f,
                                   measurer, "rules_popup");
                 hy += small_lh;
             }
             if (has_sub) {
-                draw_clipped_text(list, Rect{pix, hy, piw, small_lh}, popup.subtitle, tiny_sz, false, true,
+                draw_text_a11y(list, Rect{pix, hy, piw, small_lh}, popup.subtitle, tiny_sz, false, true,
                                   ColorToken::TextSecondary, 1.0f, measurer, "rules_popup");
             }
 
@@ -1588,7 +1618,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 if (new_grp) {
                     if (ry + p_sec_h > ftr_y) break;
                     const std::string grp = apply_text_case(row.group, upper);
-                    draw_clipped_text(list, Rect{pix, ry, piw, p_sec_h}, grp, tiny_sz, true, true, accent, 1.0f,
+                    draw_text_a11y(list, Rect{pix, ry, piw, p_sec_h}, grp, tiny_sz, true, true, accent, 1.0f,
                                       measurer, "rules_popup");
                     ry += p_sec_h;
                 }
@@ -1597,7 +1627,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 if (!row.value_text.empty()) {
                     const std::string pill_text = apply_text_case(row.value_text, upper);
                     const float pill_pad = bw + 4.0f;
-                    const float raw_pill_w = text_width(measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
+                    const float raw_pill_w = text_width(eff_measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
                     const float pill_w = std::min(raw_pill_w, std::max(36.0f, piw * 0.42f));
                     const float pill_h = std::min(p_row_h - 2.0f, tiny_sz + bw * 2.0f + 4.0f);
                     const float px_pill = pix + piw - pill_w;
@@ -1606,7 +1636,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                         const Rect pill_rect{px_pill, ry + (p_row_h - pill_h) * 0.5f, pill_w, pill_h};
                         list.fill_rect(pill_rect, ColorToken::SurfaceInput, 1.0f, "rules_popup_row");
                         list.outline_rect(pill_rect, bw, ptok, 1.0f, "rules_popup_row");
-                        draw_clipped_text(
+                        draw_text_a11y(
                             list,
                             Rect{px_pill + pill_pad, pill_rect.y + (pill_h - tiny_sz * 0.875f) * 0.5f,
                                  std::max(0.0f, pill_w - pill_pad * 2.0f), small_lh},
@@ -1614,13 +1644,13 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                         pill_reserve = pill_w + 8.0f;
                     }
                 }
-                draw_clipped_text(list, Rect{pix, ry + 1.0f, std::max(0.0f, piw - pill_reserve), p_row_h}, row.label,
+                draw_text_a11y(list, Rect{pix, ry + 1.0f, std::max(0.0f, piw - pill_reserve), p_row_h}, row.label,
                                   small_sz, false, true, ColorToken::TextPrimary, 1.0f, measurer, "rules_popup_row");
                 ry += p_row_h;
             }
             if (has_ftr) {
                 list.line(prect.x, ftr_y, prect.right(), ftr_y, bw, ColorToken::BorderSubtle, 1.0f, "rules_popup");
-                draw_clipped_text(list, Rect{pix, ftr_y + pad * 0.2f, piw, small_lh}, popup.footer_hint, tiny_sz, false,
+                draw_text_a11y(list, Rect{pix, ftr_y + pad * 0.2f, piw, small_lh}, popup.footer_hint, tiny_sz, false,
                                   true, ColorToken::TextSecondary, 1.0f, measurer, "rules_popup");
             }
             list.pop_clip();
@@ -1667,19 +1697,19 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             const float min_cw = std::min(168.0f, max_cw);
             float wanted_cw = min_cw;
             if (!c_title.empty()) {
-                wanted_cw = std::max(wanted_cw, text_width(measurer, c_title, small_sz, true) + pad * 2.2f + bar_w);
+                wanted_cw = std::max(wanted_cw, text_width(eff_measurer, c_title, small_sz, true) + pad * 2.2f + bar_w);
             }
             if (has_sub) {
-                wanted_cw = std::max(wanted_cw, text_width(measurer, cp.subtitle, tiny_sz) + pad * 2.2f + bar_w);
+                wanted_cw = std::max(wanted_cw, text_width(eff_measurer, cp.subtitle, tiny_sz) + pad * 2.2f + bar_w);
             }
             if (has_prog && !cp.progress_label.empty()) {
-                wanted_cw = std::max(wanted_cw, text_width(measurer, cp.progress_label, tiny_sz, true) + pad * 2.4f + bar_w);
+                wanted_cw = std::max(wanted_cw, text_width(eff_measurer, cp.progress_label, tiny_sz, true) + pad * 2.4f + bar_w);
             }
             for (const MenuRow& row : cp.rows) {
-                float rw = text_width(measurer, row.label, small_sz) + pad * 2.2f + bar_w;
+                float rw = text_width(eff_measurer, row.label, small_sz) + pad * 2.2f + bar_w;
                 if (!row.value_text.empty()) {
                     const std::string pill = apply_text_case(row.value_text, upper);
-                    rw += std::min(110.0f, text_width(measurer, pill, tiny_sz, true) + bw * 2.0f + 10.0f) + 10.0f;
+                    rw += std::min(110.0f, text_width(eff_measurer, pill, tiny_sz, true) + bw * 2.0f + 10.0f) + 10.0f;
                 }
                 wanted_cw = std::max(wanted_cw, rw);
             }
@@ -1763,13 +1793,13 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                                ColorToken::SurfaceHeader, 0.96f, "custom_panel");
                 list.line(crect.x, crect.y + c_hdr_h, crect.right(), crect.y + c_hdr_h, bw, ColorToken::BorderSubtle,
                           1.0f, "custom_panel");
-                draw_clipped_text(list, Rect{cix, crect.y + pad * 0.25f, ciw, small_lh}, c_title, small_sz, true, true,
+                draw_text_a11y(list, Rect{cix, crect.y + pad * 0.25f, ciw, small_lh}, c_title, small_sz, true, true,
                                   c_accent, 1.0f, measurer, "custom_panel");
                 cy += c_hdr_h;
             }
             cy += pad * 0.35f;
             if (has_sub && cy + c_sub_h <= crect.bottom()) {
-                draw_clipped_text(list, Rect{cix, cy, ciw, c_sub_h}, cp.subtitle, tiny_sz, false, true,
+                draw_text_a11y(list, Rect{cix, cy, ciw, c_sub_h}, cp.subtitle, tiny_sz, false, true,
                                   ColorToken::TextSecondary, 1.0f, measurer, "custom_panel");
                 cy += c_sub_h;
             }
@@ -1783,12 +1813,12 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 }
                 list.outline_rect(track, bw, ColorToken::BorderDefault, 1.0f, "custom_panel");
                 if (!cp.progress_label.empty()) {
-                    const float raw_lw = text_width(measurer, cp.progress_label, tiny_sz, true);
+                    const float raw_lw = text_width(eff_measurer, cp.progress_label, tiny_sz, true);
                     const float lbl_w = std::min(std::max(0.0f, track.w - bw * 2.0f - 4.0f), raw_lw + 10.0f);
                     const float px = track.x + std::max(bw + 2.0f, (track.w - lbl_w) * 0.5f);
                     list.fill_rect(Rect{px, track.y + bw, lbl_w, std::max(0.0f, track.h - bw * 2.0f)},
                                    ColorToken::SurfaceCard, 0.92f, "custom_panel");
-                    draw_clipped_text(list,
+                    draw_text_a11y(list,
                                       Rect{px + 4.0f, track.y + (track.h - tiny_sz * 0.875f) * 0.5f,
                                            std::max(0.0f, lbl_w - 8.0f), small_lh},
                                       cp.progress_label, tiny_sz, true, true, ColorToken::TextPrimary, 1.0f, measurer,
@@ -1803,7 +1833,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 if (!row.value_text.empty()) {
                     const std::string pill_text = apply_text_case(row.value_text, upper);
                     const float pill_pad = bw + 4.0f;
-                    const float raw_pw = text_width(measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
+                    const float raw_pw = text_width(eff_measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
                     const float pill_w = std::min(raw_pw, std::max(32.0f, ciw * 0.44f));
                     const float pill_h = std::min(c_row_h - 2.0f, tiny_sz + bw * 2.0f + 3.0f);
                     const float px_pill = cix + ciw - pill_w;
@@ -1812,7 +1842,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                         const Rect pill_rect{px_pill, cy + (c_row_h - pill_h) * 0.5f, pill_w, pill_h};
                         list.fill_rect(pill_rect, ColorToken::SurfaceInput, 1.0f, "custom_panel_row");
                         list.outline_rect(pill_rect, bw, ptok, 1.0f, "custom_panel_row");
-                        draw_clipped_text(
+                        draw_text_a11y(
                             list,
                             Rect{px_pill + pill_pad, pill_rect.y + (pill_h - tiny_sz * 0.875f) * 0.5f,
                                  std::max(0.0f, pill_w - pill_pad * 2.0f), small_lh},
@@ -1820,7 +1850,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                         pill_reserve = pill_w + 6.0f;
                     }
                 }
-                draw_clipped_text(list, Rect{cix, cy + 1.0f, std::max(0.0f, ciw - pill_reserve), c_row_h}, row.label,
+                draw_text_a11y(list, Rect{cix, cy + 1.0f, std::max(0.0f, ciw - pill_reserve), c_row_h}, row.label,
                                   small_sz, false, true, ColorToken::TextPrimary, 1.0f, measurer, "custom_panel_row");
                 cy += c_row_h;
             }
@@ -1868,7 +1898,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                   "theme_preview");
         const float ix = prect.x + pad + bar_w * 0.5f;
         const float iw = std::max(0.0f, prect.right() - ix - pad);
-        draw_clipped_text(list, Rect{ix, prect.y + pad * 0.35f, iw, small_lh}, apply_text_case(tp.title, upper),
+        draw_text_a11y(list, Rect{ix, prect.y + pad * 0.35f, iw, small_lh}, apply_text_case(tp.title, upper),
                           small_sz, true, true, ColorToken::AccentCyan, 1.0f, measurer, "theme_preview");
 
         float cy = prect.y + p_hdr_h + pad * 0.55f;
@@ -1880,7 +1910,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             list.fill_rect(mrect, ColorToken::SurfaceCard, 1.0f, "theme_preview");
             list.outline_rect(mrect, bw, ColorToken::BorderSubtle, 1.0f, "theme_preview");
             list.fill_rect(Rect{mrect.x, mrect.y, std::min(3.0f, mrect.w), mrect.h}, mtok, 1.0f, "theme_preview");
-            draw_clipped_text(list,
+            draw_text_a11y(list,
                               Rect{mrect.x + pad * 0.7f + 3.0f, mrect.y + pad * 0.25f,
                                    std::max(0.0f, mrect.w - pad * 1.4f - 3.0f), small_lh},
                               tp.message_text, small_sz, false, true, mtok, 1.0f, measurer, "theme_preview");
@@ -1894,10 +1924,10 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             list.outline_rect(crect, bw, ColorToken::BorderDefault, 1.0f, "theme_preview");
             const float cix = crect.x + pad * 0.7f;
             const float ciw = std::max(0.0f, crect.w - pad * 1.4f);
-            draw_clipped_text(list, Rect{cix, crect.y + pad * 0.35f, ciw, small_lh},
+            draw_text_a11y(list, Rect{cix, crect.y + pad * 0.35f, ciw, small_lh},
                               apply_text_case(tp.card_title, upper), small_sz, true, true, ColorToken::TextPrimary,
                               1.0f, measurer, "theme_preview");
-            draw_clipped_text(list, Rect{cix, crect.y + pad * 0.35f + small_lh, ciw, small_lh}, tp.card_body,
+            draw_text_a11y(list, Rect{cix, crect.y + pad * 0.35f + small_lh, ciw, small_lh}, tp.card_body,
                               tiny_sz, false, true, ColorToken::TextSecondary, 1.0f, measurer, "theme_preview");
             static constexpr ColorToken kSwatches[4] = {ColorToken::AccentLime, ColorToken::AccentRed,
                                                         ColorToken::AccentCyan, ColorToken::AccentGold};
@@ -1917,14 +1947,14 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                            1.0f, "theme_preview");
             const float val_w = tp.selected_row_value.empty()
                                     ? 0.0f
-                                    : std::min(iw * 0.4f, text_width(measurer, tp.selected_row_value, tiny_sz, true) +
+                                    : std::min(iw * 0.4f, text_width(eff_measurer, tp.selected_row_value, tiny_sz, true) +
                                                               8.0f);
-            draw_clipped_text(list,
+            draw_text_a11y(list,
                               Rect{rrect.x + 8.0f, rrect.y + 1.0f, std::max(0.0f, rrect.w - val_w - 14.0f), line_h},
                               tp.selected_row_label, small_sz, true, true, ColorToken::TextPrimary, 1.0f, measurer,
                               "theme_preview");
             if (val_w > 0.0f) {
-                draw_clipped_text(list, Rect{rrect.right() - val_w - 4.0f, rrect.y + 2.0f, val_w, small_lh},
+                draw_text_a11y(list, Rect{rrect.right() - val_w - 4.0f, rrect.y + 2.0f, val_w, small_lh},
                                   tp.selected_row_value, tiny_sz, true, true, ColorToken::TextSecondary, 1.0f, measurer,
                                   "theme_preview");
             }
@@ -1932,16 +1962,16 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         }
 
         if (!tp.font_sample.empty() && cy + line_h <= prect.bottom()) {
-            draw_clipped_text(list, Rect{ix, cy, iw, line_h}, tp.font_sample, body_sz, false, true,
+            draw_text_a11y(list, Rect{ix, cy, iw, line_h}, tp.font_sample, body_sz, false, true,
                               ColorToken::TextPrimary, 1.0f, measurer, "theme_preview");
             cy += line_h + 6.0f;
         }
 
         if (tp.show_color_editor && cy + small_lh <= prect.bottom()) {
-            const float hex_w = std::min(iw * 0.45f, text_width(measurer, tp.editing_hex, small_sz, true) + 6.0f);
-            draw_clipped_text(list, Rect{ix, cy, std::max(0.0f, iw - hex_w - 6.0f), small_lh}, tp.editing_label,
+            const float hex_w = std::min(iw * 0.45f, text_width(eff_measurer, tp.editing_hex, small_sz, true) + 6.0f);
+            draw_text_a11y(list, Rect{ix, cy, std::max(0.0f, iw - hex_w - 6.0f), small_lh}, tp.editing_label,
                               small_sz, true, true, ColorToken::TextPrimary, 1.0f, measurer, "theme_preview");
-            draw_clipped_text(list, Rect{ix + iw - hex_w, cy, hex_w, small_lh}, tp.editing_hex, small_sz, true, true,
+            draw_text_a11y(list, Rect{ix + iw - hex_w, cy, hex_w, small_lh}, tp.editing_hex, small_sz, true, true,
                               ColorToken::AccentGold, 1.0f, measurer, "theme_preview");
             cy += small_lh + 4.0f;
             static constexpr const char* kChanLabels[4] = {"R", "G", "B", "A"};
@@ -1949,7 +1979,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             for (int ci = 0; ci < 4; ++ci) {
                 if (cy + small_lh > prect.bottom()) break;
                 const bool active = (tp.active_slider == ci);
-                draw_clipped_text(list, Rect{ix, cy, 14.0f, small_lh}, kChanLabels[ci], tiny_sz, active, true,
+                draw_text_a11y(list, Rect{ix, cy, 14.0f, small_lh}, kChanLabels[ci], tiny_sz, active, true,
                                   active ? ColorToken::AccentCyan : ColorToken::TextSecondary, 1.0f, measurer,
                                   "theme_preview");
                 const float val_box_w = 30.0f;
@@ -1965,7 +1995,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 }
                 list.outline_rect(track, bw, active ? ColorToken::BorderFocus : ColorToken::BorderDefault, 1.0f,
                                   "theme_preview");
-                draw_clipped_text(list, Rect{track.right() + 6.0f, cy, val_box_w, small_lh}, std::to_string(vals[ci]),
+                draw_text_a11y(list, Rect{track.right() + 6.0f, cy, val_box_w, small_lh}, std::to_string(vals[ci]),
                                   tiny_sz, active, true, ColorToken::TextPrimary, 1.0f, measurer, "theme_preview");
                 cy += small_lh + 5.0f;
             }
@@ -1978,7 +2008,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             const ColorToken ctok = tp.contrast_warning ? ColorToken::StatusBad : ColorToken::StatusGood;
             list.fill_rect(brect, ColorToken::SurfaceCard, 1.0f, "theme_preview");
             list.outline_rect(brect, bw, ctok, 1.0f, "theme_preview");
-            draw_clipped_text(list,
+            draw_text_a11y(list,
                               Rect{brect.x + pad * 0.5f, brect.y + pad * 0.2f,
                                    std::max(0.0f, brect.w - pad), small_lh},
                               tp.contrast_summary, tiny_sz, true, true, ctok, 1.0f, measurer, "theme_preview");
@@ -1992,7 +2022,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             list.fill_rect(Rect{rrect.x, rrect.y, std::min(3.5f, rrect.w), rrect.h}, ColorToken::StatusBad, 1.0f,
                            "theme_preview");
             list.outline_rect(rrect, bw, ColorToken::StatusBad, 1.0f, "theme_preview");
-            draw_clipped_text(list,
+            draw_text_a11y(list,
                               Rect{rrect.x + pad * 0.6f + 3.0f, rrect.y + pad * 0.25f,
                                    std::max(0.0f, rrect.w - pad * 1.2f - 3.0f), small_lh},
                               tp.revert_banner, tiny_sz, true, true, ColorToken::StatusBad, 1.0f, measurer,

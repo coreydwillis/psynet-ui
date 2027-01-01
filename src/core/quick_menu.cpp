@@ -3,6 +3,7 @@
 #include "psynet_ui/strings.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -16,6 +17,7 @@ namespace {
 constexpr const char* kActOpenPlayers = "psynet.open_players";
 constexpr const char* kActOpenRules = "psynet.open_rules";
 constexpr const char* kActOpenChat = "psynet.open_chat";
+constexpr const char* kActOpenRecentMessages = "psynet.open_recent_messages";
 constexpr const char* kActLeave = "psynet.leave";
 constexpr const char* kActCopyInvite = "psynet.copy_invite";
 constexpr const char* kActCopyInvitePw = "psynet.copy_invite_with_password";
@@ -31,6 +33,7 @@ constexpr const char* kActPlayerBan = "psynet.player.ban";
 constexpr const char* kRowPlayers = "psynet.room.players";
 constexpr const char* kRowRules = "psynet.room.rules";
 constexpr const char* kRowChat = "psynet.room.chat";
+constexpr const char* kRowRecentMessages = "psynet.room.recent_messages";
 constexpr const char* kRowLeave = "psynet.room.leave";
 constexpr const char* kRowInviteCopy = "psynet.invite.copy";
 constexpr const char* kRowInviteCopyPw = "psynet.invite.copy_with_password";
@@ -182,6 +185,60 @@ void QuickMenuController::clear_confirm() noexcept {
     armed_confirm_key_.clear();
     armed_confirm_banner_.clear();
     confirm_needs_release_ = false;
+    confirm_hold_active_ = false;
+    confirm_hold_elapsed_ = 0.0f;
+}
+
+float QuickMenuController::confirm_hold_progress() const noexcept {
+    if (!confirm_hold_active_) return 0.0f;
+    const float target = (std::isfinite(options_.confirm_hold_sec) && options_.confirm_hold_sec > 0.05f)
+                             ? options_.confirm_hold_sec
+                             : kDefaultConfirmHoldSec;
+    return std::clamp(confirm_hold_elapsed_ / target, 0.0f, 1.0f);
+}
+
+void QuickMenuController::open_recent_messages() {
+    menu_open_ = true;
+    rules_popup_.dismiss();
+    clear_confirm();
+    clear_feedback();
+    view_ = QuickMenuView::RecentMessages;
+    recent_selected_index_ = 0;
+}
+
+void QuickMenuController::set_recent_messages(const std::vector<HudToast>& messages) {
+    recent_messages_.clear();
+    const std::size_t start = messages.size() > 64u ? (messages.size() - 64u) : 0u;
+    for (std::size_t i = start; i < messages.size(); ++i) {
+        recent_messages_.push_back(messages[i]);
+    }
+    if (recent_selected_index_ >= static_cast<int>(recent_messages_.size())) {
+        recent_selected_index_ = 0;
+    }
+}
+
+std::vector<MenuRow> QuickMenuController::build_recent_message_rows() const {
+    const StringCatalog& tr = effective_strings();
+    std::vector<MenuRow> rows;
+    if (recent_messages_.empty()) {
+        MenuRow empty;
+        empty.id = "recent_empty";
+        empty.label = tr.get(str_id::kA11yRecentEmpty);
+        empty.tone = MenuRowTone::Neutral;
+        rows.push_back(std::move(empty));
+        return rows;
+    }
+    for (std::size_t i = recent_messages_.size(); i > 0u; --i) {
+        const HudToast& t = recent_messages_[i - 1u];
+        MenuRow r;
+        r.id = "recent_" + std::to_string(recent_messages_.size() - i);
+        r.label = format_hud_message(t, tr, false);
+        r.tone = (t.kind == MessageKind::Alert) ? MenuRowTone::Danger
+                 : (t.kind == MessageKind::Success) ? MenuRowTone::Positive
+                                                    : MenuRowTone::Neutral;
+        rows.push_back(std::move(r));
+    }
+    return rows;
 }
 
 void QuickMenuController::clear_feedback() noexcept {
@@ -329,6 +386,15 @@ std::vector<MenuTab> QuickMenuController::resolve_tabs(const OverlayHostSnapshot
             r.group = grp_room;
             r.shortcut = bindings.primary_keyboard_label(UiAction::ToggleChat);
             r.action_id = kActOpenChat;
+            room.rows.push_back(std::move(r));
+        }
+        if (options_.include_recent_messages_row && !row_id_exists(room.rows, kRowRecentMessages)) {
+            MenuRow r;
+            r.id = kRowRecentMessages;
+            r.label = tr.get(str_id::kA11yRecentTitle);
+            r.description = tr.get(str_id::kA11yRecentSubtitle);
+            r.group = grp_room;
+            r.action_id = kActOpenRecentMessages;
             room.rows.push_back(std::move(r));
         }
         if (options_.include_leave_row && session.connection != ConnectionState::Disconnected &&
@@ -903,6 +969,8 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
     }
 
     if (!menu_open_) {
+        last_announced_focus_.clear();
+        last_announced_confirm_.clear();
         res.menu_open = false;
         res.view = view_;
         res.hide_input_from_game = input.hide_input_from_game;
@@ -929,7 +997,8 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
             selected_action_id_.clear();
             action_row_cleared_ = false;
             clear_feedback();
-        } else if (view_ == QuickMenuView::Players || view_ == QuickMenuView::RulesViewer) {
+        } else if (view_ == QuickMenuView::Players || view_ == QuickMenuView::RulesViewer ||
+                   view_ == QuickMenuView::RecentMessages) {
             view_ = QuickMenuView::Tabs;
             clear_feedback();
         } else {
@@ -945,7 +1014,29 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
                 const MenuTab& tab = tabs[static_cast<std::size_t>(tidx)];
                 if (nav_up) move_row(-1, tab.rows, selected_row_id_, tab_row_cleared_);
                 else if (nav_down) move_row(1, tab.rows, selected_row_id_, tab_row_cleared_);
-                else if (pick_trig && !selected_row_id_.empty()) {
+                else if (confirm_hold_active_ && !pick_trig) {
+                    const std::string expected_key = "tab:" + tab.id + ":" + selected_row_id_;
+                    const int ridx = find_row_index(tab.rows, selected_row_id_);
+                    if (options_.confirm_mode != ConfirmMode::Hold || !activate_button_held ||
+                        armed_confirm_key_ != expected_key || ridx < 0 ||
+                        tab.rows[static_cast<std::size_t>(ridx)].disabled) {
+                        clear_confirm();
+                    } else {
+                        const float hold_dt = (std::isfinite(dt_sec) && dt_sec > 0.0f) ? dt_sec : 0.0f;
+                        const float target = (std::isfinite(options_.confirm_hold_sec) && options_.confirm_hold_sec > 0.05f)
+                                                 ? options_.confirm_hold_sec : kDefaultConfirmHoldSec;
+                        confirm_hold_elapsed_ += hold_dt;
+                        const int pct = std::clamp(static_cast<int>(std::lround(confirm_hold_elapsed_ * 100.0f / target)), 0, 100);
+                        armed_confirm_banner_ = tr.format(str_id::kQmenuConfirmHold, {{"percent", std::to_string(pct)}});
+                        if (confirm_hold_elapsed_ >= target) {
+                            const MenuRow& row = tab.rows[static_cast<std::size_t>(ridx)];
+                            clear_confirm();
+                            res.action_status = dispatch_row_action(row, action_kind_for_action_id(row.action_id), {}, true,
+                                                                    host, snapshot.session, nullptr);
+                            res.action_dispatched = true;
+                        }
+                    }
+                } else if (pick_trig && !selected_row_id_.empty()) {
                     const int ridx = find_row_index(tab.rows, selected_row_id_);
                     if (ridx >= 0) {
                         const MenuRow& row = tab.rows[static_cast<std::size_t>(ridx)];
@@ -963,6 +1054,11 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
                             view_ = QuickMenuView::Players;
                             player_row_cleared_ = false;
                             sync_players_selection(snapshot.session);
+                        } else if (row.action_id == kActOpenRecentMessages) {
+                            clear_confirm();
+                            clear_feedback();
+                            view_ = QuickMenuView::RecentMessages;
+                            recent_selected_index_ = 0;
                         } else if (row.action_id == kActOpenRules && rules != nullptr) {
                             clear_confirm();
                             clear_feedback();
@@ -983,7 +1079,13 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
                                                                  : str_id::kQmenuPopupToggledOff);
                         } else if (row.needs_confirm || row.risky) {
                             const std::string ckey = "tab:" + tab.id + ":" + row.id;
-                            if (armed_confirm_key_ != ckey) {
+                            if (options_.confirm_mode == ConfirmMode::Hold) {
+                                armed_confirm_key_ = ckey;
+                                confirm_hold_active_ = true;
+                                confirm_hold_elapsed_ = 0.0f;
+                                armed_confirm_banner_ = tr.format(str_id::kQmenuConfirmHold, {{"percent", "0"}});
+                                notice_text_.clear();
+                            } else if (armed_confirm_key_ != ckey) {
                                 armed_confirm_key_ = ckey;
                                 armed_confirm_banner_ = format_confirm_message(row, snapshot.session, nullptr, bindings);
                                 confirm_needs_release_ = true;
@@ -1032,14 +1134,42 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
             const std::vector<MenuRow> arows = build_player_action_rows(snapshot.session, *target);
             if (nav_up) move_row(-1, arows, selected_action_id_, action_row_cleared_);
             else if (nav_down) move_row(1, arows, selected_action_id_, action_row_cleared_);
-            else if (pick_trig && !selected_action_id_.empty()) {
+            else if (confirm_hold_active_ && !pick_trig) {
+                const std::string expected_key = "player:" + target->id + ":" + selected_action_id_;
+                const int aidx = find_row_index(arows, selected_action_id_);
+                if (options_.confirm_mode != ConfirmMode::Hold || !activate_button_held ||
+                    armed_confirm_key_ != expected_key || aidx < 0 ||
+                    arows[static_cast<std::size_t>(aidx)].disabled) {
+                    clear_confirm();
+                } else {
+                    const float hold_dt = (std::isfinite(dt_sec) && dt_sec > 0.0f) ? dt_sec : 0.0f;
+                    const float target_s = (std::isfinite(options_.confirm_hold_sec) && options_.confirm_hold_sec > 0.05f)
+                                               ? options_.confirm_hold_sec : kDefaultConfirmHoldSec;
+                    confirm_hold_elapsed_ += hold_dt;
+                    const int pct = std::clamp(static_cast<int>(std::lround(confirm_hold_elapsed_ * 100.0f / target_s)), 0, 100);
+                    armed_confirm_banner_ = tr.format(str_id::kQmenuConfirmHold, {{"percent", std::to_string(pct)}});
+                    if (confirm_hold_elapsed_ >= target_s) {
+                        const MenuRow& row = arows[static_cast<std::size_t>(aidx)];
+                        clear_confirm();
+                        res.action_status = dispatch_row_action(row, action_kind_for_action_id(row.action_id),
+                                                                target->id, true, host, snapshot.session, target);
+                        res.action_dispatched = true;
+                    }
+                }
+            } else if (pick_trig && !selected_action_id_.empty()) {
                 const int aidx = find_row_index(arows, selected_action_id_);
                 if (aidx >= 0) {
                     const MenuRow& row = arows[static_cast<std::size_t>(aidx)];
                     const OverlayActionKind kind = action_kind_for_action_id(row.action_id);
                     if (row.needs_confirm || row.risky) {
                         const std::string ckey = "player:" + target->id + ":" + row.id;
-                        if (armed_confirm_key_ != ckey) {
+                        if (options_.confirm_mode == ConfirmMode::Hold) {
+                            armed_confirm_key_ = ckey;
+                            confirm_hold_active_ = true;
+                            confirm_hold_elapsed_ = 0.0f;
+                            armed_confirm_banner_ = tr.format(str_id::kQmenuConfirmHold, {{"percent", "0"}});
+                            notice_text_.clear();
+                        } else if (armed_confirm_key_ != ckey) {
                             armed_confirm_key_ = ckey;
                             armed_confirm_banner_ = format_confirm_message(row, snapshot.session, target, bindings);
                             confirm_needs_release_ = true;
@@ -1059,6 +1189,12 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
                 }
             }
         }
+    } else if (view_ == QuickMenuView::RecentMessages) {
+        const int n = static_cast<int>(recent_messages_.size());
+        if (n > 0) {
+            if (nav_up) recent_selected_index_ = (recent_selected_index_ - 1 + n) % n;
+            else if (nav_down) recent_selected_index_ = (recent_selected_index_ + 1) % n;
+        }
     } else if (view_ == QuickMenuView::RulesViewer && rules != nullptr) {
         const std::vector<RulesTabView> rtabs = build_rules_tabs(*rules, tr);
         if (nav_left) switch_rules_tab(-1, rtabs);
@@ -1073,9 +1209,11 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
         }
     }
 
+    emit_announcements(snapshot, rules, bindings);
     res.menu_open = menu_open_;
     res.view = view_;
     res.confirm_armed = confirm_armed();
+    res.confirm_hold_progress = confirm_hold_progress();
     res.hide_input_from_game = menu_open_ || input.hide_input_from_game;
     return res;
 }
@@ -1168,8 +1306,11 @@ OverlayFrameState QuickMenuController::build_frame(const OverlayHostSnapshot& sn
                     qm.subtitle = sel.description;
                 }
             }
-            qm.footer_hint =
-                format_hint(confirm_armed() ? str_id::kQmenuFooterConfirm : str_id::kQmenuFooterTabs, bindings);
+            const char* fkey = confirm_armed()
+                                   ? (options_.confirm_mode == ConfirmMode::Hold ? str_id::kQmenuFooterHold
+                                                                                 : str_id::kQmenuFooterConfirm)
+                                   : str_id::kQmenuFooterTabs;
+            qm.footer_hint = format_hint(fkey, bindings);
         }
     } else if (view_ == QuickMenuView::Players) {
         qm.title = tr.get(str_id::kQmenuPlayersTitle);
@@ -1212,8 +1353,21 @@ OverlayFrameState QuickMenuController::build_frame(const OverlayHostSnapshot& sn
                 qm.subtitle = qm.rows[static_cast<std::size_t>(qm.selected_index)].description;
             }
         }
-        qm.footer_hint =
-            format_hint(confirm_armed() ? str_id::kQmenuFooterConfirm : str_id::kQmenuFooterSub, bindings);
+        const char* fkey = confirm_armed()
+                               ? (options_.confirm_mode == ConfirmMode::Hold ? str_id::kQmenuFooterHold
+                                                                             : str_id::kQmenuFooterConfirm)
+                               : str_id::kQmenuFooterSub;
+        qm.footer_hint = format_hint(fkey, bindings);
+    } else if (view_ == QuickMenuView::RecentMessages) {
+        qm.title = tr.get(str_id::kA11yRecentTitle);
+        qm.subtitle = tr.get(str_id::kA11yRecentSubtitle);
+        qm.show_row_numbers = false;
+        qm.rows = build_recent_message_rows();
+        qm.selected_index = recent_messages_.empty()
+                                ? 0
+                                : std::clamp(recent_selected_index_, 0, static_cast<int>(qm.rows.size()) - 1);
+        all_pages.push_back(qm.rows);
+        qm.footer_hint = format_hint(str_id::kQmenuFooterSub, bindings);
     } else if (view_ == QuickMenuView::RulesViewer && rules != nullptr) {
         const std::vector<RulesTabView> rtabs = build_rules_tabs(*rules, tr);
         qm.title = tr.get(str_id::kRulesTitle);
@@ -1238,6 +1392,37 @@ OverlayFrameState QuickMenuController::build_frame(const OverlayHostSnapshot& sn
 
     populate_steady_metrics(qm, all_pages);
     return frame;
+}
+
+void QuickMenuController::emit_announcements(const OverlayHostSnapshot& snapshot, const RulesSnapshot* rules,
+                                             const InputBindings& bindings) {
+    if (announcer_ == nullptr || !menu_open_) return;
+    const StringCatalog& tr = effective_strings();
+    const OverlayFrameState frame = build_frame(snapshot, rules, 1280, 720, 100, 0.0f, bindings);
+    const std::string focus = describe_frame_focus_plain_text(frame, &tr);
+    if (!focus.empty() && focus != last_announced_focus_) {
+        last_announced_focus_ = focus;
+        announcer_->push(AnnouncementKind::FocusChanged, AnnouncementPriority::Polite, focus);
+    }
+    if (confirm_armed() && !confirm_hold_active_) {
+        if (!armed_confirm_banner_.empty() && armed_confirm_banner_ != last_announced_confirm_) {
+            last_announced_confirm_ = armed_confirm_banner_;
+            announcer_->push(AnnouncementKind::ConfirmPrompt, AnnouncementPriority::Assertive,
+                             armed_confirm_banner_);
+        }
+    } else if (confirm_hold_active_ && last_announced_confirm_ != armed_confirm_key_) {
+        last_announced_confirm_ = armed_confirm_key_;
+        announcer_->push(AnnouncementKind::ConfirmPrompt, AnnouncementPriority::Assertive, armed_confirm_banner_);
+    } else if (!confirm_armed()) {
+        last_announced_confirm_.clear();
+    }
+    const std::string active_notice = !action_banner_.empty() ? action_banner_ : notice_text_;
+    if (!active_notice.empty() && active_notice != last_announced_notice_) {
+        last_announced_notice_ = active_notice;
+        announcer_->push(AnnouncementKind::Notice, AnnouncementPriority::Polite, active_notice);
+    } else if (active_notice.empty()) {
+        last_announced_notice_.clear();
+    }
 }
 
 } // namespace psynet_ui
