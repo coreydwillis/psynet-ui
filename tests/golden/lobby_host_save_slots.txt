@@ -1,0 +1,28 @@
+draw_list screen=1280x720 scale=1.0 layout=1280.0x720.0 count=27
+fill_rect rect=0.0,0.0,1280.0,720.0 color=surface.scrim@1.0 role=quick_menu_scrim
+fill_rect rect=290.0,115.2,700.0,148.2 color=surface.panel@1.0 role=quick_menu
+outline_rect rect=290.0,115.2,700.0,148.2 w=1.0 color=border.default@1.0 role=quick_menu
+fill_rect rect=290.0,115.2,3.5,148.2 color=accent.lime@1.0 role=quick_menu
+push_clip rect=290.0,115.2,700.0,148.2 role=quick_menu
+fill_rect rect=293.5,116.2,695.5,50.9 color=surface.header@1.0 role=quick_menu
+line p=290.0,166.1->990.0,166.1 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,119.2,678.3,22.0 size=15.7 bold "Save slots" color=accent.lime@1.0 role=quick_menu
+text rect=301.8,141.2,678.3,16.5 size=11.8 "Clear Slot 1? Press [F] again to confirm." color=text.secondary@1.0 role=quick_menu
+fill_rect rect=293.0,169.6,694.0,19.6 color=selection.fill@1.0 role=menu_row
+fill_rect rect=293.0,169.6,3.0,19.6 color=status.bad@1.0 role=menu_row
+fill_rect rect=920.5,171.2,59.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=920.5,171.2,59.5,16.5 w=1.0 color=status.bad@1.0 role=menu_pill
+text rect=927.5,175.0,45.5,16.5 size=10.1 bold "Confirm" color=status.bad@1.0 role=menu_pill
+text rect=301.8,173.3,610.8,19.6 size=14.0 bold "Slot 1" color=status.bad@1.0 role=menu_row
+fill_rect rect=293.0,189.2,694.0,19.6 color=surface.row_alt@1.0 role=menu_row
+fill_rect rect=933.5,190.8,46.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=933.5,190.8,46.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
+text rect=940.5,194.6,32.5,16.5 size=10.1 bold "Empty" color=status.neutral@1.0 role=menu_pill
+text rect=301.8,192.9,623.8,19.6 size=14.0 "Slot 2" color=text.primary@1.0 role=menu_row
+fill_rect rect=933.5,210.4,46.5,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=933.5,210.4,46.5,16.5 w=1.0 color=status.good@1.0 role=menu_pill
+text rect=940.5,214.2,32.5,16.5 size=10.1 bold "Ready" color=status.good@1.0 role=menu_pill
+text rect=301.8,212.5,623.8,19.6 size=14.0 "Slot 3" color=text.primary@1.0 role=menu_row
+line p=290.0,238.9->990.0,238.9 w=1.0 color=border.subtle@1.0 role=quick_menu
+text rect=301.8,242.4,678.3,16.5 size=11.8 "[Up/Down] Move | [Enter] Pick | [F] Clear | [Esc] Back" color=text.secondary@1.0 role=quick_menu
+pop_clip
