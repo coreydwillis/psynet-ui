@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <vector>
 
 namespace psynet_ui {
 
@@ -1447,6 +1448,20 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             }
         }
         const float bar_w = theme.shape.accent_bar_width;
+        std::vector<Rect> placed_custom_rects;
+        placed_custom_rects.reserve(state.custom_panels.size());
+        struct AnchorCandidate {
+            CustomHudAnchor corner = CustomHudAnchor::TopLeft;
+            Rect rect;
+        };
+        auto overlaps_placed_custom = [&](const Rect& r) noexcept {
+            for (const Rect& pr : placed_custom_rects) {
+                if (pr.x < r.right() && pr.right() > r.x && pr.y < r.bottom() && pr.bottom() > r.y) {
+                    return true;
+                }
+            }
+            return false;
+        };
         for (const CustomHudPanel& cp : state.custom_panels) {
             if (!cp.visible || (panel.photo_mode && !cp.persist_in_photo_mode)) continue;
             const bool non_empty =
@@ -1488,49 +1503,60 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
 
             const float left_x = kEdgeMargin;
             const float right_x = std::max(kEdgeMargin, vw - kEdgeMargin - cw);
-            Rect cands[4]{};
+            AnchorCandidate cands[4]{};
             if (cp.anchor == CustomHudAnchor::TopLeft) {
-                cands[0] = clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh);
-                cands[1] = clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh);
-                cands[2] = clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh);
-                cands[3] = clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh);
+                cands[0] = {CustomHudAnchor::TopLeft, clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh)};
+                cands[1] = {CustomHudAnchor::TopRight, clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh)};
+                cands[2] = {CustomHudAnchor::BottomLeft,
+                            clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh)};
+                cands[3] = {CustomHudAnchor::BottomRight,
+                            clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh)};
             } else if (cp.anchor == CustomHudAnchor::TopRight) {
-                cands[0] = clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh);
-                cands[1] = clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh);
-                cands[2] = clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh);
-                cands[3] = clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh);
+                cands[0] = {CustomHudAnchor::TopRight, clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh)};
+                cands[1] = {CustomHudAnchor::BottomRight,
+                            clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh)};
+                cands[2] = {CustomHudAnchor::TopLeft, clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh)};
+                cands[3] = {CustomHudAnchor::BottomLeft,
+                            clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh)};
             } else if (cp.anchor == CustomHudAnchor::BottomLeft) {
-                cands[0] = clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh);
-                cands[1] = clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh);
-                cands[2] = clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh);
-                cands[3] = clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh);
+                cands[0] = {CustomHudAnchor::BottomLeft,
+                            clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh)};
+                cands[1] = {CustomHudAnchor::TopLeft, clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh)};
+                cands[2] = {CustomHudAnchor::BottomRight,
+                            clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh)};
+                cands[3] = {CustomHudAnchor::TopRight, clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh)};
             } else {
-                cands[0] = clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh);
-                cands[1] = clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh);
-                cands[2] = clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh);
-                cands[3] = clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh);
+                cands[0] = {CustomHudAnchor::BottomRight,
+                            clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh)};
+                cands[1] = {CustomHudAnchor::TopRight, clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh)};
+                cands[2] = {CustomHudAnchor::BottomLeft,
+                            clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh)};
+                cands[3] = {CustomHudAnchor::TopLeft, clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh)};
             }
 
             Rect crect{};
+            CustomHudAnchor placed_corner = cp.anchor;
             bool placed = false;
-            for (const Rect& cand : cands) {
-                if (!state.safe_zones.overlaps_any(cand, vw, vh)) {
-                    crect = cand;
+            for (const AnchorCandidate& cand : cands) {
+                if (!state.safe_zones.overlaps_any(cand.rect, vw, vh) && !overlaps_placed_custom(cand.rect)) {
+                    crect = cand.rect;
+                    placed_corner = cand.corner;
                     placed = true;
                     break;
                 }
             }
             if (!placed) continue;
 
-            if (cp.anchor == CustomHudAnchor::TopLeft && std::fabs(crect.x - left_x) < 1.0f) {
+            if (placed_corner == CustomHudAnchor::TopLeft) {
                 tl_y = std::max(tl_y, crect.bottom() + gap * 0.75f);
-            } else if (cp.anchor == CustomHudAnchor::TopRight && std::fabs(crect.x - right_x) < 1.0f) {
+            } else if (placed_corner == CustomHudAnchor::TopRight) {
                 tr_y = std::max(tr_y, crect.bottom() + gap * 0.75f);
-            } else if (cp.anchor == CustomHudAnchor::BottomLeft && std::fabs(crect.x - left_x) < 1.0f) {
+            } else if (placed_corner == CustomHudAnchor::BottomLeft) {
                 bl_y = std::min(bl_y, crect.y - gap * 0.75f);
-            } else if (cp.anchor == CustomHudAnchor::BottomRight && std::fabs(crect.x - right_x) < 1.0f) {
+            } else if (placed_corner == CustomHudAnchor::BottomRight) {
                 br_y = std::min(br_y, crect.y - gap * 0.75f);
             }
+            placed_custom_rects.push_back(crect);
 
             const ColorToken c_accent = accent_color_token(cp.accent);
             draw_framed_panel(list, crect, theme, c_accent, 0.96f, "custom_panel");

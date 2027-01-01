@@ -1,6 +1,7 @@
 #include "psynet_ui/radial_wheel.h"
 
 #include "psynet_ui/strings.h"
+#include "psynet_ui/untrusted.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,16 +19,22 @@ constexpr float kMouseDeadZone = 18.0f;
 constexpr float kMouseMaxReach = 60.0f;
 constexpr float kHysteresisFactor = 0.58f;
 
+std::size_t effective_wheel_count(const std::vector<RadialWheelItem>& items) noexcept {
+    return std::min(items.size(), kMaxWheelItems);
+}
+
 int find_item_index_by_id(const std::vector<RadialWheelItem>& items, const std::string& id) {
     if (id.empty()) return -1;
-    for (std::size_t i = 0u; i < items.size(); ++i) {
+    const std::size_t count = effective_wheel_count(items);
+    for (std::size_t i = 0u; i < count; ++i) {
         if (items[i].id == id) return static_cast<int>(i);
     }
     return -1;
 }
 
 int find_equipped_index(const std::vector<RadialWheelItem>& items) {
-    for (std::size_t i = 0u; i < items.size(); ++i) {
+    const std::size_t count = effective_wheel_count(items);
+    for (std::size_t i = 0u; i < count; ++i) {
         if (items[i].equipped && !items[i].disabled) return static_cast<int>(i);
     }
     return -1;
@@ -77,7 +84,7 @@ void RadialWheelController::begin_close(bool start_guard) noexcept {
 }
 
 void RadialWheelController::open(const std::vector<RadialWheelItem>& items) {
-    if (items.empty()) {
+    if (effective_wheel_count(items) == 0u) {
         begin_close(false);
         selected_index_ = -1;
         selected_item_id_.clear();
@@ -107,7 +114,7 @@ void RadialWheelController::close(bool cancelled) noexcept {
 }
 
 void RadialWheelController::select_slot(int index, const std::vector<RadialWheelItem>& items) {
-    if (index < 0 || index >= static_cast<int>(items.size())) {
+    if (index < 0 || index >= static_cast<int>(effective_wheel_count(items))) {
         selected_index_ = -1;
         selected_item_id_.clear();
         return;
@@ -117,12 +124,13 @@ void RadialWheelController::select_slot(int index, const std::vector<RadialWheel
 }
 
 void RadialWheelController::step_slot(int delta, const std::vector<RadialWheelItem>& items) {
-    if (items.empty()) {
+    const std::size_t count = effective_wheel_count(items);
+    if (count == 0u) {
         selected_index_ = -1;
         selected_item_id_.clear();
         return;
     }
-    const int n = static_cast<int>(items.size());
+    const int n = static_cast<int>(count);
     int next = 0;
     if (selected_index_ < 0 || selected_index_ >= n) {
         next = (delta >= 0) ? 0 : (n - 1);
@@ -134,7 +142,8 @@ void RadialWheelController::step_slot(int delta, const std::vector<RadialWheelIt
 }
 
 void RadialWheelController::sync_items(const std::vector<RadialWheelItem>& items) {
-    if (items.empty()) {
+    const std::size_t count = effective_wheel_count(items);
+    if (count == 0u) {
         selected_index_ = -1;
         selected_item_id_.clear();
         if (open_) begin_close(false);
@@ -148,7 +157,7 @@ void RadialWheelController::sync_items(const std::vector<RadialWheelItem>& items
             selected_index_ = -1;
             selected_item_id_.clear();
         }
-    } else if (selected_index_ >= static_cast<int>(items.size())) {
+    } else if (selected_index_ >= static_cast<int>(count)) {
         selected_index_ = -1;
     }
 }
@@ -170,6 +179,8 @@ RadialWheelStepResult RadialWheelController::handle_input(const InputFrame& fram
                                                           const std::vector<RadialWheelItem>& items,
                                                           const InputBindings& bindings) {
     RadialWheelStepResult res;
+    const std::size_t count = effective_wheel_count(items);
+    const int count_i = static_cast<int>(count);
     const float dt = (std::isfinite(frame.dt_sec) && frame.dt_sec > 0.0f) ? frame.dt_sec : 0.0f;
     device_tracker_.update(frame);
 
@@ -206,7 +217,7 @@ RadialWheelStepResult RadialWheelController::handle_input(const InputFrame& fram
             }
         }
         if (trigger_pressed && !ignore_trigger_until_release_ && frame.focused && !frame.game_menu_open &&
-            !items.empty()) {
+            count > 0u) {
             open(items);
         }
         prev_trigger_held_ = trigger_held;
@@ -254,7 +265,7 @@ RadialWheelStepResult RadialWheelController::handle_input(const InputFrame& fram
     }
 
     // Direct number keys 1..9 select and immediately commit enabled items.
-    const std::size_t digit_limit = std::min<std::size_t>(items.size(), 9u);
+    const std::size_t digit_limit = std::min<std::size_t>(count, 9u);
     for (std::size_t di = 0u; di < digit_limit; ++di) {
         const PhysicalKey dk = digit_key_for_index(di);
         if (dk != PhysicalKey::None && frame.keys.down(dk) && !prev_keys_.down(dk)) {
@@ -272,6 +283,9 @@ RadialWheelStepResult RadialWheelController::handle_input(const InputFrame& fram
                     return res;
                 }
             } else {
+                if (trigger_held && config_.trigger_mode == RadialWheelTriggerMode::HoldToSelect) {
+                    ignore_trigger_until_release_ = true;
+                }
                 finalize_commit(static_cast<int>(di));
                 prev_trigger_held_ = trigger_held;
                 prev_keys_ = frame.keys;
@@ -294,7 +308,7 @@ RadialWheelStepResult RadialWheelController::handle_input(const InputFrame& fram
             len = kMouseMaxReach;
         }
         if (len >= kMouseDeadZone) {
-            select_slot(slot_from_angle(mouse_x_, mouse_y_, static_cast<int>(items.size()), selected_index_), items);
+            select_slot(slot_from_angle(mouse_x_, mouse_y_, count_i, selected_index_), items);
         }
     }
 
@@ -303,7 +317,7 @@ RadialWheelStepResult RadialWheelController::handle_input(const InputFrame& fram
     const float sy = static_cast<float>(frame.stick_ly);
     const float slen = std::sqrt(sx * sx + sy * sy);
     if (slen >= static_cast<float>(std::max(1, config_.stick_deadzone))) {
-        select_slot(slot_from_angle(sx, sy, static_cast<int>(items.size()), selected_index_), items);
+        select_slot(slot_from_angle(sx, sy, count_i, selected_index_), items);
     }
 
     // 3. Scroll wheel and digital directional stepping (analog stick aims directly above, never double-steps).
@@ -335,7 +349,7 @@ RadialWheelStepResult RadialWheelController::handle_input(const InputFrame& fram
 
     if (config_.trigger_mode == RadialWheelTriggerMode::HoldToSelect) {
         if (trigger_released) {
-            if (selected_index_ >= 0 && selected_index_ < static_cast<int>(items.size())) {
+            if (selected_index_ >= 0 && selected_index_ < count_i) {
                 if (items[static_cast<std::size_t>(selected_index_)].disabled) {
                     res.blocked_disabled = true;
                     res.cancelled = true;
@@ -348,7 +362,7 @@ RadialWheelStepResult RadialWheelController::handle_input(const InputFrame& fram
                 begin_close(true);
             }
         } else if (pick_pressed) {
-            if (selected_index_ >= 0 && selected_index_ < static_cast<int>(items.size())) {
+            if (selected_index_ >= 0 && selected_index_ < count_i) {
                 if (items[static_cast<std::size_t>(selected_index_)].disabled) {
                     res.blocked_disabled = true;
                 } else {
@@ -366,7 +380,7 @@ RadialWheelStepResult RadialWheelController::handle_input(const InputFrame& fram
             begin_close(true);
             res.cancelled = true;
         } else if (pick_pressed) {
-            if (selected_index_ >= 0 && selected_index_ < static_cast<int>(items.size())) {
+            if (selected_index_ >= 0 && selected_index_ < count_i) {
                 if (items[static_cast<std::size_t>(selected_index_)].disabled) {
                     res.blocked_disabled = true;
                 } else {
@@ -411,7 +425,8 @@ RadialWheelStepResult RadialWheelController::handle_input(const InputFrame& fram
 RadialWheelOverlayState RadialWheelController::build_overlay_state(const std::vector<RadialWheelItem>& items,
                                                                    const InputBindings& bindings) const {
     RadialWheelOverlayState out;
-    if (!open_ || items.empty()) return out;
+    const std::size_t count = effective_wheel_count(items);
+    if (!open_ || count == 0u) return out;
     const StringCatalog& tr = effective_strings();
     out.open = true;
     out.title = config_.title.empty() ? tr.get(str_id::kWheelTitleDefault) : config_.title;
@@ -421,12 +436,12 @@ RadialWheelOverlayState RadialWheelController::build_overlay_state(const std::ve
     out.show_slot_numbers = config_.show_slot_numbers;
     out.use_custom_accent = config_.use_custom_accent;
     out.accent = config_.accent;
-    out.items = items;
+    out.items.assign(items.begin(), items.begin() + static_cast<std::ptrdiff_t>(count));
 
     int sel = -1;
     if (!selected_item_id_.empty()) {
         sel = find_item_index_by_id(items, selected_item_id_);
-    } else if (selected_index_ >= 0 && selected_index_ < static_cast<int>(items.size())) {
+    } else if (selected_index_ >= 0 && selected_index_ < static_cast<int>(count)) {
         sel = selected_index_;
     }
     out.selected_index = sel;

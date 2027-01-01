@@ -545,6 +545,98 @@ void test_pseudolocale_layout_sweep() {
     }
 }
 
+void test_wheel_caps_items_at_max() {
+    psynet_ui::StringCatalog tr;
+    std::vector<psynet_ui::RadialWheelItem> items;
+    for (int i = 0; i < 20; ++i) {
+        items.push_back(make_weapon("w" + std::to_string(i), "Weapon " + std::to_string(i), "", i == 18));
+    }
+
+    psynet_ui::RadialWheelConfig cfg;
+    cfg.preselect_equipped = true;
+    cfg.allow_center_cancel = false;
+
+    psynet_ui::RadialWheelController wheel;
+    wheel.set_strings(&tr);
+    wheel.set_config(cfg);
+    wheel.open(items);
+
+    // Item 18 is past kMaxWheelItems (16), so open falls back to slot 0.
+    CHECK(wheel.selected_index() == 0);
+    CHECK(wheel.build_overlay_state(items).items.size() == psynet_ui::kMaxWheelItems);
+
+    // Stepping backward wraps to slot 15 (kMaxWheelItems - 1), not slot 19.
+    psynet_ui::InputFrame f_left = idle_frame();
+    f_left.keys.set(psynet_ui::PhysicalKey::ArrowLeft, true);
+    auto r_left = wheel.handle_input(f_left, false, items);
+    CHECK(r_left.selected_index == static_cast<int>(psynet_ui::kMaxWheelItems) - 1);
+    CHECK(r_left.selected_item_id == "w15");
+
+    // Stepping forward wraps back to slot 0.
+    psynet_ui::InputFrame f_right = idle_frame();
+    f_right.keys.set(psynet_ui::PhysicalKey::ArrowRight, true);
+    auto r_right = wheel.handle_input(f_right, false, items);
+    CHECK(r_right.selected_index == 0);
+    CHECK(r_right.selected_item_id == "w0");
+
+    // Stepping back to slot 15 and shifting 4 new items ahead of it pushes w15 past kMaxWheelItems,
+    // which clears selection via sync_items().
+    wheel.handle_input(idle_frame(), false, items);
+    auto r_back = wheel.handle_input(f_left, false, items);
+    CHECK(r_back.selected_index == static_cast<int>(psynet_ui::kMaxWheelItems) - 1);
+    CHECK(r_back.selected_item_id == "w15");
+    for (int i = 0; i < 4; ++i) {
+        items.insert(items.begin(), make_weapon("pre" + std::to_string(i), "Pre " + std::to_string(i)));
+    }
+    auto r_shifted = wheel.handle_input(idle_frame(), false, items);
+    CHECK(r_shifted.selected_index == -1);
+    CHECK(r_shifted.selected_item_id.empty());
+    CHECK(wheel.build_overlay_state(items).selected_index == -1);
+}
+
+void test_custom_hud_fallback_corner_advances_cursor() {
+    psynet_ui::StringCatalog tr;
+    psynet_ui::Theme theme = psynet_ui::default_theme();
+
+    psynet_ui::OverlayFrameState frame;
+    frame.screen_w = 1280;
+    frame.screen_h = 720;
+    frame.safe_zones.zones.push_back(
+        psynet_ui::SafeZone{"tl_block", psynet_ui::SafeZoneKind::Custom, 0.0f, 0.0f, 0.45f, 0.45f});
+
+    psynet_ui::CustomHudPanel panel_a;
+    panel_a.id = "panel_a";
+    panel_a.visible = true;
+    panel_a.anchor = psynet_ui::CustomHudAnchor::TopLeft;
+    panel_a.title = "Panel A";
+    panel_a.subtitle = "Displaced to top right";
+
+    psynet_ui::CustomHudPanel panel_b;
+    panel_b.id = "panel_b";
+    panel_b.visible = true;
+    panel_b.anchor = psynet_ui::CustomHudAnchor::TopRight;
+    panel_b.title = "Panel B";
+    panel_b.subtitle = "Stacks below panel A";
+
+    frame.custom_panels = {panel_a, panel_b};
+
+    const auto dl = psynet_ui::build_overlay_draw_list(frame, theme, {}, &tr);
+    std::vector<psynet_ui::Rect> rects;
+    for (const psynet_ui::DrawCommand& cmd : dl.commands) {
+        if (cmd.kind == psynet_ui::DrawCommandKind::PushClip && cmd.role == "custom_panel") {
+            rects.push_back(cmd.rect);
+        }
+    }
+    CHECK(rects.size() == 2u);
+    if (rects.size() == 2u) {
+        CHECK(!frame.safe_zones.overlaps_any(rects[0], dl.layout_w, dl.layout_h));
+        CHECK(!frame.safe_zones.overlaps_any(rects[1], dl.layout_w, dl.layout_h));
+        const bool intersects = rects[0].x < rects[1].right() && rects[0].right() > rects[1].x &&
+                                rects[0].y < rects[1].bottom() && rects[0].bottom() > rects[1].y;
+        CHECK(!intersects);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -553,6 +645,8 @@ int main() {
     test_multiplayer_host_dispatch_and_input_capture();
     test_single_player_quick_menu_and_custom_hud_panels();
     test_pseudolocale_layout_sweep();
+    test_wheel_caps_items_at_max();
+    test_custom_hud_fallback_corner_advances_cursor();
 
     if (g_failures != 0) {
         std::fprintf(stderr, "%d check(s) failed\n", g_failures);
