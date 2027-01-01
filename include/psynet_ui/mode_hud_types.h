@@ -18,7 +18,17 @@ enum class MessageKind : std::uint8_t {
     Success = 1,
     Alert = 2,
     Celebrate = 3,
-    Whisper = 4,
+    Chat = 4,
+    Whisper = 5,
+    JoinLeave = 6,
+    Event = 7,
+};
+
+enum class StatusState : std::uint8_t {
+    Off = 0,
+    Connecting = 1,
+    Connected = 2,
+    Problem = 3,
 };
 
 struct HudToast {
@@ -26,7 +36,47 @@ struct HudToast {
     MessageKind kind = MessageKind::Info;
     float age_sec = 0.0f;
     float duration_sec = 10.0f;
+    std::string sender;
 };
+
+// Short non-color marker drawn beside every message so meaning never depends on color alone.
+inline const char* message_kind_tag(MessageKind kind) {
+    switch (kind) {
+    case MessageKind::Success: return "[+]";
+    case MessageKind::Alert: return "[!]";
+    case MessageKind::Celebrate: return "[*]";
+    case MessageKind::Chat: return "[CHAT]";
+    case MessageKind::Whisper: return "[W]";
+    case MessageKind::JoinLeave: return "[<>]";
+    case MessageKind::Event: return "[EV]";
+    case MessageKind::Info:
+    default: return "[i]";
+    }
+}
+
+inline std::string format_hud_message(const HudToast& toast) {
+    std::string out = message_kind_tag(toast.kind);
+    if (!toast.sender.empty()) {
+        out += " ";
+        out += toast.sender;
+        out += ":";
+    }
+    if (!toast.text.empty()) {
+        out += " ";
+        out += toast.text;
+    }
+    return out;
+}
+
+inline const char* status_state_label(StatusState state) {
+    switch (state) {
+    case StatusState::Connecting: return "CONNECTING";
+    case StatusState::Connected: return "ONLINE";
+    case StatusState::Problem: return "ISSUE";
+    case StatusState::Off:
+    default: return "OFF";
+    }
+}
 
 enum class RadarBlipKind : std::uint8_t {
     Teammate = 0,
@@ -66,6 +116,7 @@ struct ModeHudPanel {
     std::string subtitle;
     std::string role_banner;
     std::string center_alert;
+    bool center_alert_persist_in_photo_mode = false;
     float progress_fraction = -1.0f; // [0, 1] when active; < 0 hides progress bar
     std::string progress_label;
     int local_rank_index = -1; // Index into scoreboard_lines for local player highlight
@@ -83,6 +134,7 @@ struct ModeHudPanel {
     bool operator==(const ModeHudPanel& o) const {
         return visible == o.visible && accent == o.accent && title == o.title && subtitle == o.subtitle &&
                role_banner == o.role_banner && center_alert == o.center_alert &&
+               center_alert_persist_in_photo_mode == o.center_alert_persist_in_photo_mode &&
                static_cast<int>(progress_fraction * 100.0f) == static_cast<int>(o.progress_fraction * 100.0f) &&
                progress_label == o.progress_label && local_rank_index == o.local_rank_index &&
                scoreboard_lines == o.scoreboard_lines && hotkey_strip == o.hotkey_strip &&
@@ -99,6 +151,7 @@ struct ModeHudPanel {
 struct ChatOverlayState {
     bool open = false;
     bool mask_input = false;
+    bool is_command_mode = false;
     std::string prompt_title;
     std::string input_text;
     std::string ghost_suffix;
@@ -107,12 +160,14 @@ struct ChatOverlayState {
     int autocomplete_index = -1;
     std::vector<std::string> recent_lines;
     std::vector<MessageKind> recent_kinds;
+    std::vector<std::string> recent_senders;
 
     bool operator==(const ChatOverlayState& o) const {
-        return open == o.open && mask_input == o.mask_input && prompt_title == o.prompt_title &&
-               input_text == o.input_text && ghost_suffix == o.ghost_suffix && hint_line == o.hint_line &&
-               autocomplete_matches == o.autocomplete_matches && autocomplete_index == o.autocomplete_index &&
-               recent_lines == o.recent_lines && recent_kinds == o.recent_kinds;
+        return open == o.open && mask_input == o.mask_input && is_command_mode == o.is_command_mode &&
+               prompt_title == o.prompt_title && input_text == o.input_text && ghost_suffix == o.ghost_suffix &&
+               hint_line == o.hint_line && autocomplete_matches == o.autocomplete_matches &&
+               autocomplete_index == o.autocomplete_index && recent_lines == o.recent_lines &&
+               recent_kinds == o.recent_kinds && recent_senders == o.recent_senders;
     }
     bool operator!=(const ChatOverlayState& o) const { return !(*this == o); }
 };
@@ -132,56 +187,44 @@ struct EmoteWheelOverlayState {
     bool operator!=(const EmoteWheelOverlayState& o) const { return !(*this == o); }
 };
 
-// A menu row split into its label text and a state pill drawn at the right.
-// "Friendly Fire: ON" becomes "Friendly Fire" with an ON pill so the state is not written twice.
-struct QuickMenuRow {
-    enum class Tone { None, On, OnRisky, Off, Ready, Locked, Active };
-    std::string text;
-    std::string tag;
-    Tone tone = Tone::None;
+enum class MenuRowTone : std::uint8_t {
+    None = 0,
+    Positive,
+    Negative,
+    Active,
+    Neutral,
+    Danger,
 };
 
-inline QuickMenuRow quick_menu_row(const std::string& label) {
-    struct Mark {
-        const char* text;
-        const char* tag;
-        QuickMenuRow::Tone tone;
-    };
-    static constexpr Mark kMarks[] = {
-        {": LOCKED", "LOCKED", QuickMenuRow::Tone::Locked},
-        {": READY", "READY", QuickMenuRow::Tone::Ready},
-        {"(ACTIVE)", "ACTIVE", QuickMenuRow::Tone::Active},
-        {": ON", "ON", QuickMenuRow::Tone::On},
-        {"Free-Roam ON", "ON", QuickMenuRow::Tone::On},
-        {": OFF", "OFF", QuickMenuRow::Tone::Off},
-    };
-    QuickMenuRow row;
-    row.text = label;
-    for (const Mark& m : kMarks) {
-        std::size_t at = label.find(m.text);
-        if (at == std::string::npos) continue;
-        const std::string mark = m.text;
-        const std::string rest = label.substr(at + mark.size());
-        if (!rest.empty() && rest[0] >= 'A' && rest[0] <= 'Z') continue; // ": ONLINE" is not ON
-        row.tag = m.tag;
-        row.tone = m.tone;
-        const bool risky = label.find("Friendly Fire") != std::string::npos ||
-                           label.find("One-Hit KO") != std::string::npos;
-        if (risky && row.tone == QuickMenuRow::Tone::On) row.tone = QuickMenuRow::Tone::OnRisky;
-        // Strip the state only when it stands alone at the end or before a parenthetical note
-        if (mark[0] == 'F') at += 9; // Keep "Free-Roam"
-        if (rest.empty() || rest.rfind(" (", 0) == 0) {
-            row.text = label.substr(0, at);
-            while (!row.text.empty() && row.text.back() == ' ') row.text.pop_back();
-            row.text += rest;
-        }
-        break;
-    }
-    return row;
-}
+struct MenuRow {
+    std::string id;
+    std::string label;
+    std::string description;
+    std::string value_text;
+    std::string group;
+    std::string shortcut;
+    MenuRowTone tone = MenuRowTone::None;
+    bool host_only = false;
+    bool risky = false;
+    bool needs_confirm = false;
+    bool confirming = false;
+    bool disabled = false;
+    std::string disabled_reason;
+    std::string action_id;
+    std::string action_arg;
+    std::string required_service;
+    bool hide_if_service_missing = false;
 
-// A badge that only says ON or OFF is drawn as the same pill a label's own state gets.
-inline bool is_state_badge(const std::string& badge) { return badge == "ON" || badge == "OFF"; }
+    bool operator==(const MenuRow& o) const {
+        return id == o.id && label == o.label && description == o.description && value_text == o.value_text &&
+               group == o.group && shortcut == o.shortcut && tone == o.tone && host_only == o.host_only &&
+               risky == o.risky && needs_confirm == o.needs_confirm && confirming == o.confirming &&
+               disabled == o.disabled && disabled_reason == o.disabled_reason && action_id == o.action_id &&
+               action_arg == o.action_arg && required_service == o.required_service &&
+               hide_if_service_missing == o.hide_if_service_missing;
+    }
+    bool operator!=(const MenuRow& o) const { return !(*this == o); }
+};
 
 struct QuickMenuOverlayState {
     bool open = false;
@@ -190,6 +233,8 @@ struct QuickMenuOverlayState {
     std::string footer_hint;
     int selected_index = 0;
     bool show_row_numbers = true;
+    // Structured rows take precedence over legacy items/shortcuts/section_breaks when non-empty.
+    std::vector<MenuRow> rows;
     std::vector<std::string> items;
     std::vector<std::string> shortcuts;
     // Title drawn above a row that starts a new group, or "-" for just a divider line.
@@ -207,14 +252,28 @@ struct QuickMenuOverlayState {
 
     int section_titles() const {
         int n = 0;
+        if (!rows.empty()) {
+            for (std::size_t i = 0; i < rows.size(); ++i) {
+                const std::string& g = rows[i].group;
+                if (g.size() > 1u && (i == 0u || g != rows[i - 1u].group)) ++n;
+            }
+            return n;
+        }
         for (std::size_t i = 0; i < section_breaks.size() && i < items.size(); ++i) {
-            if (section_breaks[i].size() > 1) ++n;
+            if (section_breaks[i].size() > 1u) ++n;
         }
         return n;
     }
 
     int section_gaps() const {
         int n = 0;
+        if (!rows.empty()) {
+            for (std::size_t i = 1; i < rows.size(); ++i) {
+                const std::string& g = rows[i].group;
+                if (!g.empty() && g != rows[i - 1u].group) ++n;
+            }
+            return n;
+        }
         for (std::size_t i = 1; i < section_breaks.size() && i < items.size(); ++i) {
             if (!section_breaks[i].empty()) ++n;
         }
@@ -223,6 +282,7 @@ struct QuickMenuOverlayState {
 
     // In a notice, continued lines start with two spaces.
     int notice_gaps() const {
+        if (!rows.empty()) return 0;
         int n = 0;
         for (std::size_t i = 1; notice && i < items.size(); ++i) {
             if (items[i].rfind("  ", 0) != 0) ++n;
@@ -232,10 +292,10 @@ struct QuickMenuOverlayState {
 
     bool operator==(const QuickMenuOverlayState& o) const {
         return open == o.open && title == o.title && subtitle == o.subtitle && footer_hint == o.footer_hint &&
-               selected_index == o.selected_index && show_row_numbers == o.show_row_numbers && items == o.items &&
-               shortcuts == o.shortcuts && section_breaks == o.section_breaks && dock_left == o.dock_left &&
-               notice == o.notice && tabs == o.tabs && tab_index == o.tab_index && steady == o.steady &&
-               emote_wheel == o.emote_wheel;
+               selected_index == o.selected_index && show_row_numbers == o.show_row_numbers && rows == o.rows &&
+               items == o.items && shortcuts == o.shortcuts && section_breaks == o.section_breaks &&
+               dock_left == o.dock_left && notice == o.notice && tabs == o.tabs && tab_index == o.tab_index &&
+               steady == o.steady && emote_wheel == o.emote_wheel;
     }
     bool operator!=(const QuickMenuOverlayState& o) const { return !(*this == o); }
 };

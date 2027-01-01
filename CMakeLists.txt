@@ -35,13 +35,14 @@ else()
 endif()
 
 # The core has no graphics, window or game code. See docs/architecture.md
-set(core_headers draw_list hud_layout layout mode_hud_types overlay_mouse pad_input screen_keyboard theme
-    triangle_recorder ui_scale version)
+set(core_headers draw_list host_interface hud_layout layout mode_hud_types overlay_mouse pad_input screen_keyboard
+    theme triangle_recorder ui_scale version)
 list(TRANSFORM core_headers PREPEND include/psynet_ui/ OUTPUT_VARIABLE core_header_files)
 list(TRANSFORM core_header_files APPEND .h)
 add_library(psynet_ui_core STATIC
     ${core_header_files}
     src/core/draw_list.cpp
+    src/core/host_interface.cpp
     src/core/json_mini.h
     src/core/layout.cpp
     src/core/theme.cpp
@@ -75,8 +76,10 @@ endif()
 if (PSYNET_UI_BUILD_TESTS)
     enable_testing()
     set(tests
+        test_host_interface
         test_hud_layout
         test_layout_and_draw_list
+        test_message_kinds
         test_mode_hud_types
         test_overlay_mouse
         test_pad_input

@@ -3,7 +3,7 @@
 An in-game multiplayer overlay shared by PsyNet games on Windows, macOS and Linux.
 
 > [!NOTE]
-> `psynet-ui` is under active development. Today it includes the headless C++17 core (`psynet_ui::core`: `ui_scale`, `mode_hud_types`, data-driven `SafeZones`, input/controller-keyboard primitives, layered JSON theming with WCAG 2.1 contrast validation, token-based `DrawList`, deterministic layout engine and `TriangleRecorder`), the optional OS clipboard helper (`psynet_ui::clipboard`), unit and golden tests, and headless sample renders. Native OS graphics backends and the C ABI are planned next.
+> `psynet-ui` is under active development. Today it includes the headless C++17 core (`psynet_ui::core`: `ui_scale`, structured `MessageKind`/`StatusState`/`MenuRow` types, data-driven `SafeZones`, game-agnostic `host_interface` with `OverlayHostBridge`, input/controller-keyboard primitives, layered JSON theming with WCAG 2.1 contrast validation, token-based `DrawList`, deterministic layout engine and `TriangleRecorder`), the optional OS clipboard helper (`psynet_ui::clipboard`), unit and golden tests, and headless sample renders. The C ABI wrapper and native OS graphics backends are planned next.
 
 ## What Is psynet-ui?
 
@@ -65,12 +65,12 @@ For a 32-bit build, add one of these to the CMake configure command:
 
 - [x] [#1](https://github.com/coreydwillis/psynet-ui/issues/1) Repository setup
 - [x] [#2](https://github.com/coreydwillis/psynet-ui/issues/2) Headless core and draw list
-- [ ] [#3](https://github.com/coreydwillis/psynet-ui/issues/3) Host interface
+- [x] [#3](https://github.com/coreydwillis/psynet-ui/issues/3) Host interface
 - [ ] [#4](https://github.com/coreydwillis/psynet-ui/issues/4) Overlay manifest and hosting options
 - [x] [#5](https://github.com/coreydwillis/psynet-ui/issues/5) Theme files
 - [ ] [#6](https://github.com/coreydwillis/psynet-ui/issues/6) Fonts and UTF-8 text
 - [ ] [#7](https://github.com/coreydwillis/psynet-ui/issues/7) Input, hints and controller keyboard
-- [ ] [#8](https://github.com/coreydwillis/psynet-ui/issues/8) Message kinds
+- [x] [#8](https://github.com/coreydwillis/psynet-ui/issues/8) Message kinds
 - [ ] [#9](https://github.com/coreydwillis/psynet-ui/issues/9) PsyNet client ownership
 - [ ] [#10](https://github.com/coreydwillis/psynet-ui/issues/10) C ABI
 

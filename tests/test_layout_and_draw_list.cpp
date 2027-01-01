@@ -30,6 +30,19 @@ void write_text(const std::string& path, const std::string& content) {
     out << content;
 }
 
+MenuRow make_row(const char* id, const char* label, const char* group, const char* value_text,
+                  const char* shortcut, MenuRowTone tone = MenuRowTone::None, bool risky = false) {
+    MenuRow r;
+    r.id = id;
+    r.label = label;
+    r.group = group;
+    r.value_text = value_text;
+    r.shortcut = shortcut;
+    r.tone = tone;
+    r.risky = risky;
+    return r;
+}
+
 OverlayFrameState make_hud_chat_state(int w, int h, int scale_pct) {
     OverlayFrameState s;
     s.screen_w = w;
@@ -39,10 +52,10 @@ OverlayFrameState make_hud_chat_state(int w, int h, int scale_pct) {
     s.modal_open_sec = 1.0f;
     s.fps = 60;
     s.status_line = "ONLINE | SKY-482 | 4/8";
-    s.status_tone = StatusTone::Good;
+    s.status_state = StatusState::Connected;
     s.safe_zones = SafeZones::standard_hud_example();
-    s.toasts.push_back(HudToast{"Host verified", MessageKind::Success, 1.0f, 10.0f});
-    s.toasts.push_back(HudToast{"Alert test", MessageKind::Alert, 2.0f, 10.0f});
+    s.toasts.push_back(HudToast{"Host verified", MessageKind::Success, 1.0f, 10.0f, ""});
+    s.toasts.push_back(HudToast{"Alert test", MessageKind::Alert, 2.0f, 10.0f, ""});
     s.mode_panel.visible = true;
     s.mode_panel.accent = ModeHudAccent::Cyan;
     s.mode_panel.title = "BEACON RUN";
@@ -60,14 +73,16 @@ OverlayFrameState make_hud_chat_state(int w, int h, int scale_pct) {
     };
     s.mode_panel.hotkey_strip = "[F2] Menu  [F3] Chat  [Tab] Roster  |  [E] Ping";
     s.chat_overlay.open = true;
+    s.chat_overlay.is_command_mode = true;
     s.chat_overlay.prompt_title = "CHAT";
     s.chat_overlay.input_text = "/mo";
     s.chat_overlay.ghost_suffix = "de beacon";
     s.chat_overlay.autocomplete_matches = {"/mode", "/mute"};
     s.chat_overlay.autocomplete_index = 0;
     s.chat_overlay.hint_line = "TAB COMPLETE | ENTER SEND | ESC CLOSE";
-    s.chat_overlay.recent_lines = {"[INFO] Connected", "[Alex] Ready!"};
-    s.chat_overlay.recent_kinds = {MessageKind::Info, MessageKind::Whisper};
+    s.chat_overlay.recent_lines = {"Connected", "Ready!"};
+    s.chat_overlay.recent_kinds = {MessageKind::Info, MessageKind::Chat};
+    s.chat_overlay.recent_senders = {"", "Alex"};
     return s;
 }
 
@@ -87,9 +102,12 @@ OverlayFrameState make_quick_menu_state(int w, int h, int scale_pct) {
     s.quick_menu.tabs = {"Play", "Invite", "Rules"};
     s.quick_menu.tab_index = 0;
     s.quick_menu.subtitle = "Room SKY-482";
-    s.quick_menu.items = {"Read the Rules", "Friendly Fire: ON", "Compass Radar: OFF", "Leave Session"};
-    s.quick_menu.shortcuts = {"", "", "", "ESC"};
-    s.quick_menu.section_breaks = {"SESSION", "OPTIONS", "", "EXIT"};
+    s.quick_menu.rows = {
+        make_row("rules", "Read the Rules", "SESSION", "", ""),
+        make_row("ff", "Friendly Fire", "OPTIONS", "ON", "", MenuRowTone::Positive, true),
+        make_row("radar", "Compass Radar", "OPTIONS", "OFF", "", MenuRowTone::Negative),
+        make_row("leave", "Leave Session", "EXIT", "", "ESC"),
+    };
     s.quick_menu.selected_index = 1;
     s.quick_menu.footer_hint = "UP/DOWN SELECT | ENTER PICK | F2 CLOSE";
     return s;
@@ -111,9 +129,10 @@ OverlayFrameState make_join_state(int w, int h, int scale_pct) {
     s.quick_menu.title = "JOIN A GAME";
     s.quick_menu.tabs = {"Online (2)", "LAN (0)"};
     s.quick_menu.subtitle = "Sort: Lowest Ping";
-    s.quick_menu.items = {"* Skyline Patrol - Station Hub (3/8)", "Cloud Deck Run (2/6)"};
-    s.quick_menu.shortcuts = {"34 ms", "PASS"};
-    s.quick_menu.section_breaks = {"FAVORITES", "PUBLIC"};
+    s.quick_menu.rows = {
+        make_row("fav1", "* Skyline Patrol - Station Hub (3/8)", "FAVORITES", "", "34 ms"),
+        make_row("pub1", "Cloud Deck Run (2/6)", "PUBLIC", "", "PASS"),
+    };
     s.quick_menu.selected_index = 0;
     s.quick_menu.footer_hint = "ENTER JOIN | ESC BACK";
     return s;
@@ -224,7 +243,7 @@ int main(int argc, char** argv) {
         OverlayFrameState stress = make_hud_chat_state(1280, 720, 100);
         const std::string long_name = std::string(140, 'A') + "_\xC3\xA9\xC3\xB6\xC5\x82";
         stress.status_line = long_name;
-        stress.toasts.push_back(HudToast{long_name, MessageKind::Info, 0.5f, 10.0f});
+        stress.toasts.push_back(HudToast{long_name, MessageKind::Info, 0.5f, 10.0f, ""});
         stress.roster_lines.push_back("ROSTER (8/8)");
         for (int i = 0; i < 8; ++i) {
             stress.roster_lines.push_back(std::to_string(i + 1) + ". " + long_name);

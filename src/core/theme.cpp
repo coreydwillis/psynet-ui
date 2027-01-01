@@ -250,10 +250,39 @@ ColorToken message_color_token(MessageKind kind) {
     switch (kind) {
     case MessageKind::Success: return ColorToken::MessageSuccess;
     case MessageKind::Alert: return ColorToken::MessageAlert;
-    case MessageKind::Celebrate: return ColorToken::MessageCelebrate;
+    case MessageKind::Celebrate:
+    case MessageKind::Event: return ColorToken::MessageCelebrate;
     case MessageKind::Whisper: return ColorToken::MessageWhisper;
+    case MessageKind::Chat: return ColorToken::TextPrimary;
+    case MessageKind::JoinLeave:
     case MessageKind::Info:
     default: return ColorToken::MessageInfo;
+    }
+}
+
+ColorToken status_state_color_token(StatusState state) {
+    switch (state) {
+    case StatusState::Connected: return ColorToken::StatusGood;
+    case StatusState::Connecting: return ColorToken::StatusWarning;
+    case StatusState::Problem: return ColorToken::StatusBad;
+    case StatusState::Off:
+    default: return ColorToken::StatusNeutral;
+    }
+}
+
+ColorToken menu_row_tone_color_token(MenuRowTone tone, bool risky) {
+    if (risky && (tone == MenuRowTone::Positive || tone == MenuRowTone::Active || tone == MenuRowTone::Danger ||
+                  tone == MenuRowTone::None)) {
+        return ColorToken::StatusBad;
+    }
+    switch (tone) {
+    case MenuRowTone::Danger: return ColorToken::StatusBad;
+    case MenuRowTone::Positive: return ColorToken::StatusGood;
+    case MenuRowTone::Active: return ColorToken::StatusWarning;
+    case MenuRowTone::Negative:
+    case MenuRowTone::Neutral:
+    case MenuRowTone::None:
+    default: return ColorToken::StatusNeutral;
     }
 }
 

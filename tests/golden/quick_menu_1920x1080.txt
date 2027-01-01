@@ -20,10 +20,10 @@ text rect=331.8,242.0,618.3,16.5 size=11.8 bold "OPTIONS" color=accent.lime@1.0 
 line p=392.8,251.1->950.0,251.1 w=1.0 color=border.subtle@1.0 role=menu_section
 fill_rect rect=323.0,259.5,634.0,19.6 color=selection.fill@1.0 role=menu_row
 fill_rect rect=323.0,259.5,3.0,19.6 color=selection.indicator@1.0 role=menu_row
-fill_rect rect=923.0,261.0,27.0,16.5 color=surface.input@1.0 role=menu_pill
-outline_rect rect=923.0,261.0,27.0,16.5 w=1.0 color=status.bad@1.0 role=menu_pill
-text rect=930.0,264.9,13.0,16.5 size=10.1 bold "ON" color=status.bad@1.0 role=menu_pill
-text rect=331.8,263.1,583.3,19.6 size=14.0 bold "2. Friendly Fire" color=text.primary@1.0 role=menu_row
+fill_rect rect=897.0,261.0,53.0,16.5 color=surface.input@1.0 role=menu_pill
+outline_rect rect=897.0,261.0,53.0,16.5 w=1.0 color=status.bad@1.0 role=menu_pill
+text rect=904.0,264.9,39.0,16.5 size=10.1 bold "[!] ON" color=status.bad@1.0 role=menu_pill
+text rect=331.8,263.1,557.3,19.6 size=14.0 bold "2. Friendly Fire" color=text.primary@1.0 role=menu_row
 fill_rect rect=916.5,280.6,33.5,16.5 color=surface.input@1.0 role=menu_pill
 outline_rect rect=916.5,280.6,33.5,16.5 w=1.0 color=status.neutral@1.0 role=menu_pill
 text rect=923.5,284.5,19.5,16.5 size=10.1 bold "OFF" color=status.neutral@1.0 role=menu_pill

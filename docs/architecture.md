@@ -6,23 +6,27 @@ How `psynet-ui` is divided, what is built today, and how it fits with the other 
 
 ```text
 Game                Modes, characters, network, game rules
-  |  data in, actions out
-Host interface      C ABI, with a C++ wrapper (planned: #3, #10)
+  |  data in (OverlayHostSnapshot), actions out (OverlayAction)
+Host interface      C++17 boundary (built: #3); C ABI wrapper (planned: #10)
   |
 Core                Panels, safe-zone layout, input, themes, draw list
   |  draw list (token-colored primitives and text runs)
 Backend             OpenGL 2.1, Direct3D 9, Metal/Vulkan host, or TriangleRecorder
 ```
 
-- **Game** - Owns the session and decides what is allowed. It passes data and `SafeZones` into the overlay and handles player actions.
-- **Host interface** - Planned boundary for all game-to-overlay calls ([#3](https://github.com/coreydwillis/psynet-ui/issues/3), [#10](https://github.com/coreydwillis/psynet-ui/issues/10)).
-- **Core (`psynet_ui::core`)** - Converts `OverlayFrameState`, `Theme` and optional `TextMeasurer` into a deterministic `DrawList` of token-colored geometry, clip rects and fitted UTF-8 text runs ([#2](https://github.com/coreydwillis/psynet-ui/issues/2), [#5](https://github.com/coreydwillis/psynet-ui/issues/5)).
+- **Game** - Owns the session, rules and permissions. It passes snapshots and `SafeZones` into the overlay and handles player actions. Hiding a host-only row is a convenience, never a security check.
+- **Host interface** - C++17 boundary (`host_interface.h`, `host_interface.cpp`) separating game code from overlay layout and rendering ([#3](https://github.com/coreydwillis/psynet-ui/issues/3)). A C ABI layer will wrap it next ([#10](https://github.com/coreydwillis/psynet-ui/issues/10)).
+- **Core (`psynet_ui::core`)** - Converts `OverlayFrameState`, `Theme` and optional `TextMeasurer` into a deterministic `DrawList` of token-colored geometry, clip rects and fitted UTF-8 text runs ([#2](https://github.com/coreydwillis/psynet-ui/issues/2), [#5](https://github.com/coreydwillis/psynet-ui/issues/5), [#8](https://github.com/coreydwillis/psynet-ui/issues/8)).
 - **Backend** - Draws the `DrawList` (or tessellated triangles from `TriangleRecorder`) and restores the game's graphics state. Backends hold no layout, color or font choices ([#18](https://github.com/coreydwillis/psynet-ui/issues/18), [#19](https://github.com/coreydwillis/psynet-ui/issues/19), [#20](https://github.com/coreydwillis/psynet-ui/issues/20)).
 
 ## Rules
 
 - The core includes no graphics, window or game headers. `tools/check_repository.py` checks `include/` and `src/core/` automatically.
-- No hardcoded colors, font names or commercial game terms appear outside `src/core/theme_defaults.cpp`.
+- No hardcoded colors, font names or commercial game terms appear outside `src/core/theme_defaults.cpp` (and provenance/mapping docs).
+- No code in `include/` or `src/core/` searches English text to choose message colors, status indicators, row tones, risky warnings, confirmation prompts or photo-mode alerts ([#8](https://github.com/coreydwillis/psynet-ui/issues/8)). `tools/check_repository.py` checks for common text-sniffing patterns.
+- Every message kind and status state pairs color with a non-color marker (`[i]`, `[+]`, `[!]`, `[*]`, `[CHAT]`, `[W]`, `[<>]`, `[EV]`, and distinct status shapes).
+- The game decides what is allowed. Slow or failed actions return `Pending`, `Failed` or `Denied` and never block a frame.
+- Features owned by a single game (emotes, portals, radio, merits) stay as game rows or optional modules, never core host-interface types.
 - The same state, theme and time inputs produce the same `DrawList` across Windows, macOS and Linux (32-bit and 64-bit).
 - Text from other players is untrusted ([#15](https://github.com/coreydwillis/psynet-ui/issues/15)).
 
@@ -31,13 +35,179 @@ Backend             OpenGL 2.1, Direct3D 9, Metal/Vulkan host, or TriangleRecord
 | Target / Module | What it provides | Status |
 | :--- | :--- | :--- |
 | `psynet_ui::core` (`version.h`, `ui_scale.h`) | Version constants and 1280x720 scaling (`50%` to `200%`, minimum `640x420` layout room) | Built today |
-| `psynet_ui::core` (`mode_hud_types.h`, `hud_layout.h`) | Token-free HUD/menu/radar/chat data structures, `Rect`, data-driven `SafeZones`, overlap helpers | Built today |
+| `psynet_ui::core` (`mode_hud_types.h`, `hud_layout.h`) | Structured `MessageKind`, `StatusState`, `HudToast`, `MenuRow`, `MenuRowTone`, non-color tags, `Rect`, data-driven `SafeZones`, overlap helpers | Built today |
+| `psynet_ui::core` (`host_interface.h`, `host_interface.cpp`) | `OverlayHostSnapshot`, `SessionSnapshot`, `CatalogSnapshot`, `HudSnapshot`, `MenuTab`, `OverlayAction`, `HostServices`, `InputCaptureRequest`, `IOverlayHost` and `OverlayHostBridge` | Built today |
 | `psynet_ui::core` (`pad_input.h`, `screen_keyboard.h`, `overlay_mouse.h`) | Input capture/filter primitives and controller on-screen keyboard | Built today |
 | `psynet_ui::core` (`theme.h`, `theme_defaults.cpp`, `theme.cpp`) | Layered JSON theme resolution, override serialization, WCAG 2.1 contrast validator | Built today |
 | `psynet_ui::core` (`draw_list.h`, `layout.h`, `triangle_recorder.h`) | Token-based `DrawList`, deterministic layout engine, canonical text formatter, clipped triangle tessellation | Built today |
 | `psynet_ui::clipboard` (`clipboard.h`, `src/clipboard/clipboard.cpp`) | Optional OS clipboard helper (Windows API, or system tools on Linux/macOS) | Built today |
 | `psynet_ui_render_samples` (`tools/render_samples.cpp`) | Headless software preview renderer (`DrawList` -> `TriangleRecorder` -> PPM/PNG) | Built today |
+| C ABI wrapper | Stable C header over the host interface and draw list | Planned ([#10](https://github.com/coreydwillis/psynet-ui/issues/10)) |
 | Platform backends | OpenGL 2.1, Direct3D 9, Metal/Vulkan host bridge | Planned ([#18](https://github.com/coreydwillis/psynet-ui/issues/18), [#19](https://github.com/coreydwillis/psynet-ui/issues/19), [#20](https://github.com/coreydwillis/psynet-ui/issues/20)) |
+
+## Host Interface Extraction Map
+
+The tables below classify every `BrainMenu::Panel` value (20) and every `MenuActionId` value (100) from Brain Tumbler (`97527de`) into **Core panel / action**, **Game row**, or **Optional module**.
+
+### `BrainMenu::Panel` Values (20)
+
+| Brain Tumbler `Panel` | Classification | Mapping in `psynet-ui` |
+| :--- | :--- | :--- |
+| `None` | Core state | `OverlayPanelKind::None` (overlay closed) |
+| `HostStart` | Core panel | Start/Host flow ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) |
+| `Stories` | Core panel | `OverlayPanelKind::SaveSlots` (`CatalogSnapshot::save_slots`) |
+| `StoryCopies` | Core panel | `OverlayPanelKind::SaveSlots` secondary view/action |
+| `HostMode` | Core panel | `OverlayPanelKind::Modes` in host flow ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) |
+| `Host` | Core panel | Advanced host configuration ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) |
+| `Modes` | Core panel | `OverlayPanelKind::Modes` (`CatalogSnapshot::modes`) |
+| `Worlds` | Core panel | `OverlayPanelKind::Worlds` (`CatalogSnapshot::worlds`) |
+| `Rules` | Core panel | `OverlayPanelKind::Rules` (`CatalogSnapshot::rules`, read-only for clients) |
+| `JoinOnline` | Core panel | Online browser ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) |
+| `JoinLocal` | Core panel | LAN browser ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) |
+| `Rooms` | Core panel | Saved/recent rooms ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) |
+| `Room` | Core panel | Room details, code, fingerprint and password prompt ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) |
+| `Typing` | Core panel | Text input / chat prompt with controller keyboard ([#7](https://github.com/coreydwillis/psynet-ui/issues/7)) |
+| `Profile` | Core panel | Player profile and identity ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) |
+| `Characters` | Core panel | `OverlayPanelKind::Characters` (`CatalogSnapshot::characters`) |
+| `Options` | Core panel | Overlay scale, theme and accessibility settings ([#14](https://github.com/coreydwillis/psynet-ui/issues/14)) |
+| `Servers` | Core panel | Directory and relay picker ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) |
+| `Help` | Core panel | Help index / rules notice ([#12](https://github.com/coreydwillis/psynet-ui/issues/12)) |
+| `HelpPage` | Core panel | Help detail notice ([#12](https://github.com/coreydwillis/psynet-ui/issues/12)) |
+
+### `MenuActionId` Values (100)
+
+| Brain Tumbler `MenuActionId` | Classification | Mapping in `psynet-ui` |
+| :--- | :--- | :--- |
+| `SwitchCharacter` | Core action | `OverlayActionKind::PickCharacter` |
+| `BrowseCharacters` | Core panel | `OverlayPanelKind::Characters` |
+| `OpenChat` | Core panel | `ChatOverlayState` (`OverlayActionKind::SendChat` / `RunSlashCommand`) |
+| `ToggleRadar` | Core panel | Core HUD radar toggle |
+| `ToggleCompactHud` | Core panel | Core HUD compact-mode toggle |
+| `ShowLeaderboard` | Core panel | Roster / scoreboard view |
+| `ShowProfile` | Core panel | Core profile panel |
+| `ToggleProfile` | Core panel | Core profile card toggle |
+| `ToggleReady` | Core action | `OverlayActionKind::ToggleReady` |
+| `ShowInvite` | Core panel | Core invite panel |
+| `ChooseMode` | Core panel | `OverlayPanelKind::Modes` |
+| `CycleMode` | Core action | `OverlayActionKind::SelectMode` |
+| `StartRound` | Core action | Host round control row (`host_only = true`) |
+| `StopRound` | Core action | Host round control row (`host_only = true`) |
+| `ToggleLobbyLock` | Core action | Host room lock toggle (`host_only = true`) |
+| `LeaveMultiplayer` | Core action | `OverlayActionKind::LeaveSession` (`needs_confirm = true`) |
+| `OpenInvites` | Core panel | Core invite menu |
+| `CopyInvite` | Core action | `OverlayActionKind::CopyInvite` (`required_service = "clipboard"`) |
+| `CopyCode` | Core action | `OverlayActionKind::CopyRoomCode` (`required_service = "clipboard"`) |
+| `ToggleInvitePassword` | Core action | Host room password toggle (`host_only = true`) |
+| `OpenHelp` | Core panel | Core help notice |
+| `ReadRules` | Core panel | `OverlayPanelKind::Rules` (read-only for clients) |
+| `ShowRules` | Core action | Host broadcast rules notice (`host_only = true`) |
+| `ToggleRulesPopup` | Core action | Rules popup preference (`host_only = true`) |
+| `QuickEmote` | Optional module | Emote wheel module (excluded from `HudSnapshot`) |
+| `RadioNext` | Optional module | Radio module |
+| `RadioStop` | Optional module | Radio module |
+| `RadioAuto` | Optional module | Radio module |
+| `RadioShuffle` | Optional module | Radio module |
+| `RadioRepeat` | Optional module | Radio module |
+| `RadioBrowse` | Optional module | Radio module |
+| `RadioQueueNext` | Optional module | Radio module |
+| `RadioQueueClear` | Optional module | Radio module |
+| `ShowMerits` | Optional module | Merits module |
+| `CycleMeritTitle` | Optional module | Merits module |
+| `DropTownPortal` | Optional module | Portal / travel module |
+| `DropCuPortal` | Optional module | Portal / travel module |
+| `OpenWarpPortal` | Optional module | Portal / travel module |
+| `CloseMyPortal` | Optional module | Portal / travel module |
+| `EnterPortal` | Optional module | Portal / travel module |
+| `ToggleHubPortal` | Optional module | Portal / travel module |
+| `VisitCollectiveUnconscious` | Optional module | Travel / realm module |
+| `InviteDiscord` | Optional module | External link row (`required_service = "open_link"`) |
+| `DropTeamCheckpoint` | Game row | `MenuRow` -> `CustomGameAction` |
+| `WarpToTeamCheckpoint` | Game row | `MenuRow` -> `CustomGameAction` |
+| `ReturnToHub` | Game row | `MenuRow` -> `CustomGameAction` |
+| `SaveCoopProgress` | Game row | `MenuRow` -> `CustomGameAction` / `SelectSaveSlot` |
+| `KeepStory` | Game row | `MenuRow` -> `CustomGameAction` |
+| `DropPing` | Game row | `MenuRow` -> `CustomGameAction` |
+| `WarpToTeammate` | Game row | `MenuRow` -> `CustomGameAction` |
+| `ToggleSpectate` | Game row | `MenuRow` -> `CustomGameAction` |
+| `NextSpectateTarget` | Game row | `MenuRow` -> `CustomGameAction` |
+| `TogglePhotoMode` | Game row | `MenuRow` -> `CustomGameAction` (`ModeHudPanel::photo_mode`) |
+| `StartReadyCheck` | Game row | `MenuRow` -> `CustomGameAction` (`host_only = true`) |
+| `VoteYes` | Game row | `MenuRow` -> `CustomGameAction` |
+| `VoteNo` | Game row | `MenuRow` -> `CustomGameAction` |
+| `AcceptDuel` | Game row | `MenuRow` -> `CustomGameAction` |
+| `DeclineDuel` | Game row | `MenuRow` -> `CustomGameAction` |
+| `Unstuck` | Game row | `MenuRow` -> `CustomGameAction` |
+| `CycleMatchWins` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `CycleAutoStart` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `CycleRoundBreak` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ModeSetting` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`, `action_arg` = index) |
+| `ShowLastRound` | Game row | `MenuRow` -> `CustomGameAction` |
+| `RollRandomMode` | Game row | `MenuRow` -> `CustomGameAction` (`host_only = true`) |
+| `TogglePartyPlaylist` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `CycleChaosMutator` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `NextBossStage` | Game row | `MenuRow` -> `CustomGameAction` (`host_only = true`) |
+| `SummonAll` | Game row | `MenuRow` -> `CustomGameAction` (`host_only = true`) |
+| `ToggleCutscenes` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ToggleFreeRoam` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ToggleAllPowers` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ToggleAllItems` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `TogglePlayerCollision` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ToggleFriendlyFire` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`, `risky = true`) |
+| `ToggleCoopRevive` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `CycleReviveTime` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ToggleHostMigration` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ToggleSharedHealing` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `CycleGravity` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `CyclePlayerSpeed` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `CyclePlayerScale` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ToggleOneHitKo` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`, `risky = true`) |
+| `ToggleEnemiesAttack` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ToggleAttackPassiveAnimals` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `TogglePeacefulAggressiveAnimals` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ToggleSharedOption` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`, `action_arg` = option id) |
+| `StartCountdown` | Game row | `MenuRow` -> `CustomGameAction` (`host_only = true`) |
+| `CycleDifficultyPreset` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `CycleEnemyDamage` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `CycleEnemyHealth` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `CycleEnemySpeed` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `CycleHideTime` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ToggleCaughtSeekers` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `ResetScores` | Game row | `MenuRow` -> `CustomGameAction` (`host_only = true`, `risky = true`, `needs_confirm = true`) |
+| `PickChaos` | Game row | `MenuRow` -> `CustomGameAction` |
+| `PickTeam` | Game row | `MenuRow` -> `CustomGameAction` |
+| `ToggleChaosVote` | Game row | `MenuRow` -> `ChangeRule` (`host_only = true`) |
+| `PlaylistShare` | Game row | `MenuRow` -> `CustomGameAction` (`host_only = true`) |
+| `BossTimes` | Game row | `MenuRow` -> `CustomGameAction` |
+
+## Worked Game Mappings
+
+### Brain Tumbler F2 Tabs (7 tabs)
+
+Each tab maps to a `MenuTab` in `OverlayHostSnapshot::tabs`, while shared lists populate `CatalogSnapshot`:
+
+| Tab | Sections (`MenuRow::group`) | Example `MenuRow` flags and catalog links |
+| :--- | :--- | :--- |
+| `PLAY` | `WAITING FOR YOU`, `FRIENDS`, `GAME MODE`, `TOGETHER`, `GAME` | `ReadRules` opens `OverlayPanelKind::Rules`; `ChooseMode` opens `Modes`; `LeaveMultiplayer` sets `needs_confirm = true` |
+| `INVITE` | `INVITE`, `ROOM` | `CopyInvite`/`CopyCode` set `required_service = "clipboard"`; `InviteDiscord` sets `required_service = "open_link"`, `hide_if_service_missing = true`; `ToggleLobbyLock` sets `host_only = true` |
+| `CHARACTER` | `CHARACTER`, `MERITS` | `BrowseCharacters` opens `OverlayPanelKind::Characters`; merits rows remain game-owned optional module rows |
+| `TRAVEL` | `GO TO`, `PORTALS`, `CHECKPOINT` | Portal and realm actions remain game rows or an optional travel module |
+| `VIEW` | `SCORES`, `HUD` | `ToggleRadar`/`ToggleCompactHud` control HUD visibility; `ShowLeaderboard` displays `SessionSnapshot::players` |
+| `MATCH` | `GAME MODE`, `THIS MODE`, `EVERYONE`, `IN THE PLAYLIST`, `RADIO` | `host_only = true` on the tab; `ResetScores` sets `risky = true`, `needs_confirm = true`; radio rows come from an optional module |
+| `RULES` | `WORLD`, `PLAYERS`, `ENEMIES` | Populates `CatalogSnapshot::rules` (readable by clients, editable by host); `ToggleFriendlyFire` and `ToggleOneHitKo` set `risky = true` |
+
+### DCotE Launcher `#117` (`mp_overlay.h`)
+
+DCotE's clean-room structured overlay maps without changing a line of `psynet-ui` core:
+
+| DCotE field (`mp_overlay.h`) | Mapping in `psynet-ui` |
+| :--- | :--- |
+| `hud[0..2]` (3 status/mode lines) | `HudSnapshot::status_text` and `ModeHudPanel::title` / `subtitle` / `role_banner` |
+| `feed[i]` with `kind = 0` (info) | `HudToast{text, MessageKind::Info, ...}` (`[i]`) |
+| `feed[i]` with `kind = 1` (join/leave) | `HudToast{text, MessageKind::JoinLeave, ...}` (`[<>]`) |
+| `feed[i]` with `kind = 2` (item/event) | `HudToast{text, MessageKind::Event, ...}` (`[EV]`) |
+| `feed[i]` with `kind = 3` (warning) | `HudToast{text, MessageKind::Alert, ...}` (`[!]`) |
+| `roster[0..7]` (`slot`, `name`, `level`, `team`, `score`, `ping_ms`, `alive`) | `SessionSnapshot::players` (`PlayerEntry`) |
+| Single-tab 8-action menu (`MpOverlayAction`) | One `MenuTab` (`"Quick Menu"`): `MP_OVL_ACT_TELEPORT`, `MP_OVL_ACT_LEAVE` (`needs_confirm = true`, replaces `leave_confirm`), and host-only rows (`host_only = true`) for `SAVE_COOP`, `DIFFICULTY`, `FRIENDLY_FIRE` (`risky = true`), `COOP_ENEMIES`, `START_ROUND`, `STOP_ROUND` |
 
 ## UI Scale and Safe Zones
 
