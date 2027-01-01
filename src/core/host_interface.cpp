@@ -130,7 +130,8 @@ std::string HostServices::missing_service_reason(const std::string& service_name
 InputCaptureRequest compute_input_capture(const OverlayFrameState& frame) {
     InputCaptureRequest req;
     const bool has_menu = frame.quick_menu.open && (!frame.quick_menu.rows.empty() || !frame.quick_menu.items.empty());
-    const bool has_wheel = frame.quick_menu.emote_wheel.open && !frame.quick_menu.emote_wheel.labels.empty();
+    const bool has_wheel = (frame.quick_menu.emote_wheel.open && !frame.quick_menu.emote_wheel.labels.empty()) ||
+                           (frame.radial_wheel.open && !frame.radial_wheel.items.empty());
     req.text_input = frame.chat_overlay.open;
     req.keyboard = frame.chat_overlay.open || has_menu || has_wheel;
     req.mouse = frame.chat_overlay.open || has_menu || has_wheel;

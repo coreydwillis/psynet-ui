@@ -210,6 +210,15 @@
     "qmenu.popup.toggled_off": "Rules pop-up turned off.",
     "qmenu.player.muted": "{player} muted.",
     "qmenu.player.unmuted": "{player} unmuted.",
-    "qmenu.player.self_action_disabled": "You cannot target yourself."
+    "qmenu.player.self_action_disabled": "You cannot target yourself.",
+
+    "wheel.title.default": "Select",
+    "wheel.center.cancel": "Cancel",
+    "wheel.center.move_to_pick": "Move to choose",
+    "wheel.status.equipped": "Equipped",
+    "wheel.status.unavailable": "Unavailable",
+    "wheel.footer.hold": "{nav} Aim | Release to select | {back} Cancel",
+    "wheel.footer.toggle": "{nav} Aim | {pick} Select | {back} Cancel",
+    "wheel.footer.disabled": "{reason} | {back} Cancel"
   }
 }

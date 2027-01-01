@@ -39,11 +39,15 @@ struct QuickMenuOptions {
     bool include_leave_row = true;
     bool include_host_show_rules_row = true;
     bool separate_host_rows = true;
+    bool show_offline_status = true;
     float steady_width = 660.0f;
+    std::string title_override;
     std::string room_tab_id = "room";
     std::string invite_tab_id = "invite";
     std::string settings_tab_id = "settings";
     std::string host_tab_id = "host";
+
+    static QuickMenuOptions single_player();
 };
 
 struct QuickMenuStepResult {

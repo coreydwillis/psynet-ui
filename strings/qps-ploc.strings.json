@@ -199,6 +199,14 @@
     "qmenu.popup.toggled_off": "[Rüłéš pöp-üp türñéd öff. áéîö]",
     "qmenu.player.muted": "[{player} mütéd. áé]",
     "qmenu.player.unmuted": "[{player} üñmütéd. áé]",
-    "qmenu.player.self_action_disabled": "[Yöü çáññöt tárgét yöüršéłf. áéîöü]"
+    "qmenu.player.self_action_disabled": "[Yöü çáññöt tárgét yöüršéłf. áéîöü]",
+    "wheel.title.default": "[Šéłéçt áé]",
+    "wheel.center.cancel": "[Çáñçéł áé]",
+    "wheel.center.move_to_pick": "[Mövé tö çhööšé áéî]",
+    "wheel.status.equipped": "[Éqüîppéd áé]",
+    "wheel.status.unavailable": "[Üñáváîłábłé áéî]",
+    "wheel.footer.hold": "[{nav} Áîm | Réłéášé tö šéłéçt | {back} Çáñçéł áéîöüñçł]",
+    "wheel.footer.toggle": "[{nav} Áîm | {pick} Šéłéçt | {back} Çáñçéł áéîöüñ]",
+    "wheel.footer.disabled": "[{reason} | {back} Çáñçéł áéî]"
   }
 }

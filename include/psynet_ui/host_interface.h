@@ -165,6 +165,7 @@ enum class OverlayActionKind : std::uint8_t {
     OpenRulesViewer,
     ToggleRulesPopup,
     ShowRulesToAll,
+    SelectWheelItem,
 };
 
 struct OverlayAction {

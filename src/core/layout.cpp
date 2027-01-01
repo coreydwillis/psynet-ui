@@ -207,12 +207,23 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         panel.hotkey_strip.clear();
     }
 
-    const bool has_wheel = qmenu.emote_wheel.open && !qmenu.emote_wheel.labels.empty();
+    const bool has_radial_wheel = state.radial_wheel.open && !state.radial_wheel.items.empty();
+    const bool has_wheel = !has_radial_wheel && qmenu.emote_wheel.open && !qmenu.emote_wheel.labels.empty();
     const bool has_menu = qmenu.open && (!qmenu.rows.empty() || !qmenu.items.empty());
     const bool has_rules_popup = state.rules_popup.visible && !state.rules_popup.rows.empty() && !has_menu &&
-                                 !has_wheel && !chat.open && !panel.photo_mode;
+                                 !has_wheel && !has_radial_wheel && !chat.open && !panel.photo_mode;
+    bool has_custom_panels = false;
+    for (const CustomHudPanel& cp : state.custom_panels) {
+        const bool allowed = cp.visible && (!panel.photo_mode || cp.persist_in_photo_mode);
+        const bool non_empty =
+            !cp.title.empty() || !cp.subtitle.empty() || cp.progress_fraction >= 0.0f || !cp.rows.empty();
+        if (allowed && non_empty) {
+            has_custom_panels = true;
+            break;
+        }
+    }
     if (fps <= 0 && status.empty() && toasts.empty() && roster.empty() && !panel.visible && !chat.open &&
-        !has_menu && !has_wheel && !has_rules_popup) {
+        !has_menu && !has_wheel && !has_radial_wheel && !has_rules_popup && !has_custom_panels) {
         return list;
     }
 
@@ -533,7 +544,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
     }
 
     // 4. First-person crosshair.
-    if (panel.visible && panel.crosshair > 0 && !has_menu && !chat.open) {
+    if (panel.visible && panel.crosshair > 0 && !has_menu && !chat.open && !has_radial_wheel) {
         const float cx = vw * 0.5f;
         const float cy = vh * 0.5f;
         const bool ready = panel.crosshair == 2;
@@ -577,7 +588,9 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
     }
 
     // 6. Bottom-left hotkey strip (respects bottom-right safe zone).
-    if (panel.visible && roster.empty() && !chat.open && !has_menu && !has_wheel && !panel.hotkey_strip.empty()) {
+    float bl_stack_y = std::min(bl_clear_y, vh - kEdgeMargin);
+    if (panel.visible && roster.empty() && !chat.open && !has_menu && !has_wheel && !has_radial_wheel &&
+        !panel.hotkey_strip.empty()) {
         const float max_strip_w = std::max(80.0f, vw - br_reserved - kEdgeMargin - gap);
         auto fits = [&](const std::string& candidate) -> bool {
             return text_width(measurer, candidate, small_sz, false) + pad * 2.0f <= max_strip_w;
@@ -593,6 +606,7 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
             draw_clipped_text(list, Rect{hrect.x + pad, hrect.y + pad * 0.4f, std::max(0.0f, hrect.w - pad * 2.0f),
                                          small_lh},
                               strip, small_sz, false, true, ColorToken::TextSecondary, 1.0f, measurer, "hotkey_strip");
+            bl_stack_y = std::min(bl_stack_y, hrect.y - gap);
         }
     }
 
@@ -1089,8 +1103,146 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         list.pop_clip();
     }
 
-    // 10. Centered radial emote wheel.
-    if (has_wheel) {
+    // 10. Centered reusable radial selection wheel (or legacy emote wheel).
+    if (has_radial_wheel) {
+        const RadialWheelOverlayState& rw = state.radial_wheel;
+        const int n = static_cast<int>(rw.items.size());
+        const ColorToken w_accent = rw.use_custom_accent ? accent_color_token(rw.accent) : accent;
+        const float wcx = vw * 0.5f;
+        const float wcy = vh * 0.5f - (rw.footer_hint.empty() ? 0.0f : (small_lh * 0.45f));
+        const float footer_space = rw.footer_hint.empty() ? kEdgeMargin : (small_lh + pad * 0.9f + kEdgeMargin + gap);
+        const float max_outer_r =
+            std::max(28.0f, std::min(vw * 0.5f - kEdgeMargin - 8.0f, vh * 0.5f - footer_space - 8.0f));
+        const float base_outer_r = std::clamp(std::min(vw, vh) * 0.28f, 48.0f, 224.0f);
+        const float outer_r = std::min(base_outer_r, max_outer_r) * (0.94f + 0.06f * modal_t);
+        const float inner_r = outer_r * 0.42f;
+        const float mid_r = (outer_r + inner_r) * 0.5f;
+        const float slice_rad = kTwoPi / static_cast<float>(n);
+
+        if (rw.show_scrim) {
+            list.fill_rect(Rect{0.0f, 0.0f, vw, vh}, ColorToken::SurfaceScrim, modal_t, "radial_wheel_scrim");
+        }
+        list.fill_circle(wcx, wcy, outer_r + 8.0f, 48, ColorToken::SurfacePanel, modal_t, "radial_wheel");
+        list.outline_circle(wcx, wcy, outer_r + 8.0f, bw, 48, ColorToken::BorderDefault, modal_t, "radial_wheel");
+
+        if (n > 1) {
+            for (int i = 0; i < n; ++i) {
+                const float div_ang = -kPi * 0.5f + (static_cast<float>(i) - 0.5f) * slice_rad;
+                list.line(wcx + std::cos(div_ang) * inner_r, wcy + std::sin(div_ang) * inner_r,
+                          wcx + std::cos(div_ang) * outer_r, wcy + std::sin(div_ang) * outer_r, 1.0f,
+                          ColorToken::BorderSubtle, modal_t, "radial_wheel");
+            }
+        }
+
+        const int sel_idx = (rw.selected_index >= 0 && rw.selected_index < n) ? rw.selected_index : -1;
+        for (int i = 0; i < n; ++i) {
+            const RadialWheelItem& item = rw.items[static_cast<std::size_t>(i)];
+            const bool sel = (i == sel_idx);
+            const float center_ang = -kPi * 0.5f + static_cast<float>(i) * slice_rad;
+            const float a0 = center_ang - slice_rad * 0.485f;
+            const float a1 = center_ang + slice_rad * 0.485f;
+            if (sel) {
+                const float r_out = outer_r + 3.0f;
+                const int segs = std::max(4, std::min(12, 36 / n));
+                const ColorToken rim_tok = item.disabled ? ColorToken::StatusNeutral : ColorToken::SelectionIndicator;
+                for (int s = 0; s < segs; ++s) {
+                    const float sa = a0 + (a1 - a0) * (static_cast<float>(s) / static_cast<float>(segs));
+                    const float sb = a0 + (a1 - a0) * (static_cast<float>(s + 1) / static_cast<float>(segs));
+                    list.triangle(wcx + std::cos(sa) * inner_r, wcy + std::sin(sa) * inner_r,
+                                  wcx + std::cos(sa) * r_out, wcy + std::sin(sa) * r_out,
+                                  wcx + std::cos(sb) * r_out, wcy + std::sin(sb) * r_out, ColorToken::SelectionFill,
+                                  modal_t, "radial_slice");
+                    list.triangle(wcx + std::cos(sa) * inner_r, wcy + std::sin(sa) * inner_r,
+                                  wcx + std::cos(sb) * r_out, wcy + std::sin(sb) * r_out,
+                                  wcx + std::cos(sb) * inner_r, wcy + std::sin(sb) * inner_r,
+                                  ColorToken::SelectionFill, modal_t, "radial_slice");
+                    list.line(wcx + std::cos(sa) * r_out, wcy + std::sin(sa) * r_out,
+                              wcx + std::cos(sb) * r_out, wcy + std::sin(sb) * r_out, std::max(2.0f, bw * 1.5f),
+                              rim_tok, modal_t, "radial_slice");
+                }
+            }
+            if (item.equipped) {
+                const float d_r = inner_r + std::min(10.0f, (outer_r - inner_r) * 0.22f);
+                const float dx = wcx + std::cos(center_ang) * d_r;
+                const float dy = wcy + std::sin(center_ang) * d_r;
+                const float dm = std::clamp(outer_r * 0.032f, 3.0f, 6.0f);
+                list.triangle(dx, dy - dm, dx + dm, dy, dx, dy + dm, w_accent, modal_t, "radial_slice");
+                list.triangle(dx, dy - dm, dx, dy + dm, dx - dm, dy, w_accent, modal_t, "radial_slice");
+            }
+            const float lx = wcx + std::cos(center_ang) * mid_r;
+            const float ly = wcy + std::sin(center_ang) * mid_r;
+            std::string item_label = item.label;
+            if (!item.shortcut.empty()) {
+                item_label = "[" + item.shortcut + "] " + item_label;
+            } else if (rw.show_slot_numbers && i < 9) {
+                item_label = std::to_string(i + 1) + ". " + item_label;
+            }
+            const float box_w = std::clamp(outer_r * 0.62f, 44.0f, 132.0f);
+            const float lbl_y = item.badge.empty() ? (ly - small_lh * 0.5f) : (ly - small_lh * 0.85f);
+            const Rect lbox = clamp_rect(Rect{lx - box_w * 0.5f, lbl_y, box_w, small_lh}, vw, vh);
+            const ColorToken lbl_tok = item.disabled ? ColorToken::TextDisabled
+                                                     : (sel ? w_accent : ColorToken::TextPrimary);
+            draw_clipped_text(list, lbox, item_label, small_sz, sel, true, lbl_tok, modal_t, measurer,
+                              "radial_slice_label");
+            if (!item.badge.empty()) {
+                const Rect bbox = clamp_rect(Rect{lx - box_w * 0.5f, lbox.bottom(), box_w, tiny_sz + 3.0f}, vw, vh);
+                const ColorToken btok = item.disabled ? ColorToken::TextDisabled
+                                                      : (item.tone == MenuRowTone::None
+                                                             ? ColorToken::TextSecondary
+                                                             : menu_row_tone_color_token(item.tone, false));
+                draw_clipped_text(list, bbox, item.badge, tiny_sz, true, true, btok, modal_t, measurer,
+                                  "radial_slice_badge");
+            }
+        }
+
+        // Center readout disk.
+        list.fill_circle(wcx, wcy, inner_r, 32, ColorToken::SurfaceCard, modal_t, "radial_center");
+        list.outline_circle(wcx, wcy, inner_r, bw, 32, ColorToken::BorderSubtle, modal_t, "radial_center");
+        const float cw = std::max(24.0f, inner_r * 1.72f);
+        const float cx0 = wcx - cw * 0.5f;
+        const std::string c_title = apply_text_case(rw.title.empty() ? tr.get(str_id::kWheelTitleDefault) : rw.title, upper);
+        std::string c_main = rw.center_subtitle.empty() ? tr.get(str_id::kWheelCenterCancel) : rw.center_subtitle;
+        std::string c_detail;
+        ColorToken c_main_tok = ColorToken::TextSecondary;
+        if (sel_idx >= 0) {
+            const RadialWheelItem& aim = rw.items[static_cast<std::size_t>(sel_idx)];
+            c_main = aim.label;
+            c_main_tok = aim.disabled ? ColorToken::TextDisabled : ColorToken::TextPrimary;
+            if (aim.disabled) {
+                c_detail = aim.disabled_reason.empty() ? tr.get(str_id::kWheelStatusUnavailable) : aim.disabled_reason;
+            } else if (!aim.subtitle.empty()) {
+                c_detail = aim.subtitle;
+            } else if (aim.equipped) {
+                c_detail = tr.get(str_id::kWheelStatusEquipped);
+            }
+        }
+        const float total_ch = (tiny_sz + 2.0f) + small_lh + (c_detail.empty() ? 0.0f : (tiny_sz + 2.0f));
+        float cy0 = wcy - total_ch * 0.5f;
+        draw_clipped_text(list, clamp_rect(Rect{cx0, cy0, cw, tiny_sz + 2.0f}, vw, vh), c_title, tiny_sz, true, true,
+                          w_accent, modal_t, measurer, "radial_center");
+        cy0 += tiny_sz + 2.0f;
+        draw_clipped_text(list, clamp_rect(Rect{cx0, cy0, cw, small_lh}, vw, vh), c_main, small_sz, true, true,
+                          c_main_tok, modal_t, measurer, "radial_center");
+        cy0 += small_lh;
+        if (!c_detail.empty()) {
+            draw_clipped_text(list, clamp_rect(Rect{cx0, cy0, cw, tiny_sz + 2.0f}, vw, vh), c_detail, tiny_sz, false,
+                              true, ColorToken::TextSecondary, modal_t, measurer, "radial_center");
+        }
+
+        if (!rw.footer_hint.empty()) {
+            const float fw_max = std::max(40.0f, vw - kEdgeMargin * 2.0f);
+            const float fw = std::min(fw_max, text_width(measurer, rw.footer_hint, small_sz, false) + pad * 2.0f);
+            const float fh = small_lh + pad * 0.7f;
+            const float fy = std::min(vh - fh - kEdgeMargin, wcy + outer_r + 8.0f + gap);
+            const Rect frect = clamp_rect(Rect{(vw - fw) * 0.5f, fy, fw, fh}, vw, vh);
+            list.fill_rect(frect, ColorToken::SurfaceCard, 0.94f * modal_t, "radial_footer");
+            list.outline_rect(frect, bw, ColorToken::BorderDefault, 0.9f * modal_t, "radial_footer");
+            draw_clipped_text(list, Rect{frect.x + pad, frect.y + pad * 0.35f, std::max(0.0f, frect.w - pad * 2.0f),
+                                         small_lh},
+                              rw.footer_hint, small_sz, false, true, ColorToken::TextSecondary, modal_t, measurer,
+                              "radial_footer");
+        }
+    } else if (has_wheel) {
         const EmoteWheelOverlayState& ew = qmenu.emote_wheel;
         const int n = static_cast<int>(ew.labels.size());
         const float wcx = vw * 0.5f;
@@ -1277,6 +1429,180 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
                 list.line(prect.x, ftr_y, prect.right(), ftr_y, bw, ColorToken::BorderSubtle, 1.0f, "rules_popup");
                 draw_clipped_text(list, Rect{pix, ftr_y + pad * 0.2f, piw, small_lh}, popup.footer_hint, tiny_sz, false,
                                   true, ColorToken::TextSecondary, 1.0f, measurer, "rules_popup");
+            }
+            list.pop_clip();
+        }
+    }
+
+    // 12. Passive game-supplied custom HUD mini-cards (single-player or multiplayer, zero input capture).
+    if (has_custom_panels && !has_menu && !has_wheel && !has_radial_wheel) {
+        float tl_y = feed_y;
+        float tr_y = has_mode_card ? (mode_card_rect.bottom() + gap) : kEdgeMargin;
+        float bl_y = radar_drawn ? std::min(bl_stack_y, ry0 - gap) : bl_stack_y;
+        if (chat.open) bl_y = std::min(bl_y, chat_top - gap);
+        float br_y = vh - kEdgeMargin;
+        for (const SafeZone& z : state.safe_zones.zones) {
+            if (z.kind == SafeZoneKind::BottomRightHud && z.h_frac > 0.0f) {
+                br_y = std::min(br_y, z.y_frac * vh - gap);
+            }
+        }
+        const float bar_w = theme.shape.accent_bar_width;
+        for (const CustomHudPanel& cp : state.custom_panels) {
+            if (!cp.visible || (panel.photo_mode && !cp.persist_in_photo_mode)) continue;
+            const bool non_empty =
+                !cp.title.empty() || !cp.subtitle.empty() || cp.progress_fraction >= 0.0f || !cp.rows.empty();
+            if (!non_empty) continue;
+
+            const std::string c_title = apply_text_case(cp.title, upper);
+            const bool has_sub = !cp.subtitle.empty();
+            const bool has_prog = cp.progress_fraction >= 0.0f;
+            const float max_cw = std::max(0.0f, std::min(300.0f, vw - kEdgeMargin * 2.0f));
+            const float min_cw = std::min(168.0f, max_cw);
+            float wanted_cw = min_cw;
+            if (!c_title.empty()) {
+                wanted_cw = std::max(wanted_cw, text_width(measurer, c_title, small_sz, true) + pad * 2.2f + bar_w);
+            }
+            if (has_sub) {
+                wanted_cw = std::max(wanted_cw, text_width(measurer, cp.subtitle, tiny_sz) + pad * 2.2f + bar_w);
+            }
+            if (has_prog && !cp.progress_label.empty()) {
+                wanted_cw = std::max(wanted_cw, text_width(measurer, cp.progress_label, tiny_sz, true) + pad * 2.4f + bar_w);
+            }
+            for (const MenuRow& row : cp.rows) {
+                float rw = text_width(measurer, row.label, small_sz) + pad * 2.2f + bar_w;
+                if (!row.value_text.empty()) {
+                    const std::string pill = apply_text_case(row.value_text, upper);
+                    rw += std::min(110.0f, text_width(measurer, pill, tiny_sz, true) + bw * 2.0f + 10.0f) + 10.0f;
+                }
+                wanted_cw = std::max(wanted_cw, rw);
+            }
+            const float cw = std::clamp(wanted_cw, min_cw, max_cw);
+            const float c_hdr_h = c_title.empty() ? 0.0f : (small_lh + pad * 0.5f);
+            const float c_sub_h = has_sub ? (tiny_sz + 4.0f) : 0.0f;
+            const float c_prog_h = has_prog ? (small_lh + 6.0f) : 0.0f;
+            const float c_row_h = std::max(small_lh + 1.0f, tiny_sz + 6.0f);
+            const std::size_t vis_crows = std::min<std::size_t>(cp.rows.size(), 8u);
+            const float max_ch = std::max(0.0f, vh - kEdgeMargin * 2.0f);
+            const float ch = std::min(max_ch, c_hdr_h + c_sub_h + c_prog_h +
+                                                  static_cast<float>(vis_crows) * c_row_h + pad * 0.75f);
+
+            const float left_x = kEdgeMargin;
+            const float right_x = std::max(kEdgeMargin, vw - kEdgeMargin - cw);
+            Rect cands[4]{};
+            if (cp.anchor == CustomHudAnchor::TopLeft) {
+                cands[0] = clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh);
+                cands[1] = clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh);
+                cands[2] = clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh);
+                cands[3] = clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh);
+            } else if (cp.anchor == CustomHudAnchor::TopRight) {
+                cands[0] = clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh);
+                cands[1] = clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh);
+                cands[2] = clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh);
+                cands[3] = clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh);
+            } else if (cp.anchor == CustomHudAnchor::BottomLeft) {
+                cands[0] = clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh);
+                cands[1] = clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh);
+                cands[2] = clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh);
+                cands[3] = clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh);
+            } else {
+                cands[0] = clamp_rect(Rect{right_x, std::max(kEdgeMargin, br_y - ch), cw, ch}, vw, vh);
+                cands[1] = clamp_rect(Rect{right_x, tr_y, cw, ch}, vw, vh);
+                cands[2] = clamp_rect(Rect{left_x, std::max(kEdgeMargin, bl_y - ch), cw, ch}, vw, vh);
+                cands[3] = clamp_rect(Rect{left_x, tl_y, cw, ch}, vw, vh);
+            }
+
+            Rect crect{};
+            bool placed = false;
+            for (const Rect& cand : cands) {
+                if (!state.safe_zones.overlaps_any(cand, vw, vh)) {
+                    crect = cand;
+                    placed = true;
+                    break;
+                }
+            }
+            if (!placed) continue;
+
+            if (cp.anchor == CustomHudAnchor::TopLeft && std::fabs(crect.x - left_x) < 1.0f) {
+                tl_y = std::max(tl_y, crect.bottom() + gap * 0.75f);
+            } else if (cp.anchor == CustomHudAnchor::TopRight && std::fabs(crect.x - right_x) < 1.0f) {
+                tr_y = std::max(tr_y, crect.bottom() + gap * 0.75f);
+            } else if (cp.anchor == CustomHudAnchor::BottomLeft && std::fabs(crect.x - left_x) < 1.0f) {
+                bl_y = std::min(bl_y, crect.y - gap * 0.75f);
+            } else if (cp.anchor == CustomHudAnchor::BottomRight && std::fabs(crect.x - right_x) < 1.0f) {
+                br_y = std::min(br_y, crect.y - gap * 0.75f);
+            }
+
+            const ColorToken c_accent = accent_color_token(cp.accent);
+            draw_framed_panel(list, crect, theme, c_accent, 0.96f, "custom_panel");
+            list.push_clip(crect, "custom_panel");
+            const float cix = crect.x + pad * 0.75f + bar_w * 0.6f;
+            const float ciw = std::max(0.0f, crect.right() - cix - pad * 0.75f);
+            float cy = crect.y;
+            if (c_hdr_h > 0.0f) {
+                list.fill_rect(Rect{crect.x + bar_w, crect.y + bw, std::max(0.0f, crect.w - bar_w - bw), c_hdr_h},
+                               ColorToken::SurfaceHeader, 0.96f, "custom_panel");
+                list.line(crect.x, crect.y + c_hdr_h, crect.right(), crect.y + c_hdr_h, bw, ColorToken::BorderSubtle,
+                          1.0f, "custom_panel");
+                draw_clipped_text(list, Rect{cix, crect.y + pad * 0.25f, ciw, small_lh}, c_title, small_sz, true, true,
+                                  c_accent, 1.0f, measurer, "custom_panel");
+                cy += c_hdr_h;
+            }
+            cy += pad * 0.35f;
+            if (has_sub && cy + c_sub_h <= crect.bottom()) {
+                draw_clipped_text(list, Rect{cix, cy, ciw, c_sub_h}, cp.subtitle, tiny_sz, false, true,
+                                  ColorToken::TextSecondary, 1.0f, measurer, "custom_panel");
+                cy += c_sub_h;
+            }
+            if (has_prog && cy + c_prog_h <= crect.bottom()) {
+                const float bh = small_lh + 2.0f;
+                const Rect track{cix, cy + 1.0f, ciw, bh};
+                const float frac = std::clamp(cp.progress_fraction, 0.0f, 1.0f);
+                list.fill_rect(track, ColorToken::SurfaceInput, 1.0f, "custom_panel");
+                if (frac > 0.005f) {
+                    list.fill_rect(Rect{track.x, track.y, track.w * frac, track.h}, c_accent, 0.85f, "custom_panel");
+                }
+                list.outline_rect(track, bw, ColorToken::BorderDefault, 1.0f, "custom_panel");
+                if (!cp.progress_label.empty()) {
+                    const float raw_lw = text_width(measurer, cp.progress_label, tiny_sz, true);
+                    const float lbl_w = std::min(std::max(0.0f, track.w - bw * 2.0f - 4.0f), raw_lw + 10.0f);
+                    const float px = track.x + std::max(bw + 2.0f, (track.w - lbl_w) * 0.5f);
+                    list.fill_rect(Rect{px, track.y + bw, lbl_w, std::max(0.0f, track.h - bw * 2.0f)},
+                                   ColorToken::SurfaceCard, 0.92f, "custom_panel");
+                    draw_clipped_text(list,
+                                      Rect{px + 4.0f, track.y + (track.h - tiny_sz * 0.875f) * 0.5f,
+                                           std::max(0.0f, lbl_w - 8.0f), small_lh},
+                                      cp.progress_label, tiny_sz, true, true, ColorToken::TextPrimary, 1.0f, measurer,
+                                      "custom_panel");
+                }
+                cy += c_prog_h;
+            }
+            for (std::size_t ri = 0u; ri < vis_crows; ++ri) {
+                if (cy + c_row_h > crect.bottom() + 0.5f) break;
+                const MenuRow& row = cp.rows[ri];
+                float pill_reserve = 0.0f;
+                if (!row.value_text.empty()) {
+                    const std::string pill_text = apply_text_case(row.value_text, upper);
+                    const float pill_pad = bw + 4.0f;
+                    const float raw_pw = text_width(measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
+                    const float pill_w = std::min(raw_pw, std::max(32.0f, ciw * 0.44f));
+                    const float pill_h = std::min(c_row_h - 2.0f, tiny_sz + bw * 2.0f + 3.0f);
+                    const float px_pill = cix + ciw - pill_w;
+                    if (px_pill > cix + 36.0f) {
+                        const ColorToken ptok = menu_row_tone_color_token(row.tone, row.risky);
+                        const Rect pill_rect{px_pill, cy + (c_row_h - pill_h) * 0.5f, pill_w, pill_h};
+                        list.fill_rect(pill_rect, ColorToken::SurfaceInput, 1.0f, "custom_panel_row");
+                        list.outline_rect(pill_rect, bw, ptok, 1.0f, "custom_panel_row");
+                        draw_clipped_text(
+                            list,
+                            Rect{px_pill + pill_pad, pill_rect.y + (pill_h - tiny_sz * 0.875f) * 0.5f,
+                                 std::max(0.0f, pill_w - pill_pad * 2.0f), small_lh},
+                            pill_text, tiny_sz, true, true, ptok, 1.0f, measurer, "custom_panel_row");
+                        pill_reserve = pill_w + 6.0f;
+                    }
+                }
+                draw_clipped_text(list, Rect{cix, cy + 1.0f, std::max(0.0f, ciw - pill_reserve), c_row_h}, row.label,
+                                  small_sz, false, true, ColorToken::TextPrimary, 1.0f, measurer, "custom_panel_row");
+                cy += c_row_h;
             }
             list.pop_clip();
         }

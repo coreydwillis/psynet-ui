@@ -52,6 +52,8 @@ struct OverlayFrameState {
     ChatOverlayState chat_overlay;
     QuickMenuOverlayState quick_menu;
     RulesPopupOverlayState rules_popup;
+    RadialWheelOverlayState radial_wheel;
+    std::vector<CustomHudPanel> custom_panels;
     SafeZones safe_zones;
     bool hide_room_codes = false;
 };
