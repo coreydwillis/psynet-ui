@@ -659,6 +659,23 @@ void QuickMenuController::sync_state(const OverlayHostSnapshot& snapshot, const 
         mute_overrides_.clear();
     }
 
+    for (const ActionStatus& st : snapshot.action_updates) {
+        if (st.request_id == 0u) continue;
+        const auto it = pending_actions_.find(st.request_id);
+        if (it == pending_actions_.end()) continue;
+        PlayerEntry target_stub;
+        const PlayerEntry* target_ptr = nullptr;
+        if (!it->second.target_id.empty()) {
+            target_stub.id = it->second.target_id;
+            target_stub.name = it->second.target_name;
+            target_ptr = &target_stub;
+        }
+        apply_action_feedback(it->second.kind, st, it->second.target_id, target_ptr);
+        if (st.state != ActionResultState::Pending) {
+            pending_actions_.erase(it);
+        }
+    }
+
     const bool host_changed = have_host_state_ && (last_is_host_ != snapshot.session.is_host);
     have_host_state_ = true;
     last_is_host_ = snapshot.session.is_host;
@@ -766,6 +783,13 @@ ActionStatus QuickMenuController::dispatch_row_action(const MenuRow& row, Overla
     ActionStatus status = host.dispatch(act);
     if (status.request_id == 0u) status.request_id = act.request_id;
     if (status.action_id.empty()) status.action_id = act.action_id;
+    if (status.state == ActionResultState::Pending && status.request_id != 0u) {
+        PendingActionInfo info;
+        info.kind = kind;
+        info.target_id = target_id;
+        info.target_name = target_player ? player_display_name(*target_player) : target_id;
+        pending_actions_[status.request_id] = std::move(info);
+    }
     apply_action_feedback(kind, status, target_id, target_player);
     return status;
 }
@@ -827,8 +851,10 @@ QuickMenuStepResult QuickMenuController::handle_input(const InputFrame& frame, c
                                bindings.is_action_held(UiAction::Confirm, frame.keys, combined_pad, frame.mouse, false);
     const QuickMenuStepResult res =
         handle_processed_input(processed, activate_held, frame.dt_sec, snapshot, host, rules, bindings, true, false);
-    if (!was_open && menu_open_) {
-        (void)input_processor_.process(frame, true, false, bindings, repeat);
+    if (menu_open_ != was_open) {
+        InputFrame sync_frame = frame;
+        sync_frame.dt_sec = 0.0f;
+        (void)input_processor_.process(sync_frame, menu_open_, false, bindings, repeat);
     }
     return res;
 }
@@ -844,6 +870,15 @@ QuickMenuStepResult QuickMenuController::handle_processed_input(const ProcessedI
 
     if (input.is_triggered(UiAction::ToggleQuickMenu)) {
         set_open(!menu_open_);
+        sync_state(snapshot, rules, bindings);
+        if (rules != nullptr) {
+            rules_popup_.tick(*rules, ready_to_show_popup, menu_open_ || any_other_menu_open, dt_sec, &tr);
+        }
+        res.menu_open = menu_open_;
+        res.view = view_;
+        res.confirm_armed = confirm_armed();
+        res.hide_input_from_game = menu_open_ || input.hide_input_from_game;
+        return res;
     }
 
     sync_state(snapshot, rules, bindings);

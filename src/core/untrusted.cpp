@@ -889,10 +889,12 @@ OverlayFrameState sanitize_overlay_frame(const OverlayFrameState& in, const Priv
 
     out.rules_popup.title = sanitize_room_name(in.rules_popup.title);
     out.rules_popup.subtitle = sanitize_untrusted_message(in.rules_popup.subtitle);
-    if (privacy.hide_room_codes) {
-        out.rules_popup.subtitle = redact_labeled_room_codes(out.rules_popup.subtitle);
-    }
     out.rules_popup.footer_hint = sanitize_untrusted_message(in.rules_popup.footer_hint);
+    if (privacy.hide_room_codes) {
+        out.rules_popup.title = redact_labeled_room_codes(out.rules_popup.title);
+        out.rules_popup.subtitle = redact_labeled_room_codes(out.rules_popup.subtitle);
+        out.rules_popup.footer_hint = redact_labeled_room_codes(out.rules_popup.footer_hint);
+    }
     const std::size_t popup_row_n = std::min(in.rules_popup.rows.size(), kMaxMenuRowsPerTab);
     out.rules_popup.rows.resize(popup_row_n);
     for (std::size_t i = 0u; i < popup_row_n; ++i) {
@@ -901,6 +903,12 @@ OverlayFrameState sanitize_overlay_frame(const OverlayFrameState& in, const Priv
         r.description = sanitize_untrusted_message(r.description);
         r.value_text = sanitize_untrusted_rule_text(r.value_text);
         r.group = sanitize_room_name(r.group);
+        if (privacy.hide_room_codes) {
+            r.label = redact_labeled_room_codes(r.label);
+            r.description = redact_labeled_room_codes(r.description);
+            r.value_text = redact_labeled_room_codes(r.value_text);
+            r.group = redact_labeled_room_codes(r.group);
+        }
     }
 
     const std::size_t zone_n = std::min(in.safe_zones.zones.size(), kMaxSafeZones);

@@ -171,8 +171,15 @@ private:
     std::string armed_confirm_banner_;
     bool confirm_needs_release_ = false;
 
+    struct PendingActionInfo {
+        OverlayActionKind kind = OverlayActionKind::CustomGameAction;
+        std::string target_id;
+        std::string target_name;
+    };
+
     std::string notice_text_;
     std::string action_banner_;
+    std::map<std::uint64_t, PendingActionInfo> pending_actions_;
     std::uint64_t next_request_id_ = 1u;
 };
 

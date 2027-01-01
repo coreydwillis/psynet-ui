@@ -417,8 +417,12 @@ void test_non_holdable_confirm_and_consequences() {
 
     psynet_ui::QuickMenuController qm;
     qm.set_strings(&tr);
-    qm.handle_input(key_frame(psynet_ui::PhysicalKey::F2, true), snap, host, nullptr, bindings);
+    psynet_ui::InputFrame f_open_combo = key_frame(psynet_ui::PhysicalKey::F2, true);
+    f_open_combo.keys.set(psynet_ui::PhysicalKey::Enter, true);
+    auto r_open = qm.handle_input(f_open_combo, snap, host, nullptr, bindings);
     CHECK(qm.open());
+    CHECK(!r_open.action_dispatched);
+    CHECK(host.received.empty());
     qm.handle_input(key_frame(psynet_ui::PhysicalKey::None, false), snap, host, nullptr, bindings);
     // Navigate to Leave session on Room tab (players, chat, leave).
     qm.handle_processed_input(action_input(psynet_ui::UiAction::Down), false, 0.05f, snap, host, nullptr, bindings);
@@ -676,23 +680,104 @@ void test_rules_viewer_and_popup() {
     popup.tick(rules, true, true, 0.1f, &tr);
     CHECK(!popup.visible());
 
+    // Simultaneous mode change + host force-show displays immediately without waiting 1.5s.
+    rules.active_mode_id = "coop";
+    rules.host_show_counter = 2;
+    popup.tick(rules, true, false, 0.05f, &tr);
+    CHECK(popup.visible());
+
     // Local disable keeps pop-up off even on host force-show.
     popup.set_enabled(false);
-    rules.host_show_counter = 2;
+    rules.host_show_counter = 3;
     popup.tick(rules, true, false, 0.1f, &tr);
     CHECK(!popup.visible());
 
-    // Sanitizer strips control chars and redacts room codes inside rules_popup.
+    // Sanitizer strips control chars and redacts room codes across all rendered rules_popup fields.
     psynet_ui::OverlayFrameState dirty;
     dirty.hide_room_codes = true;
     dirty.rules_popup.visible = true;
-    dirty.rules_popup.title = "Rules\x07!";
+    dirty.rules_popup.title = "Rules\x07! Room: TITL01";
     dirty.rules_popup.subtitle = "Room: ABCD12";
-    dirty.rules_popup.rows = {make_row("r1", "Rule\x1b[31m", "act")};
+    dirty.rules_popup.footer_hint = "Room: FOOT02";
+    psynet_ui::MenuRow dirty_row = make_row("r1", "Rule\x1b[31m Room: LABL03", "act", "Room: GRP004", false, false, false,
+                                            "Room: DESC05");
+    dirty_row.value_text = "Room: VAL006";
+    dirty.rules_popup.rows = {dirty_row};
     const auto clean = psynet_ui::sanitize_overlay_frame(dirty, psynet_ui::PrivacyOptions{true, false});
     CHECK(clean.rules_popup.title.find('\x07') == std::string::npos);
+    CHECK(clean.rules_popup.title.find("TITL01") == std::string::npos);
     CHECK(clean.rules_popup.subtitle.find("ABCD12") == std::string::npos);
+    CHECK(clean.rules_popup.footer_hint.find("FOOT02") == std::string::npos);
     CHECK(clean.rules_popup.rows[0].label.find('\x1b') == std::string::npos);
+    CHECK(clean.rules_popup.rows[0].label.find("LABL03") == std::string::npos);
+    CHECK(clean.rules_popup.rows[0].description.find("DESC05") == std::string::npos);
+    CHECK(clean.rules_popup.rows[0].value_text.find("VAL006") == std::string::npos);
+    CHECK(clean.rules_popup.rows[0].group.find("GRP004") == std::string::npos);
+
+    // Rules pop-up avoids SafeZoneKind::Custom and suppresses when no clear placement exists.
+    psynet_ui::OverlayFrameState zframe = pframe;
+    zframe.safe_zones.zones.clear();
+    zframe.safe_zones.zones.push_back(
+        psynet_ui::SafeZone{"left_custom", psynet_ui::SafeZoneKind::Custom, 0.0f, 0.0f, 0.45f, 1.0f});
+    const auto zdl = psynet_ui::build_overlay_draw_list(zframe, psynet_ui::default_theme(), {}, &tr);
+    const psynet_ui::Rect moved_rect = find_first_role_rect(zdl, "rules_popup");
+    CHECK(!moved_rect.empty());
+    CHECK(!zframe.safe_zones.overlaps_any(moved_rect, zdl.layout_w, zdl.layout_h));
+
+    zframe.safe_zones.zones.push_back(
+        psynet_ui::SafeZone{"all_custom", psynet_ui::SafeZoneKind::Custom, 0.0f, 0.0f, 1.0f, 1.0f});
+    const auto suppressed_dl = psynet_ui::build_overlay_draw_list(zframe, psynet_ui::default_theme(), {}, &tr);
+    CHECK(!draw_list_has_role(suppressed_dl, "rules_popup"));
+
+    // Async Pending -> Succeeded updates via snapshot.action_updates update invite feedback (never leaking password)
+    // and mute state.
+    psynet_ui::OverlayHostSnapshot async_snap;
+    async_snap.session.connection = psynet_ui::ConnectionState::Connected;
+    async_snap.session.is_host = false;
+    async_snap.session.has_password = true;
+    async_snap.session.players = {make_player("p1", "Self", 10, false, true),
+                                  make_player("p2", "Riley", 33, true, false)};
+    async_snap.services.copy_text = dummy_copy;
+
+    RecordingHost async_host;
+    async_host.next_state = psynet_ui::ActionResultState::Pending;
+    async_host.next_message = "pw=SECRET_ASYNC_77";
+    psynet_ui::QuickMenuController async_qm;
+    async_qm.set_strings(&tr);
+    async_qm.set_open(true);
+    async_qm.sync_state(async_snap, nullptr);
+    async_qm.handle_processed_input(action_input(psynet_ui::UiAction::Right), false, 0.05f, async_snap, async_host);
+    async_qm.handle_processed_input(action_input(psynet_ui::UiAction::Down), false, 0.05f, async_snap, async_host);
+    CHECK(async_qm.selected_row_id() == "psynet.invite.copy_with_password");
+    async_qm.handle_processed_input(action_input(psynet_ui::UiAction::Pick), false, 0.05f, async_snap, async_host);
+    const std::uint64_t inv_req_id = async_host.received.back().request_id;
+    CHECK(async_qm.build_frame(async_snap, nullptr, 1280, 720).quick_menu.subtitle.find("SECRET_ASYNC_77") ==
+          std::string::npos);
+
+    psynet_ui::ActionStatus inv_done;
+    inv_done.request_id = inv_req_id;
+    inv_done.state = psynet_ui::ActionResultState::Succeeded;
+    inv_done.message = "pw=SECRET_ASYNC_77";
+    async_snap.action_updates = {inv_done};
+    async_qm.sync_state(async_snap, nullptr);
+    const std::string done_sub = async_qm.build_frame(async_snap, nullptr, 1280, 720).quick_menu.subtitle;
+    CHECK(done_sub == tr.get(psynet_ui::str_id::kQmenuInviteCopiedWithPw));
+    CHECK(done_sub.find("SECRET_ASYNC_77") == std::string::npos);
+
+    async_snap.action_updates.clear();
+    async_qm.open_players();
+    async_qm.sync_state(async_snap, nullptr);
+    async_qm.handle_processed_input(action_input(psynet_ui::UiAction::Down), false, 0.05f, async_snap, async_host);
+    async_qm.handle_processed_input(action_input(psynet_ui::UiAction::Pick), false, 0.05f, async_snap, async_host);
+    async_qm.handle_processed_input(action_input(psynet_ui::UiAction::Pick), false, 0.05f, async_snap, async_host);
+    const std::uint64_t mute_req_id = async_host.received.back().request_id;
+    CHECK(async_host.received.back().kind == psynet_ui::OverlayActionKind::MutePlayer);
+    psynet_ui::ActionStatus mute_done;
+    mute_done.request_id = mute_req_id;
+    mute_done.state = psynet_ui::ActionResultState::Succeeded;
+    async_snap.action_updates = {mute_done};
+    async_qm.sync_state(async_snap, nullptr);
+    CHECK(async_qm.build_frame(async_snap, nullptr, 1280, 720).quick_menu.rows[0].id == "unmute");
 }
 
 void test_pseudolocale_layout_sweep() {

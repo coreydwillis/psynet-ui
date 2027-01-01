@@ -1193,74 +1193,93 @@ DrawList build_overlay_draw_list(const OverlayFrameState& raw_state, const Theme
         if (py + ph > max_bottom) {
             py = std::max(kEdgeMargin, max_bottom - ph);
         }
-        const Rect prect = clamp_rect(Rect{kEdgeMargin, py, pw, ph}, vw, vh);
-        draw_framed_panel(list, prect, theme, accent, 1.0f, "rules_popup");
-        list.push_clip(prect, "rules_popup");
-
-        const float bar_w = theme.shape.accent_bar_width;
-        if (p_hdr_h > 0.0f) {
-            list.fill_rect(Rect{prect.x + bar_w, prect.y + bw, std::max(0.0f, prect.w - bar_w - bw), p_hdr_h},
-                           ColorToken::SurfaceHeader, 1.0f, "rules_popup");
-            list.line(prect.x, prect.y + p_hdr_h, prect.right(), prect.y + p_hdr_h, bw, ColorToken::BorderSubtle,
-                      1.0f, "rules_popup");
-        }
-        const float pix = prect.x + pad * 0.75f + bar_w * 0.6f;
-        const float piw = std::max(0.0f, prect.right() - pix - pad * 0.75f);
-        float hy = prect.y + pad * 0.35f;
-        if (!popup_title.empty()) {
-            draw_clipped_text(list, Rect{pix, hy, piw, small_lh}, popup_title, small_sz, true, true, accent, 1.0f,
-                              measurer, "rules_popup");
-            hy += small_lh;
-        }
-        if (has_sub) {
-            draw_clipped_text(list, Rect{pix, hy, piw, small_lh}, popup.subtitle, tiny_sz, false, true,
-                              ColorToken::TextSecondary, 1.0f, measurer, "rules_popup");
-        }
-
-        const float ftr_y = prect.bottom() - p_ftr_h;
-        float ry = prect.y + p_hdr_h + pad * 0.35f;
-        for (std::size_t i = 0u; i < vis_rows; ++i) {
-            const MenuRow& row = popup.rows[i];
-            const bool new_grp = row.group.size() > 1u && (i == 0u || row.group != popup.rows[i - 1u].group);
-            if (new_grp) {
-                if (ry + p_sec_h > ftr_y) break;
-                const std::string grp = apply_text_case(row.group, upper);
-                draw_clipped_text(list, Rect{pix, ry, piw, p_sec_h}, grp, tiny_sz, true, true, accent, 1.0f, measurer,
-                                  "rules_popup");
-                ry += p_sec_h;
+        const float right_x = std::max(kEdgeMargin, vw - kEdgeMargin - pw);
+        const float right_y = has_mode_card ? (card_bottom_edge + gap) : kEdgeMargin;
+        const Rect candidates[] = {
+            clamp_rect(Rect{kEdgeMargin, py, pw, ph}, vw, vh),
+            clamp_rect(Rect{kEdgeMargin, std::max(kEdgeMargin, max_bottom - ph), pw, ph}, vw, vh),
+            clamp_rect(Rect{kEdgeMargin, feed_y, pw, ph}, vw, vh),
+            clamp_rect(Rect{right_x, right_y, pw, ph}, vw, vh),
+            clamp_rect(Rect{right_x, std::max(kEdgeMargin, vh - kEdgeMargin - ph), pw, ph}, vw, vh),
+        };
+        Rect prect{};
+        bool found_clear = false;
+        for (const Rect& cand : candidates) {
+            if (!state.safe_zones.overlaps_any(cand, vw, vh)) {
+                prect = cand;
+                found_clear = true;
+                break;
             }
-            if (ry + p_row_h > ftr_y + 1.0f) break;
-            float pill_reserve = 0.0f;
-            if (!row.value_text.empty()) {
-                const std::string pill_text = apply_text_case(row.value_text, upper);
-                const float pill_pad = bw + 4.0f;
-                const float raw_pill_w = text_width(measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
-                const float pill_w = std::min(raw_pill_w, std::max(36.0f, piw * 0.42f));
-                const float pill_h = std::min(p_row_h - 2.0f, tiny_sz + bw * 2.0f + 4.0f);
-                const float px_pill = pix + piw - pill_w;
-                if (px_pill > pix + 48.0f) {
-                    const ColorToken ptok = menu_row_tone_color_token(row.tone, row.risky);
-                    const Rect pill_rect{px_pill, ry + (p_row_h - pill_h) * 0.5f, pill_w, pill_h};
-                    list.fill_rect(pill_rect, ColorToken::SurfaceInput, 1.0f, "rules_popup_row");
-                    list.outline_rect(pill_rect, bw, ptok, 1.0f, "rules_popup_row");
-                    draw_clipped_text(
-                        list,
-                        Rect{px_pill + pill_pad, pill_rect.y + (pill_h - tiny_sz * 0.875f) * 0.5f,
-                             std::max(0.0f, pill_w - pill_pad * 2.0f), small_lh},
-                        pill_text, tiny_sz, true, true, ptok, 1.0f, measurer, "rules_popup_row");
-                    pill_reserve = pill_w + 8.0f;
+        }
+        if (found_clear) {
+            draw_framed_panel(list, prect, theme, accent, 1.0f, "rules_popup");
+            list.push_clip(prect, "rules_popup");
+
+            const float bar_w = theme.shape.accent_bar_width;
+            if (p_hdr_h > 0.0f) {
+                list.fill_rect(Rect{prect.x + bar_w, prect.y + bw, std::max(0.0f, prect.w - bar_w - bw), p_hdr_h},
+                               ColorToken::SurfaceHeader, 1.0f, "rules_popup");
+                list.line(prect.x, prect.y + p_hdr_h, prect.right(), prect.y + p_hdr_h, bw, ColorToken::BorderSubtle,
+                          1.0f, "rules_popup");
+            }
+            const float pix = prect.x + pad * 0.75f + bar_w * 0.6f;
+            const float piw = std::max(0.0f, prect.right() - pix - pad * 0.75f);
+            float hy = prect.y + pad * 0.35f;
+            if (!popup_title.empty()) {
+                draw_clipped_text(list, Rect{pix, hy, piw, small_lh}, popup_title, small_sz, true, true, accent, 1.0f,
+                                  measurer, "rules_popup");
+                hy += small_lh;
+            }
+            if (has_sub) {
+                draw_clipped_text(list, Rect{pix, hy, piw, small_lh}, popup.subtitle, tiny_sz, false, true,
+                                  ColorToken::TextSecondary, 1.0f, measurer, "rules_popup");
+            }
+
+            const float ftr_y = prect.bottom() - p_ftr_h;
+            float ry = prect.y + p_hdr_h + pad * 0.35f;
+            for (std::size_t i = 0u; i < vis_rows; ++i) {
+                const MenuRow& row = popup.rows[i];
+                const bool new_grp = row.group.size() > 1u && (i == 0u || row.group != popup.rows[i - 1u].group);
+                if (new_grp) {
+                    if (ry + p_sec_h > ftr_y) break;
+                    const std::string grp = apply_text_case(row.group, upper);
+                    draw_clipped_text(list, Rect{pix, ry, piw, p_sec_h}, grp, tiny_sz, true, true, accent, 1.0f,
+                                      measurer, "rules_popup");
+                    ry += p_sec_h;
                 }
+                if (ry + p_row_h > ftr_y + 1.0f) break;
+                float pill_reserve = 0.0f;
+                if (!row.value_text.empty()) {
+                    const std::string pill_text = apply_text_case(row.value_text, upper);
+                    const float pill_pad = bw + 4.0f;
+                    const float raw_pill_w = text_width(measurer, pill_text, tiny_sz, true) + pill_pad * 2.0f;
+                    const float pill_w = std::min(raw_pill_w, std::max(36.0f, piw * 0.42f));
+                    const float pill_h = std::min(p_row_h - 2.0f, tiny_sz + bw * 2.0f + 4.0f);
+                    const float px_pill = pix + piw - pill_w;
+                    if (px_pill > pix + 48.0f) {
+                        const ColorToken ptok = menu_row_tone_color_token(row.tone, row.risky);
+                        const Rect pill_rect{px_pill, ry + (p_row_h - pill_h) * 0.5f, pill_w, pill_h};
+                        list.fill_rect(pill_rect, ColorToken::SurfaceInput, 1.0f, "rules_popup_row");
+                        list.outline_rect(pill_rect, bw, ptok, 1.0f, "rules_popup_row");
+                        draw_clipped_text(
+                            list,
+                            Rect{px_pill + pill_pad, pill_rect.y + (pill_h - tiny_sz * 0.875f) * 0.5f,
+                                 std::max(0.0f, pill_w - pill_pad * 2.0f), small_lh},
+                            pill_text, tiny_sz, true, true, ptok, 1.0f, measurer, "rules_popup_row");
+                        pill_reserve = pill_w + 8.0f;
+                    }
+                }
+                draw_clipped_text(list, Rect{pix, ry + 1.0f, std::max(0.0f, piw - pill_reserve), p_row_h}, row.label,
+                                  small_sz, false, true, ColorToken::TextPrimary, 1.0f, measurer, "rules_popup_row");
+                ry += p_row_h;
             }
-            draw_clipped_text(list, Rect{pix, ry + 1.0f, std::max(0.0f, piw - pill_reserve), p_row_h}, row.label,
-                              small_sz, false, true, ColorToken::TextPrimary, 1.0f, measurer, "rules_popup_row");
-            ry += p_row_h;
+            if (has_ftr) {
+                list.line(prect.x, ftr_y, prect.right(), ftr_y, bw, ColorToken::BorderSubtle, 1.0f, "rules_popup");
+                draw_clipped_text(list, Rect{pix, ftr_y + pad * 0.2f, piw, small_lh}, popup.footer_hint, tiny_sz, false,
+                                  true, ColorToken::TextSecondary, 1.0f, measurer, "rules_popup");
+            }
+            list.pop_clip();
         }
-        if (has_ftr) {
-            list.line(prect.x, ftr_y, prect.right(), ftr_y, bw, ColorToken::BorderSubtle, 1.0f, "rules_popup");
-            draw_clipped_text(list, Rect{pix, ftr_y + pad * 0.2f, piw, small_lh}, popup.footer_hint, tiny_sz, false,
-                              true, ColorToken::TextSecondary, 1.0f, measurer, "rules_popup");
-        }
-        list.pop_clip();
     }
 
     return list;

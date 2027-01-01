@@ -452,12 +452,6 @@ void RulesPopupController::tick(const RulesSnapshot& snapshot, bool ready_to_sho
             settle_sec_ = 0.0f;
         }
     } else {
-        if (snapshot.host_show_counter > last_host_show_counter_) {
-            last_host_show_counter_ = snapshot.host_show_counter;
-            pending_show_ = true;
-            pending_force_ = true;
-            settle_sec_ = 0.0f;
-        }
         if (snapshot.active_mode_id != last_mode_id_) {
             last_mode_id_ = snapshot.active_mode_id;
             if (allow_auto) {
@@ -465,6 +459,12 @@ void RulesPopupController::tick(const RulesSnapshot& snapshot, bool ready_to_sho
                 pending_force_ = false;
                 settle_sec_ = kSettleSec;
             }
+        }
+        if (snapshot.host_show_counter > last_host_show_counter_) {
+            last_host_show_counter_ = snapshot.host_show_counter;
+            pending_show_ = true;
+            pending_force_ = true;
+            settle_sec_ = 0.0f;
         }
         if (snapshot.round_active && !prev_round_active_) {
             if (allow_auto && sig != last_shown_sig_) {
