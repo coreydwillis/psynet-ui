@@ -1,8 +1,9 @@
 // Headless software sample renderer for psynet-ui.
-// Renders clean-room preview scenes from DrawList through TriangleRecorder plus a minimal
-// mixed-case 5x7 ASCII preview font (kept strictly inside tools/ until #6 bundles a real TTF font).
+// Renders clean-room preview scenes from DrawList through TriangleRecorder and FontAtlas
+// using the bundled Liberation Mono SIL OFL font (or third_party/fonts/ when built without it).
 
 #include "psynet_ui/draw_list.h"
+#include "psynet_ui/font.h"
 #include "psynet_ui/hud_layout.h"
 #include "psynet_ui/layout.h"
 #include "psynet_ui/mode_hud_types.h"
@@ -12,8 +13,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <cstdio>
-#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -22,113 +21,6 @@
 namespace {
 
 using namespace psynet_ui;
-
-// Mixed-case 5x7 ASCII bitmap font used ONLY by the headless preview tool.
-void preview_glyph_5x7(char raw, std::uint8_t rows[7]) {
-    auto set = [&](std::uint8_t r0, std::uint8_t r1, std::uint8_t r2, std::uint8_t r3,
-                   std::uint8_t r4, std::uint8_t r5, std::uint8_t r6) {
-        rows[0] = r0;
-        rows[1] = r1;
-        rows[2] = r2;
-        rows[3] = r3;
-        rows[4] = r4;
-        rows[5] = r5;
-        rows[6] = r6;
-    };
-    switch (raw) {
-    case 'A': set(0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11); break;
-    case 'B': set(0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E); break;
-    case 'C': set(0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E); break;
-    case 'D': set(0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C); break;
-    case 'E': set(0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F); break;
-    case 'F': set(0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10); break;
-    case 'G': set(0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F); break;
-    case 'H': set(0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11); break;
-    case 'I': set(0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E); break;
-    case 'J': set(0x07, 0x02, 0x02, 0x02, 0x12, 0x12, 0x0C); break;
-    case 'K': set(0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11); break;
-    case 'L': set(0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F); break;
-    case 'M': set(0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11); break;
-    case 'N': set(0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11); break;
-    case 'O': set(0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E); break;
-    case 'P': set(0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10); break;
-    case 'Q': set(0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D); break;
-    case 'R': set(0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11); break;
-    case 'S': set(0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E); break;
-    case 'T': set(0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04); break;
-    case 'U': set(0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E); break;
-    case 'V': set(0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04); break;
-    case 'W': set(0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11); break;
-    case 'X': set(0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11); break;
-    case 'Y': set(0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04); break;
-    case 'Z': set(0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F); break;
-    case 'a': set(0x00, 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F); break;
-    case 'b': set(0x10, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x1E); break;
-    case 'c': set(0x00, 0x00, 0x0E, 0x11, 0x10, 0x11, 0x0E); break;
-    case 'd': set(0x01, 0x01, 0x0F, 0x11, 0x11, 0x11, 0x0F); break;
-    case 'e': set(0x00, 0x00, 0x0E, 0x11, 0x1F, 0x10, 0x0E); break;
-    case 'f': set(0x06, 0x09, 0x08, 0x1C, 0x08, 0x08, 0x08); break;
-    case 'g': set(0x00, 0x0F, 0x11, 0x0F, 0x01, 0x11, 0x0E); break;
-    case 'h': set(0x10, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x11); break;
-    case 'i': set(0x04, 0x00, 0x0C, 0x04, 0x04, 0x04, 0x0E); break;
-    case 'j': set(0x02, 0x00, 0x06, 0x02, 0x02, 0x12, 0x0C); break;
-    case 'k': set(0x10, 0x10, 0x12, 0x14, 0x18, 0x14, 0x12); break;
-    case 'l': set(0x0C, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E); break;
-    case 'm': set(0x00, 0x00, 0x1A, 0x15, 0x15, 0x15, 0x15); break;
-    case 'n': set(0x00, 0x00, 0x1E, 0x11, 0x11, 0x11, 0x11); break;
-    case 'o': set(0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E); break;
-    case 'p': set(0x00, 0x00, 0x1E, 0x11, 0x1E, 0x10, 0x10); break;
-    case 'q': set(0x00, 0x00, 0x0F, 0x11, 0x0F, 0x01, 0x01); break;
-    case 'r': set(0x00, 0x00, 0x16, 0x19, 0x10, 0x10, 0x10); break;
-    case 's': set(0x00, 0x00, 0x0F, 0x10, 0x0E, 0x01, 0x1E); break;
-    case 't': set(0x08, 0x08, 0x1C, 0x08, 0x08, 0x09, 0x06); break;
-    case 'u': set(0x00, 0x00, 0x11, 0x11, 0x11, 0x13, 0x0D); break;
-    case 'v': set(0x00, 0x00, 0x11, 0x11, 0x11, 0x0A, 0x04); break;
-    case 'w': set(0x00, 0x00, 0x11, 0x15, 0x15, 0x15, 0x0A); break;
-    case 'x': set(0x00, 0x00, 0x11, 0x0A, 0x04, 0x0A, 0x11); break;
-    case 'y': set(0x00, 0x00, 0x11, 0x11, 0x0F, 0x01, 0x0E); break;
-    case 'z': set(0x00, 0x00, 0x1F, 0x02, 0x04, 0x08, 0x1F); break;
-    case '0': set(0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E); break;
-    case '1': set(0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E); break;
-    case '2': set(0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F); break;
-    case '3': set(0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E); break;
-    case '4': set(0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02); break;
-    case '5': set(0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E); break;
-    case '6': set(0x0E, 0x10, 0x10, 0x1E, 0x11, 0x11, 0x0E); break;
-    case '7': set(0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08); break;
-    case '8': set(0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E); break;
-    case '9': set(0x0E, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x0E); break;
-    case ':': set(0x00, 0x04, 0x04, 0x00, 0x04, 0x04, 0x00); break;
-    case '.': set(0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C); break;
-    case ',': set(0x00, 0x00, 0x00, 0x00, 0x04, 0x04, 0x08); break;
-    case '!': set(0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04); break;
-    case '?': set(0x0E, 0x11, 0x02, 0x04, 0x04, 0x00, 0x04); break;
-    case '-': set(0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00); break;
-    case '_': set(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F); break;
-    case '/': set(0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10); break;
-    case '|': set(0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04); break;
-    case '[': set(0x0E, 0x08, 0x08, 0x08, 0x08, 0x08, 0x0E); break;
-    case ']': set(0x0E, 0x02, 0x02, 0x02, 0x02, 0x02, 0x0E); break;
-    case '(': set(0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02); break;
-    case ')': set(0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08); break;
-    case '\'': set(0x04, 0x04, 0x08, 0x00, 0x00, 0x00, 0x00); break;
-    case '"': set(0x0A, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00); break;
-    case '=': set(0x00, 0x00, 0x1F, 0x00, 0x1F, 0x00, 0x00); break;
-    case '+': set(0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00); break;
-    case '*': set(0x00, 0x15, 0x0E, 0x1F, 0x0E, 0x15, 0x00); break;
-    case '#': set(0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A); break;
-    case '@': set(0x0E, 0x11, 0x17, 0x15, 0x17, 0x10, 0x0E); break;
-    case '&': set(0x0C, 0x12, 0x14, 0x08, 0x15, 0x12, 0x0D); break;
-    case '>': set(0x10, 0x08, 0x04, 0x02, 0x04, 0x08, 0x10); break;
-    case '<': set(0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02); break;
-    case '^': set(0x04, 0x0A, 0x11, 0x00, 0x00, 0x00, 0x00); break;
-    case '%': set(0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03); break;
-    case ';': set(0x00, 0x04, 0x04, 0x00, 0x04, 0x04, 0x08); break;
-    case '$': set(0x04, 0x0F, 0x14, 0x0E, 0x05, 0x1E, 0x04); break;
-    case ' ': set(0, 0, 0, 0, 0, 0, 0); break;
-    default: set(0x1F, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1F); break;
-    }
-}
 
 struct Image {
     int w = 0;
@@ -240,54 +132,46 @@ void rasterize_triangle(Image& img, const TriangleCorner& a, const TriangleCorne
     }
 }
 
-void draw_bitmap_text(Image& img, const Rect& clip, float x, float y, float font_size, bool bold, bool shadow,
-                      const std::string& text, Color col) {
-    if (col.a == 0u) return;
-    const float dot_f = std::max(1.0f, font_size / 8.0f);
-    const float adv = dot_f * 6.0f;
-    const int dot_w = std::max(1, static_cast<int>(std::ceil(dot_f)));
-    const int dot_h = std::max(1, static_cast<int>(std::ceil(dot_f)));
-    const int extra_x = bold ? 1 : 0;
+void draw_atlas_text(Image& img, FontAtlas& atlas, const Rect& clip, float x, float y, float font_size,
+                     bool bold, bool shadow, const std::string& text, Color col) {
+    if (col.a == 0u || text.empty()) return;
+    const ShapedRun run = atlas.shape_text(text, font_size, bold);
+    const std::vector<std::uint8_t>& pixels = atlas.atlas_pixels();
+    const int aw = atlas.atlas_width();
+    const float baseline_y = y + static_cast<float>(run.baseline_px);
 
-    auto paint_pass = [&](float ox, float oy, Color pass_col) {
-        float cx = x + ox;
-        for (std::size_t i = 0; i < text.size(); ++i) {
-            const unsigned char ch = static_cast<unsigned char>(text[i]);
-            if (ch >= 0x80u) {
-                // Skip UTF-8 continuation bytes so non-ASCII displays one placeholder box per codepoint.
-                if ((ch & 0xC0u) == 0x80u) continue;
-            }
-            std::uint8_t rows[7] = {};
-            preview_glyph_5x7(ch < 0x80u ? static_cast<char>(ch) : '?', rows);
-            for (int r = 0; r < 7; ++r) {
-                for (int c = 0; c < 5; ++c) {
-                    if ((rows[r] & (1u << (4 - c))) == 0u) continue;
-                    const int px0 = static_cast<int>(std::lround(cx + static_cast<float>(c) * dot_f));
-                    const int py0 = static_cast<int>(std::lround(y + oy + static_cast<float>(r) * dot_f));
-                    for (int dy = 0; dy < dot_h; ++dy) {
-                        for (int dx = 0; dx < dot_w + extra_x; ++dx) {
-                            const int px = px0 + dx;
-                            const int py = py0 + dy;
-                            if (static_cast<float>(px) >= clip.x && static_cast<float>(px) <= clip.right() &&
-                                static_cast<float>(py) >= clip.y && static_cast<float>(py) <= clip.bottom()) {
-                                img.blend_pixel(px, py, pass_col.r, pass_col.g, pass_col.b, pass_col.a);
-                            }
-                        }
-                    }
+    auto paint_pass = [&](int ox, int oy, Color pass_col) {
+        for (const PositionedGlyph& pg : run.glyphs) {
+            const GlyphQuad& g = pg.glyph;
+            if (g.width <= 0 || g.height <= 0) continue;
+            const int dst_x0 = static_cast<int>(std::lround(x + pg.x)) + g.bearing_x + ox;
+            const int dst_y0 = static_cast<int>(std::lround(baseline_y)) + g.bearing_y + oy;
+            for (int row = 0; row < g.height; ++row) {
+                const int py = dst_y0 + row;
+                if (static_cast<float>(py) < clip.y || static_cast<float>(py) > clip.bottom()) continue;
+                for (int col_i = 0; col_i < g.width; ++col_i) {
+                    const int px = dst_x0 + col_i;
+                    if (static_cast<float>(px) < clip.x || static_cast<float>(px) > clip.right()) continue;
+                    const std::size_t idx =
+                        static_cast<std::size_t>(g.atlas_y + row) * static_cast<std::size_t>(aw) +
+                        static_cast<std::size_t>(g.atlas_x + col_i);
+                    const std::uint8_t cov = pixels[idx];
+                    if (cov == 0u) continue;
+                    const std::uint8_t alpha =
+                        static_cast<std::uint8_t>((static_cast<unsigned int>(pass_col.a) * cov) / 255u);
+                    img.blend_pixel(px, py, pass_col.r, pass_col.g, pass_col.b, alpha);
                 }
             }
-            cx += adv;
         }
     };
 
     if (shadow) {
-        const float off = std::max(1.0f, dot_f * 0.6f);
-        paint_pass(off, off, Color{0, 0, 0, static_cast<std::uint8_t>(col.a * 3u / 4u)});
+        paint_pass(1, 1, Color{0, 0, 0, static_cast<std::uint8_t>((static_cast<unsigned int>(col.a) * 3u) / 4u)});
     }
-    paint_pass(0.0f, 0.0f, col);
+    paint_pass(0, 0, col);
 }
 
-void render_draw_list(Image& img, const DrawList& list, const Theme& theme, bool warm_backdrop) {
+void render_draw_list(Image& img, FontAtlas& atlas, const DrawList& list, const Theme& theme, bool warm_backdrop) {
     draw_synthetic_backdrop(img, warm_backdrop);
 
     // Draw background geometry per layer and text in exact command order by tessellating single commands.
@@ -321,8 +205,8 @@ void render_draw_list(Image& img, const DrawList& list, const Theme& theme, bool
         }
         if (cmd.kind == DrawCommandKind::TextRun) {
             const Color col = resolve_color(cmd.color, theme);
-            draw_bitmap_text(img, clip_stack.back(), cmd.rect.x * sx, cmd.rect.y * sy, cmd.font_size * sy, cmd.bold,
-                             cmd.shadow, cmd.text, col);
+            draw_atlas_text(img, atlas, clip_stack.back(), cmd.rect.x * sx, cmd.rect.y * sy, cmd.font_size * sy,
+                            cmd.bold, cmd.shadow, cmd.text, col);
             continue;
         }
         single.commands.clear();
@@ -347,13 +231,6 @@ bool write_ppm(const std::string& path, const Image& img) {
     return out.good();
 }
 
-TextMetrics bitmap_measure(const std::string& text, float font_size, bool bold, void*) {
-    const float dot_f = std::max(1.0f, font_size / 8.0f);
-    const std::size_t cps = utf8_codepoint_count(text);
-    const float extra = (bold && cps > 0u) ? 1.5f : 0.0f;
-    return TextMetrics{static_cast<float>(cps) * (dot_f * 6.0f) + extra, font_size};
-}
-
 OverlayFrameState make_hud_base() {
     OverlayFrameState s;
     s.screen_w = 1280;
@@ -367,8 +244,8 @@ OverlayFrameState make_hud_base() {
     s.safe_zones = SafeZones::standard_hud_example();
 
     s.toasts.push_back(HudToast{"Host verified via fingerprint ABCD-EFGH", MessageKind::Success, 1.0f, 10.0f, ""});
-    s.toasts.push_back(HudToast{"Alex claimed the Beacon at Cloud Deck", MessageKind::Celebrate, 2.0f, 10.0f, ""});
-    s.toasts.push_back(HudToast{"Meet near the north relay", MessageKind::Whisper, 3.0f, 10.0f, "Sam"});
+    s.toasts.push_back(HudToast{"Zoë claimed the Beacon at Cloud Deck", MessageKind::Celebrate, 2.0f, 10.0f, ""});
+    s.toasts.push_back(HudToast{"Meet near the north relay", MessageKind::Whisper, 3.0f, 10.0f, "Jürgen"});
     s.toasts.push_back(HudToast{"High latency warning on peer 3", MessageKind::Alert, 4.0f, 10.0f, ""});
 
     s.mode_panel.visible = true;
@@ -380,10 +257,10 @@ OverlayFrameState make_hud_base() {
     s.mode_panel.progress_label = "1:42 LEFT";
     s.mode_panel.local_rank_index = 1;
     s.mode_panel.scoreboard_lines = {
-        "1. Alex      420 pts",
-        "2. You       380 pts",
-        "3. Sam       310 pts",
-        "4. Taylor    245 pts",
+        "1. Zoë      420 pts",
+        "2. Jürgen   380 pts",
+        "3. Łukasz   310 pts",
+        "4. Дмитрий  245 pts",
     };
     s.mode_panel.show_radar = true;
     s.mode_panel.radar_heading_x = 0.0f;
@@ -501,7 +378,7 @@ OverlayFrameState make_hud_chat_scene() {
     c.recent_senders = {
         "",
         "",
-        "Alex",
+        "Łukasz",
         "",
     };
     return s;
@@ -526,7 +403,26 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    TextMeasurer measurer{&bitmap_measure, nullptr};
+    FontAtlasConfig font_cfg;
+    font_cfg.atlas_width = 1024;
+    font_cfg.atlas_height = 1024;
+    FontAtlas atlas(font_cfg);
+    if (!has_bundled_font()) {
+        const std::string font_dir = repo_root + "/third_party/fonts";
+        atlas.add_trusted_game_dir(font_dir);
+        const FontLoadResult reg = atlas.add_font_file(
+            "Liberation Mono", FontWeight::Regular, font_dir + "/LiberationMono-Regular.ttf",
+            FontSource::GameAsset, FontTier::BundledFont);
+        const FontLoadResult bold = atlas.add_font_file(
+            "Liberation Mono", FontWeight::Bold, font_dir + "/LiberationMono-Bold.ttf",
+            FontSource::GameAsset, FontTier::BundledFont);
+        if (!reg.ok || !bold.ok) {
+            std::cerr << "Failed to load fallback fonts from third_party/fonts\n";
+            return 1;
+        }
+    }
+
+    TextMeasurer measurer = atlas.make_text_measurer();
     struct SceneSpec {
         const char* name;
         OverlayFrameState state;
@@ -544,7 +440,7 @@ int main(int argc, char** argv) {
     for (const SceneSpec& spec : scenes) {
         const DrawList list = build_overlay_draw_list(spec.state, *spec.theme, measurer);
         Image img(spec.state.screen_w, spec.state.screen_h);
-        render_draw_list(img, list, *spec.theme, spec.warm_backdrop);
+        render_draw_list(img, atlas, list, *spec.theme, spec.warm_backdrop);
         const std::string ppm_path = out_dir + "/" + spec.name + ".ppm";
         if (!write_ppm(ppm_path, img)) {
             std::cerr << "Failed to write " << ppm_path << "\n";

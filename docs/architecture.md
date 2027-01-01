@@ -42,6 +42,7 @@ Backend             OpenGL 2.1, Direct3D 9, Metal/Vulkan host, or TriangleRecord
 | Optional platform helpers (`pad_platform_helpers.h`) | XInput (Windows) and SDL 1.2 (Linux) controller filter helpers kept outside core API | Built today |
 | `psynet_ui::core` (`theme.h`, `theme_defaults.cpp`, `theme.cpp`) | Layered JSON theme resolution, override serialization, WCAG 2.1 contrast validator | Built today |
 | `psynet_ui::core` (`draw_list.h`, `layout.h`, `triangle_recorder.h`) | Token-based `DrawList`, deterministic layout engine, canonical text formatter, clipped triangle tessellation | Built today |
+| `psynet_ui::core` (`font.h`, `font.cpp`, `bundled_font_stub.cpp`) | Strict RFC 3629 UTF-8 helpers, bundled Liberation Mono 2.1.5 (SIL OFL 1.1) via `stb_truetype`, 1/64px-quantized metrics, 4-tier fallback, LRU atlas, `wrap_text_utf8()` | Built today |
 | `psynet_ui::clipboard` (`clipboard.h`, `src/clipboard/clipboard.cpp`) | Optional OS clipboard helper (Windows API, or system tools on Linux/macOS) | Built today |
 | `psynet_ui_render_samples` (`tools/render_samples.cpp`) | Headless software preview renderer (`DrawList` -> `TriangleRecorder` -> PPM/PNG) | Built today |
 | `psynet_ui::c_static`, `psynet_ui::c_shared`, `psynet_ui::c_cpp` (`c_api.h`, `c_api_cpp.h`) | Stable C99/MSVC-C ABI (static and shared with hidden non-API symbols) and header-only C++17 wrapper | Built today |
@@ -231,6 +232,8 @@ Psylaunch and `psynet-ui` share `hosting-options.json` for modes, worlds and rul
 
 ## Related Articles
 
+- [C ABI and C++17 Wrapper](c-abi.md)
+- [Fonts and UTF-8 Text](fonts.md)
 - [Input, Hints, and Controller Keyboard](input.md)
 - [Manifest and Session](manifest-and-session.md)
 - [Theming](theming.md)

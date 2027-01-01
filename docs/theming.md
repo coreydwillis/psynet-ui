@@ -60,9 +60,10 @@ All shipped themes (`default`, `high-contrast`) and the `skyline-sample` example
 ## Shared Ownership and Next Steps
 
 - Coordinating final token names and ownership with [Psylaunch#31](https://github.com/coreydwillis/Psylaunch/issues/31).
-- Bundled SIL OFL font rendering and UTF-8 line breaking are tracked in [#6](https://github.com/coreydwillis/psynet-ui/issues/6).
+- Bundled SIL OFL font rendering (`Liberation Mono 2.1.5` via `stb_truetype`) and shared UTF-8 line breaking are documented in [Fonts and UTF-8 Text](fonts.md) ([#6](https://github.com/coreydwillis/psynet-ui/issues/6)).
 - In-game theme settings UI with live contrast feedback and reset-to-game/default controls is tracked in [#14](https://github.com/coreydwillis/psynet-ui/issues/14).
 
 ## Related Articles
 
 - [Architecture](architecture.md)
+- [Fonts and UTF-8 Text](fonts.md)
