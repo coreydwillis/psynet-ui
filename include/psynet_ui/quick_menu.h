@@ -73,7 +73,7 @@ public:
     void set_announcer(AccessibilityAnnouncer* announcer) noexcept { announcer_ = announcer; }
     AccessibilityAnnouncer* announcer() const noexcept { return announcer_; }
 
-    void set_options(const QuickMenuOptions& options) { options_ = options; }
+    void set_options(const QuickMenuOptions& options);
     const QuickMenuOptions& options() const noexcept { return options_; }
 
     void set_gamepad_style(GamepadStyle style) { device_tracker_.set_gamepad_style(style); }

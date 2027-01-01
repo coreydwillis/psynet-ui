@@ -850,6 +850,80 @@ void test_copilot_review_regressions() {
         }
     }
     CHECK(saw_hotkey && saw_custom);
+
+    // 7. Out-of-range quick_menu.selected_index returns empty focus description (no clamping to row 0).
+    OverlayFrameState no_focus;
+    no_focus.quick_menu.open = true;
+    no_focus.quick_menu.rows.push_back(danger_only);
+    no_focus.quick_menu.selected_index = -1;
+    CHECK(describe_frame_focus_plain_text(no_focus).empty());
+    no_focus.quick_menu.selected_index = 5;
+    CHECK(describe_frame_focus_plain_text(no_focus).empty());
+    OverlayFrameState no_focus_items;
+    no_focus_items.quick_menu.open = true;
+    no_focus_items.quick_menu.items.push_back("Legacy item");
+    no_focus_items.quick_menu.selected_index = -1;
+    CHECK(describe_frame_focus_plain_text(no_focus_items).empty());
+
+    // 8. Switching confirm_mode from Hold to PressTwice while armed cancels hold instead of dispatching immediately.
+    QuickMenuController switch_qm;
+    QuickMenuOptions hold_opts;
+    hold_opts.confirm_mode = ConfirmMode::Hold;
+    hold_opts.confirm_hold_sec = 1.0f;
+    switch_qm.set_options(hold_opts);
+    OverlayHostSnapshot sw_snap;
+    sw_snap.session.is_host = true;
+    PlayerEntry p2;
+    p2.id = "p2";
+    p2.name = "Riley";
+    sw_snap.session.players.push_back(p2);
+    MenuTab sw_tab;
+    sw_tab.id = "room";
+    sw_tab.label = "Room";
+    MenuRow sw_row;
+    sw_row.id = "reset";
+    sw_row.label = "Reset match";
+    sw_row.needs_confirm = true;
+    sw_tab.rows.push_back(sw_row);
+    sw_snap.tabs.push_back(sw_tab);
+    FakeHost sw_host;
+    switch_qm.set_open(true);
+    switch_qm.sync_state(sw_snap, nullptr);
+    const ProcessedInput sw_press = make_triggered(UiAction::Pick);
+    const ProcessedInput sw_up = make_triggered(UiAction::Up);
+    for (int i = 0; i < 8 && switch_qm.selected_row_id() != "reset"; ++i) {
+        (void)switch_qm.handle_processed_input(sw_up, false, 0.016f, sw_snap, sw_host);
+    }
+    CHECK(switch_qm.handle_processed_input(sw_press, true, 0.016f, sw_snap, sw_host).confirm_armed);
+    QuickMenuOptions press_opts = hold_opts;
+    press_opts.confirm_mode = ConfirmMode::PressTwice;
+    switch_qm.set_options(press_opts);
+    CHECK(!switch_qm.confirm_armed());
+    const QuickMenuStepResult sw_after = switch_qm.handle_processed_input(sw_press, true, 0.016f, sw_snap, sw_host);
+    CHECK(!sw_after.action_dispatched && sw_after.confirm_armed && sw_host.actions.empty());
+
+    // Same transition in PlayerActions.
+    switch_qm.set_options(hold_opts);
+    switch_qm.open_players();
+    switch_qm.sync_state(sw_snap, nullptr);
+    (void)switch_qm.handle_processed_input(sw_press, true, 0.016f, sw_snap, sw_host);
+    const ProcessedInput sw_idle;
+    const ProcessedInput sw_down = make_triggered(UiAction::Down);
+    (void)switch_qm.handle_processed_input(sw_idle, false, 0.016f, sw_snap, sw_host);
+    (void)switch_qm.handle_processed_input(sw_down, false, 0.016f, sw_snap, sw_host);
+    CHECK(switch_qm.handle_processed_input(sw_press, true, 0.016f, sw_snap, sw_host).confirm_armed);
+    switch_qm.set_options(press_opts);
+    CHECK(!switch_qm.confirm_armed());
+    const QuickMenuStepResult pa_after = switch_qm.handle_processed_input(sw_press, true, 0.016f, sw_snap, sw_host);
+    CHECK(!pa_after.action_dispatched && pa_after.confirm_armed && sw_host.actions.empty());
+
+    // 9. High-contrast validator catches low-contrast disabled text and header accent text.
+    Theme bad_disabled = high_contrast_theme();
+    bad_disabled.set_color(ColorToken::TextDisabled, Color{40, 40, 40, 255});
+    CHECK(!validate_high_contrast_theme(bad_disabled).empty());
+    Theme bad_hdr_accent = high_contrast_theme();
+    bad_hdr_accent.set_color(ColorToken::SurfaceHeader, Color{200, 220, 240, 255});
+    CHECK(!validate_high_contrast_theme(bad_hdr_accent).empty());
 }
 
 } // namespace

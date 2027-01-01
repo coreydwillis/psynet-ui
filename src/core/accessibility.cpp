@@ -311,13 +311,15 @@ std::string describe_frame_focus_plain_text(const OverlayFrameState& frame, cons
     if (frame.quick_menu.open) {
         if (!frame.quick_menu.rows.empty()) {
             const int total = static_cast<int>(frame.quick_menu.rows.size());
-            const int idx = std::clamp(frame.quick_menu.selected_index, 0, total - 1);
+            const int idx = frame.quick_menu.selected_index;
+            if (idx < 0 || idx >= total) return {};
             return describe_menu_row_plain_text(frame.quick_menu.rows[static_cast<std::size_t>(idx)], idx, total,
                                                 strings);
         }
         if (!frame.quick_menu.items.empty()) {
             const int total = static_cast<int>(frame.quick_menu.items.size());
-            const int idx = std::clamp(frame.quick_menu.selected_index, 0, total - 1);
+            const int idx = frame.quick_menu.selected_index;
+            if (idx < 0 || idx >= total) return {};
             MenuRow row;
             row.label = frame.quick_menu.items[static_cast<std::size_t>(idx)];
             return describe_menu_row_plain_text(row, idx, total, strings);

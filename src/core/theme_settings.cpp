@@ -1834,6 +1834,8 @@ void ThemeSettingsController::emit_announcements(const InputBindings& bindings) 
     if (!focus.empty() && focus != last_announced_focus_) {
         last_announced_focus_ = focus;
         announcer_->push(AnnouncementKind::FocusChanged, AnnouncementPriority::Polite, focus);
+    } else if (focus.empty()) {
+        last_announced_focus_.clear();
     }
     if (!notice_text_.empty() && notice_text_ != last_announced_notice_) {
         last_announced_notice_ = notice_text_;

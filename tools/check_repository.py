@@ -287,8 +287,26 @@ def check_themes():
                 if sc is None or sc[3] != 255:
                     print(f"{rel}: '{stok}' must be solid opaque (alpha 255)")
                     problems += 1
-            for fg_tok, bg_tok, req in CONTRAST_PAIRS:
-                aaa_req = 7.0 if req >= 4.5 else 4.5
+            extra_hc_pairs = [
+                ("text.secondary", "surface.header", 7.0),
+                ("text.secondary", "surface.input", 7.0),
+                ("text.secondary", "selection.fill", 7.0),
+                ("text.disabled", "surface.panel", 7.0),
+                ("text.disabled", "surface.card", 7.0),
+                ("text.disabled", "surface.header", 7.0),
+                ("text.disabled", "surface.input", 7.0),
+                ("text.disabled", "selection.fill", 7.0),
+                ("accent.lime", "surface.header", 7.0),
+                ("accent.red", "surface.header", 7.0),
+                ("accent.cyan", "surface.header", 7.0),
+                ("accent.gold", "surface.header", 7.0),
+                ("status.good", "surface.input", 7.0),
+                ("status.warning", "surface.input", 7.0),
+                ("status.bad", "surface.input", 7.0),
+                ("status.neutral", "surface.input", 7.0),
+            ]
+            hc_pairs = [(f, b, 7.0 if r >= 4.5 else 4.5) for f, b, r in CONTRAST_PAIRS] + extra_hc_pairs
+            for fg_tok, bg_tok, aaa_req in hc_pairs:
                 fg = parse_hex(merged.get(fg_tok))
                 bg = parse_hex(merged.get(bg_tok))
                 if fg is None or bg is None:

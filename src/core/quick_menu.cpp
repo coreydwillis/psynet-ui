@@ -197,6 +197,13 @@ float QuickMenuController::confirm_hold_progress() const noexcept {
     return std::clamp(confirm_hold_elapsed_ / target, 0.0f, 1.0f);
 }
 
+void QuickMenuController::set_options(const QuickMenuOptions& options) {
+    if (options.confirm_mode != options_.confirm_mode) {
+        clear_confirm();
+    }
+    options_ = options;
+}
+
 void QuickMenuController::open_recent_messages() {
     menu_open_ = true;
     rules_popup_.dismiss();
@@ -1403,6 +1410,8 @@ void QuickMenuController::emit_announcements(const OverlayHostSnapshot& snapshot
     if (!focus.empty() && focus != last_announced_focus_) {
         last_announced_focus_ = focus;
         announcer_->push(AnnouncementKind::FocusChanged, AnnouncementPriority::Polite, focus);
+    } else if (focus.empty()) {
+        last_announced_focus_.clear();
     }
     if (confirm_armed() && !confirm_hold_active_) {
         if (!armed_confirm_banner_.empty() && armed_confirm_banner_ != last_announced_confirm_) {
