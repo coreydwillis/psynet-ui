@@ -1,0 +1,6 @@
+{
+  global:
+    psynet_ui_*;
+  local:
+    *;
+};

@@ -3,7 +3,7 @@
 An in-game multiplayer overlay shared by PsyNet games on Windows, macOS and Linux.
 
 > [!NOTE]
-> `psynet-ui` is under active development. Today it includes the headless C++17 core (`psynet_ui::core`: `ui_scale`, structured `MessageKind`/`StatusState`/`MenuRow` types, data-driven `SafeZones`, game-agnostic `host_interface` with `OverlayHostBridge`, `manifest`/`hosting_options`/`session_files` JSON contracts, `input`/`hints`/`screen_keyboard`/`InputGate`, layered JSON theming with WCAG 2.1 contrast validation, token-based `DrawList`, deterministic layout engine and `TriangleRecorder`), optional OS/platform helpers (`psynet_ui::clipboard`, `pad_platform_helpers.h`), unit and golden tests, and headless sample renders. The C ABI wrapper and native OS graphics backends are planned next.
+> `psynet-ui` is under active development. Today it includes the headless C++17 core (`psynet_ui::core`: `ui_scale`, structured `MessageKind`/`StatusState`/`MenuRow` types, data-driven `SafeZones`, game-agnostic `host_interface` with `OverlayHostBridge`, `manifest`/`hosting_options`/`session_files` JSON contracts, `input`/`hints`/`screen_keyboard`/`InputGate`, layered JSON theming with WCAG 2.1 contrast validation, token-based `DrawList`, deterministic layout engine and `TriangleRecorder`), the stable C99/MSVC-C ABI (`psynet_ui::c_static`, `psynet_ui::c_shared`) and header-only C++17 wrapper (`psynet_ui::c_cpp`), optional OS/platform helpers (`psynet_ui::clipboard`, `pad_platform_helpers.h`), unit and golden tests, and headless sample renders. Bundled fonts and native OS graphics backends are planned next.
 
 ## What Is psynet-ui?
 
@@ -57,7 +57,7 @@ python3 tools/generate_samples.py --binary build/psynet_ui_render_samples --chec
 For a 32-bit build, add one of these to the CMake configure command:
 
 - **Windows:** `-A Win32`
-- **Linux:** `-DCMAKE_CXX_FLAGS=-m32`, with your distribution's 32-bit compiler packages installed
+- **Linux:** `-DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32`, with your distribution's 32-bit compiler packages installed
 
 ## Roadmap
 
@@ -72,7 +72,7 @@ For a 32-bit build, add one of these to the CMake configure command:
 - [x] [#7](https://github.com/coreydwillis/psynet-ui/issues/7) Input, hints and controller keyboard
 - [x] [#8](https://github.com/coreydwillis/psynet-ui/issues/8) Message kinds
 - [ ] [#9](https://github.com/coreydwillis/psynet-ui/issues/9) PsyNet client ownership
-- [ ] [#10](https://github.com/coreydwillis/psynet-ui/issues/10) C ABI
+- [x] [#10](https://github.com/coreydwillis/psynet-ui/issues/10) C ABI
 
 ### Phase 2: Panels and HUD
 
@@ -102,6 +102,7 @@ For a 32-bit build, add one of these to the CMake configure command:
 ## Related Articles
 
 - [Architecture](docs/architecture.md)
+- [C ABI and C++17 Wrapper](docs/c-abi.md)
 - [Input, Hints, and Controller Keyboard](docs/input.md)
 - [Manifest and Session](docs/manifest-and-session.md)
 - [Theming](docs/theming.md)
