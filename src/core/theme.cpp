@@ -3,8 +3,11 @@
 #include "json_mini.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -712,6 +715,267 @@ std::vector<ContrastViolation> validate_theme_contrast(const Theme& theme) {
         }
     }
     return violations;
+}
+
+namespace {
+
+Color lerp_color(Color a, Color b, double t) {
+    return Color{
+        clamp_byte(static_cast<double>(a.r) + (static_cast<double>(b.r) - static_cast<double>(a.r)) * t),
+        clamp_byte(static_cast<double>(a.g) + (static_cast<double>(b.g) - static_cast<double>(a.g)) * t),
+        clamp_byte(static_cast<double>(a.b) + (static_cast<double>(b.b) - static_cast<double>(a.b)) * t),
+        clamp_byte(static_cast<double>(a.a) + (static_cast<double>(b.a) - static_cast<double>(a.a)) * t),
+    };
+}
+
+double color_dist_sq(Color a, Color b) {
+    const double dr = static_cast<double>(a.r) - static_cast<double>(b.r);
+    const double dg = static_cast<double>(a.g) - static_cast<double>(b.g);
+    const double db = static_cast<double>(a.b) - static_cast<double>(b.b);
+    const double da = static_cast<double>(a.a) - static_cast<double>(b.a);
+    return dr * dr + dg * dg + db * db + da * da;
+}
+
+float eval_pair_contrast(Color candidate, Color paired, bool editing_foreground) {
+    return editing_foreground ? worst_case_contrast(candidate, paired) : worst_case_contrast(paired, candidate);
+}
+
+bool json_has_typography_fonts(const std::string& json) {
+    detail::JsonValue root;
+    std::string err;
+    detail::JsonParser parser(json, kMaxThemeJsonDepth);
+    if (!parser.parse(root, err) || root.kind != detail::JsonValue::Kind::Object) return false;
+    const detail::JsonValue* typo = root.find("typography");
+    if (!typo || typo->kind != detail::JsonValue::Kind::Object) return false;
+    return typo->find("fonts") != nullptr;
+}
+
+} // namespace
+
+ColorSuggestion find_nearest_passing_color(Color candidate, Color paired, bool editing_foreground, float min_ratio) {
+    const float initial_ratio = eval_pair_contrast(candidate, paired, editing_foreground);
+    if (initial_ratio >= min_ratio) {
+        return ColorSuggestion{true, candidate, initial_ratio};
+    }
+
+    Color targets[6]{};
+    std::size_t target_count = 0u;
+    if (editing_foreground) {
+        targets[target_count++] = Color{255u, 255u, 255u, candidate.a};
+        targets[target_count++] = Color{0u, 0u, 0u, candidate.a};
+        if (candidate.a < 255u) {
+            targets[target_count++] = Color{255u, 255u, 255u, 255u};
+            targets[target_count++] = Color{0u, 0u, 0u, 255u};
+        }
+    } else {
+        targets[target_count++] = Color{0u, 0u, 0u, candidate.a};
+        targets[target_count++] = Color{255u, 255u, 255u, candidate.a};
+        if (candidate.a < 255u) {
+            targets[target_count++] = Color{candidate.r, candidate.g, candidate.b, 255u};
+            targets[target_count++] = Color{0u, 0u, 0u, 255u};
+            targets[target_count++] = Color{255u, 255u, 255u, 255u};
+        }
+    }
+
+    bool found = false;
+    Color best_pass = candidate;
+    float best_pass_ratio = 0.0f;
+    double best_dist = 1e30;
+
+    Color best_fallback = candidate;
+    float best_fallback_ratio = initial_ratio;
+
+    for (std::size_t ti = 0u; ti < target_count; ++ti) {
+        const Color target = targets[ti];
+        const float target_ratio = eval_pair_contrast(target, paired, editing_foreground);
+        if (target_ratio > best_fallback_ratio) {
+            best_fallback_ratio = target_ratio;
+            best_fallback = target;
+        }
+        if (target_ratio < min_ratio) {
+            continue;
+        }
+        double lo = 0.0;
+        double hi = 1.0;
+        Color hi_col = target;
+        float hi_ratio = target_ratio;
+        for (int iter = 0; iter < 16; ++iter) {
+            const double mid = (lo + hi) * 0.5;
+            const Color mc = lerp_color(candidate, target, mid);
+            const float mr = eval_pair_contrast(mc, paired, editing_foreground);
+            if (mr >= min_ratio) {
+                hi = mid;
+                hi_col = mc;
+                hi_ratio = mr;
+            } else {
+                lo = mid;
+            }
+        }
+        const double d = color_dist_sq(candidate, hi_col);
+        if (!found || d < best_dist) {
+            found = true;
+            best_dist = d;
+            best_pass = hi_col;
+            best_pass_ratio = hi_ratio;
+        }
+    }
+
+    if (found) {
+        return ColorSuggestion{true, best_pass, best_pass_ratio};
+    }
+    return ColorSuggestion{false, best_fallback, best_fallback_ratio};
+}
+
+bool is_theme_unreadable(const Theme& theme) {
+    const std::vector<ContrastViolation> violations = validate_theme_contrast(theme);
+    for (const ContrastViolation& v : violations) {
+        const bool is_primary_text = v.foreground == ColorToken::TextPrimary &&
+                                     (v.background == ColorToken::SurfacePanel ||
+                                      v.background == ColorToken::SurfaceCard ||
+                                      v.background == ColorToken::SurfaceHeader ||
+                                      v.background == ColorToken::SurfaceInput ||
+                                      v.background == ColorToken::SelectionFill);
+        const bool is_secondary_text = v.foreground == ColorToken::TextSecondary &&
+                                       (v.background == ColorToken::SurfacePanel ||
+                                        v.background == ColorToken::SurfaceCard);
+        const bool is_focus = (v.foreground == ColorToken::BorderFocus ||
+                               v.foreground == ColorToken::SelectionIndicator) &&
+                              v.background == ColorToken::SurfacePanel;
+        if (is_primary_text || is_secondary_text || is_focus) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string export_theme_json(const Theme& theme) {
+    std::ostringstream out;
+    out << "{\n  \"schemaVersion\": " << kThemeSchemaVersion;
+    if (!theme.name.empty()) {
+        out << ",\n  \"name\": \"" << json_escape(theme.name) << "\"";
+    }
+    if (!theme.description.empty()) {
+        out << ",\n  \"description\": \"" << json_escape(theme.description) << "\"";
+    }
+
+    out << ",\n  \"colors\": {\n";
+    for (std::size_t i = 0u; i < kColorTokenCount; ++i) {
+        const auto tok = static_cast<ColorToken>(i);
+        out << "    \"" << color_token_name(tok) << "\": \"" << format_hex_color(theme.colors[i]) << "\""
+            << (i + 1u < kColorTokenCount ? "," : "") << "\n";
+    }
+    out << "  }";
+
+    // Typography intentionally omits "fonts" so exported themes stay portable and never bundle font files.
+    out << ",\n  \"typography\": {\n"
+        << "    \"base_size\": " << format_number(theme.typography.base_size) << ",\n"
+        << "    \"line_height\": " << format_number(theme.typography.line_height) << ",\n"
+        << "    \"weight_regular\": " << theme.typography.weight_regular << ",\n"
+        << "    \"weight_bold\": " << theme.typography.weight_bold << ",\n"
+        << "    \"scale\": " << format_number(theme.typography.scale) << ",\n"
+        << "    \"uppercase_labels\": " << (theme.typography.uppercase_labels ? "true" : "false") << "\n"
+        << "  }";
+
+    out << ",\n  \"shape\": {\n"
+        << "    \"spacing\": " << format_number(theme.shape.spacing) << ",\n"
+        << "    \"padding\": " << format_number(theme.shape.padding) << ",\n"
+        << "    \"corner_radius\": " << format_number(theme.shape.corner_radius) << ",\n"
+        << "    \"border_width\": " << format_number(theme.shape.border_width) << ",\n"
+        << "    \"accent_bar_width\": " << format_number(theme.shape.accent_bar_width) << "\n"
+        << "  }";
+
+    out << ",\n  \"motion\": {\n"
+        << "    \"modal_enter_ms\": " << format_number(theme.motion.modal_enter_ms) << ",\n"
+        << "    \"toast_enter_ms\": " << format_number(theme.motion.toast_enter_ms) << ",\n"
+        << "    \"toast_exit_ms\": " << format_number(theme.motion.toast_exit_ms) << ",\n"
+        << "    \"pulse_period_ms\": " << format_number(theme.motion.pulse_period_ms) << "\n"
+        << "  }\n}\n";
+    return out.str();
+}
+
+ThemeLoadResult import_theme_json(const Theme& base, const std::string& json) {
+    ThemeLoadResult res = apply_theme_json(base, json, "import");
+    const bool had_fonts = res.ok && json_has_typography_fonts(json);
+    if (res.theme.typography.fonts != base.typography.fonts || had_fonts) {
+        res.theme.typography.fonts = base.typography.fonts;
+        push_issue(res.issues, "import", "typography.fonts",
+                   "imported themes do not override fonts; keeping current font list");
+    }
+    return res;
+}
+
+ThemeLoadResult import_theme_file(const Theme& base, const std::string& path) {
+    std::string json;
+    std::string err;
+    if (!read_file_bounded(path, json, err)) {
+        ThemeLoadResult res;
+        res.theme = base;
+        res.ok = false;
+        push_issue(res.issues, "import", path, err);
+        return res;
+    }
+    return import_theme_json(base, json);
+}
+
+bool export_theme_file(const Theme& theme, const std::string& path, std::string& error) {
+    error.clear();
+    if (path.empty()) {
+        error = "empty output path";
+        return false;
+    }
+    static std::atomic<std::uint64_t> s_seq{1u};
+    const std::uint64_t seq = s_seq.fetch_add(1u, std::memory_order_relaxed);
+    const std::filesystem::path target(path);
+    const std::filesystem::path tmp = target.string() + ".tmp." + std::to_string(seq);
+
+    const std::string data = export_theme_json(theme);
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out) {
+            error = "could not open temporary file for writing";
+            return false;
+        }
+        out.write(data.data(), static_cast<std::streamsize>(data.size()));
+        out.flush();
+        out.close();
+        if (!out) {
+            std::error_code ec;
+            std::filesystem::remove(tmp, ec);
+            error = "failed writing temporary theme file";
+            return false;
+        }
+    }
+
+    std::error_code ec;
+    std::filesystem::rename(tmp, target, ec);
+#if defined(_WIN32)
+    if (ec) {
+        std::error_code status_ec;
+        if (std::filesystem::exists(target, status_ec) && !std::filesystem::is_directory(target, status_ec)) {
+            const std::filesystem::path bak = target.string() + ".bak." + std::to_string(seq);
+            std::error_code bak_ec;
+            std::filesystem::rename(target, bak, bak_ec);
+            if (!bak_ec) {
+                ec.clear();
+                std::filesystem::rename(tmp, target, ec);
+                if (ec) {
+                    std::error_code restore_ec;
+                    std::filesystem::rename(bak, target, restore_ec);
+                } else {
+                    std::error_code rm_bak_ec;
+                    std::filesystem::remove(bak, rm_bak_ec);
+                }
+            }
+        }
+    }
+#endif
+    if (ec) {
+        std::error_code rm_ec;
+        std::filesystem::remove(tmp, rm_ec);
+        error = "failed renaming temporary theme file: " + ec.message();
+        return false;
+    }
+    return true;
 }
 
 } // namespace psynet_ui

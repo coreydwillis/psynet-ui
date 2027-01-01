@@ -981,6 +981,36 @@ OverlayFrameState sanitize_overlay_frame(const OverlayFrameState& in, const Priv
         }
     }
 
+    ThemePreviewOverlayState& tp = out.theme_preview;
+    tp.title = sanitize_room_name(tp.title);
+    tp.message_text = sanitize_untrusted_message(tp.message_text);
+    tp.card_title = sanitize_room_name(tp.card_title);
+    tp.card_body = sanitize_untrusted_message(tp.card_body);
+    tp.selected_row_label = sanitize_untrusted_rule_text(tp.selected_row_label);
+    tp.selected_row_value = sanitize_untrusted_rule_text(tp.selected_row_value);
+    tp.font_sample = sanitize_untrusted_message(tp.font_sample);
+    tp.contrast_summary = sanitize_untrusted_message(tp.contrast_summary);
+    tp.revert_banner = sanitize_untrusted_message(tp.revert_banner);
+    tp.editing_label = sanitize_room_name(tp.editing_label);
+    tp.editing_hex = sanitize_untrusted_rule_text(tp.editing_hex);
+    tp.slider_r = std::clamp(tp.slider_r, 0, 255);
+    tp.slider_g = std::clamp(tp.slider_g, 0, 255);
+    tp.slider_b = std::clamp(tp.slider_b, 0, 255);
+    tp.slider_a = std::clamp(tp.slider_a, 0, 255);
+    if (privacy.hide_room_codes) {
+        tp.title = redact_labeled_room_codes(tp.title);
+        tp.message_text = redact_labeled_room_codes(tp.message_text);
+        tp.card_title = redact_labeled_room_codes(tp.card_title);
+        tp.card_body = redact_labeled_room_codes(tp.card_body);
+        tp.selected_row_label = redact_labeled_room_codes(tp.selected_row_label);
+        tp.selected_row_value = redact_labeled_room_codes(tp.selected_row_value);
+        tp.font_sample = redact_labeled_room_codes(tp.font_sample);
+        tp.contrast_summary = redact_labeled_room_codes(tp.contrast_summary);
+        tp.revert_banner = redact_labeled_room_codes(tp.revert_banner);
+        tp.editing_label = redact_labeled_room_codes(tp.editing_label);
+        tp.editing_hex = redact_labeled_room_codes(tp.editing_hex);
+    }
+
     const std::size_t zone_n = std::min(in.safe_zones.zones.size(), kMaxSafeZones);
     out.safe_zones.zones.clear();
     for (std::size_t i = 0u; i < zone_n; ++i) {

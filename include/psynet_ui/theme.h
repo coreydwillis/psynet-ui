@@ -187,4 +187,28 @@ struct ContrastViolation {
 
 std::vector<ContrastViolation> validate_theme_contrast(const Theme& theme);
 
+struct ColorSuggestion {
+    bool ok = false;
+    Color color{};
+    float contrast = 0.0f;
+};
+
+// Finds the closest color to candidate that achieves at least min_ratio contrast
+// against paired over both black and white backgrounds.
+ColorSuggestion find_nearest_passing_color(Color candidate, Color paired, bool editing_foreground,
+                                           float min_ratio = 4.5f);
+
+// Returns true if any primary/secondary text or focus/selection indicator fails minimum contrast.
+bool is_theme_unreadable(const Theme& theme);
+
+// Exports a full versioned theme JSON without typography.fonts (imported themes never load fonts).
+std::string export_theme_json(const Theme& theme);
+
+// Imports a theme JSON onto base while preserving base.typography.fonts.
+ThemeLoadResult import_theme_json(const Theme& base, const std::string& json);
+ThemeLoadResult import_theme_file(const Theme& base, const std::string& path);
+
+// Writes export_theme_json(theme) atomically via a same-directory temporary file and rename.
+bool export_theme_file(const Theme& theme, const std::string& path, std::string& error);
+
 } // namespace psynet_ui

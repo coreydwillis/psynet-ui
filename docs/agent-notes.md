@@ -26,7 +26,8 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | Translated string catalog, Psylaunch `strings.schema.json`, `qps-ploc`, and CI string guard (`#16`) | [#37](https://github.com/coreydwillis/psynet-ui/pull/37), by Antigravity | Merged (`b602896`) |
 | Quick menu, player list/actions, 4-tab rules viewer, and non-interactive rules pop-up (`#12`) | [#38](https://github.com/coreydwillis/psynet-ui/pull/38), by Antigravity | Merged (`dc6bf8f`) |
 | Single-player overlay preset, `CustomHudPanel`, and reusable `RadialWheelController` (`#39`) | [#40](https://github.com/coreydwillis/psynet-ui/pull/40), by Antigravity | Merged (`be79706`) |
-| Chat console, slash command registry, `HudController`, safe-zone/overlap fixes, and 50%/200% goldens (`#13`) | Branch `feat/chat-commands-and-hud`, by Antigravity | In progress |
+| Chat console, slash command registry, `HudController`, safe-zone/overlap fixes, and 50%/200% goldens (`#13`) | [#41](https://github.com/coreydwillis/psynet-ui/pull/41), by Antigravity | Merged (`92325ef`) |
+| Theme settings controller, live preview, contrast suggestions, 15s revert, startup reset, and font-free import/export (`#14`) | Branch `feat/theme-settings-ui`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings Carried Forward from #29
