@@ -144,5 +144,17 @@ int main() {
     }
     CHECK(saw_alert && saw_border);
 
+    // typography.uppercase_labels parses, rejects non-booleans, and round-trips through player overrides
+    Theme upper_theme = base;
+    upper_theme.typography.uppercase_labels = true;
+    const std::string upper_json = serialize_player_overrides(base, upper_theme);
+    CHECK(upper_json.find("\"uppercase_labels\": true") != std::string::npos);
+    const ThemeLoadResult upper_rt = resolve_theme("", upper_json);
+    CHECK(upper_rt.ok && upper_rt.issues.empty() && upper_rt.theme.typography.uppercase_labels);
+
+    const ThemeLoadResult bad_upper =
+        apply_theme_json(base, R"({"schemaVersion": 1, "typography": {"uppercase_labels": "yes"}})", "player");
+    CHECK(bad_upper.ok && !bad_upper.issues.empty() && !bad_upper.theme.typography.uppercase_labels);
+
     return failures == 0 ? 0 : 1;
 }

@@ -84,10 +84,12 @@ struct ThemeTypography {
     int weight_regular = 400;
     int weight_bold = 700;
     float scale = 1.0f;
+    bool uppercase_labels = false;
 
     bool operator==(const ThemeTypography& o) const {
         return fonts == o.fonts && base_size == o.base_size && line_height == o.line_height &&
-               weight_regular == o.weight_regular && weight_bold == o.weight_bold && scale == o.scale;
+               weight_regular == o.weight_regular && weight_bold == o.weight_bold && scale == o.scale &&
+               uppercase_labels == o.uppercase_labels;
     }
     bool operator!=(const ThemeTypography& o) const { return !(*this == o); }
 };

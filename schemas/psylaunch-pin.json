@@ -17,6 +17,11 @@
       "local": "examples/hosting/stress-strings.hosting-options.json",
       "upstream": "tests/fixtures/stress-strings/hosting-options.json",
       "sha256": "07806ebfa3999665a495ce8a89007ce3ab91f912797547d0613cf49245370b38"
+    },
+    {
+      "local": "schemas/strings.schema.json",
+      "upstream": "schemas/strings.schema.json",
+      "sha256": "b80b7e51b8187dec351c81039d803b16cd0b02ec68b2cc68d1895a5502d50c4c"
     }
   ]
 }

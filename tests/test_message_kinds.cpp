@@ -56,7 +56,7 @@ static void test_issue8_message_cases_and_default_info() {
     const DrawCommand* darwin = find_text_containing(list, "toast", "Darwin: hello");
     CHECK(darwin != nullptr);
     if (darwin) {
-        CHECK(darwin->text == "[CHAT] Darwin: hello");
+        CHECK(darwin->text == "[Chat] Darwin: hello");
         CHECK(darwin->color.token == ColorToken::TextPrimary);
         CHECK(darwin->color.token != ColorToken::MessageCelebrate);
     }
@@ -64,7 +64,7 @@ static void test_issue8_message_cases_and_default_info() {
     const DrawCommand* sam_shop = find_text_containing(list, "toast", "Sam: I am shopping");
     CHECK(sam_shop != nullptr);
     if (sam_shop) {
-        CHECK(sam_shop->text == "[CHAT] Sam: I am shopping");
+        CHECK(sam_shop->text == "[Chat] Sam: I am shopping");
         CHECK(sam_shop->color.token == ColorToken::TextPrimary);
         CHECK(sam_shop->color.token != ColorToken::MessageInfo);
     }
@@ -188,7 +188,7 @@ static void test_structured_rows_and_no_legacy_sniffing() {
     CHECK(risky_pill != nullptr);
     if (risky_pill) CHECK(risky_pill->color.token == ColorToken::StatusBad);
 
-    const DrawCommand* conf_pill = find_text_containing(list, "menu_pill", "CONFIRM");
+    const DrawCommand* conf_pill = find_text_containing(list, "menu_pill", "Confirm");
     CHECK(conf_pill != nullptr);
     if (conf_pill) CHECK(conf_pill->color.token == ColorToken::StatusBad);
 
@@ -208,7 +208,7 @@ static void test_structured_rows_and_no_legacy_sniffing() {
     legacy.quick_menu.selected_index = 0;
     const DrawList leg_list = build_overlay_draw_list(legacy, theme);
     CHECK(find_text_containing(leg_list, "menu_pill", "ON") == nullptr);
-    CHECK(find_text_containing(leg_list, "menu_pill", "CONFIRM") == nullptr);
+    CHECK(find_text_containing(leg_list, "menu_pill", "Confirm") == nullptr);
     CHECK(find_text_containing(leg_list, "menu_row", "CONFIRM: Leave")->color.token == ColorToken::TextPrimary);
 }
 

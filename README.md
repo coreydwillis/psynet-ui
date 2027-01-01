@@ -83,7 +83,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [ ] [#13](https://github.com/coreydwillis/psynet-ui/issues/13) Chat, commands and HUD
 - [ ] [#14](https://github.com/coreydwillis/psynet-ui/issues/14) Theme settings
 - [x] [#15](https://github.com/coreydwillis/psynet-ui/issues/15) Untrusted text and passwords
-- [ ] [#16](https://github.com/coreydwillis/psynet-ui/issues/16) Translations
+- [x] [#16](https://github.com/coreydwillis/psynet-ui/issues/16) Translations
 - [ ] [#17](https://github.com/coreydwillis/psynet-ui/issues/17) Accessibility
 
 ### Phase 3: Backends and Parity
@@ -110,6 +110,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [Manifest and Session](docs/manifest-and-session.md)
 - [Untrusted Text, Secrets, and Privacy](docs/security-and-privacy.md)
 - [Theming](docs/theming.md)
+- [Translations](docs/translations.md)
 - [Security](SECURITY.md)
 - [Third-Party Code](THIRD_PARTY.md)
 

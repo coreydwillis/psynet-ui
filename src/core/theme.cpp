@@ -390,7 +390,7 @@ ThemeLoadResult apply_theme_json(const Theme& base, const std::string& json, con
             push_issue(result.issues, layer_name, "typography", "expected object; keeping fallback values");
         } else {
             static constexpr const char* kTypoKeys[] = {"fonts", "base_size", "line_height",
-                                                        "weight_regular", "weight_bold", "scale"};
+                                                        "weight_regular", "weight_bold", "scale", "uppercase_labels"};
             warn_unknown_keys(*typo, kTypoKeys, sizeof(kTypoKeys) / sizeof(kTypoKeys[0]), "typography",
                               layer_name, result.issues);
             if (const detail::JsonValue* fonts = typo->find("fonts")) {
@@ -427,6 +427,14 @@ ThemeLoadResult apply_theme_json(const Theme& base, const std::string& json, con
                             layer_name, result.issues);
             apply_float_field(*typo, "scale", "typography", 0.75f, 2.0f, result.theme.typography.scale,
                               layer_name, result.issues);
+            if (const detail::JsonValue* upper = typo->find("uppercase_labels")) {
+                if (upper->kind != detail::JsonValue::Kind::Bool) {
+                    push_issue(result.issues, layer_name, "typography.uppercase_labels",
+                               "expected boolean; keeping fallback value");
+                } else {
+                    result.theme.typography.uppercase_labels = upper->boolean;
+                }
+            }
         }
     }
 
@@ -558,6 +566,10 @@ std::string serialize_player_overrides(const Theme& base, const Theme& player) {
     }
     if (player.typography.scale != base.typography.scale) {
         typo_entries.push_back("    \"scale\": " + format_number(player.typography.scale));
+    }
+    if (player.typography.uppercase_labels != base.typography.uppercase_labels) {
+        typo_entries.push_back(std::string("    \"uppercase_labels\": ") +
+                               (player.typography.uppercase_labels ? "true" : "false"));
     }
 
     std::vector<std::string> shape_entries;

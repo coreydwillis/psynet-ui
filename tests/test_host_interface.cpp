@@ -21,13 +21,13 @@ struct MockHost : IOverlayHost {
         received.push_back(action);
         if (action.action_id == "host.reset_scores" && !is_host) {
             return ActionStatus{action.request_id, action.action_id, ActionResultState::Denied,
-                                "Only the host can reset scores."};
+                                "Only the host can reset scores.", {}};
         }
         if (return_pending) {
             return ActionStatus{action.request_id, action.action_id, ActionResultState::Pending,
-                                "Waiting for relay..."};
+                                "Waiting for relay...", {}};
         }
-        return ActionStatus{action.request_id, action.action_id, ActionResultState::Succeeded, "Done."};
+        return ActionStatus{action.request_id, action.action_id, ActionResultState::Succeeded, "Done.", {}};
     }
 };
 
@@ -265,7 +265,7 @@ static void test_catalog_panels_and_readonly_rules() {
     const DrawList modes_dl = build_overlay_draw_list(bridge.build_frame(host_snap, 1280, 720), theme);
     verify_bounds_and_clips(modes_dl);
     CHECK(find_text(modes_dl, "menu_row", "Docking Sprint") != nullptr);
-    CHECK(find_text(modes_dl, "menu_pill", "2-6P") != nullptr);
+    CHECK(find_text(modes_dl, "menu_pill", "2-6p") != nullptr);
     CHECK(bridge.activate_selected(host_snap, host).state == ActionResultState::Succeeded);
     CHECK(host.received.back().kind == OverlayActionKind::SelectMode);
     CHECK(host.received.back().target_id == "dock_sprint");
@@ -281,7 +281,7 @@ static void test_catalog_panels_and_readonly_rules() {
     bridge.set_active_panel(OverlayPanelKind::Characters);
     const DrawList chars_dl = build_overlay_draw_list(bridge.build_frame(host_snap, 1280, 720), theme);
     verify_bounds_and_clips(chars_dl);
-    CHECK(find_text(chars_dl, "menu_pill", "ACTIVE") != nullptr);
+    CHECK(find_text(chars_dl, "menu_pill", "Active") != nullptr);
     bridge.move_selection(1, host_snap);
     CHECK(bridge.activate_selected(host_snap, host).state == ActionResultState::Succeeded);
     CHECK(host.received.back().kind == OverlayActionKind::PickCharacter);
@@ -291,8 +291,8 @@ static void test_catalog_panels_and_readonly_rules() {
     bridge.set_active_panel(OverlayPanelKind::SaveSlots);
     const DrawList slots_dl = build_overlay_draw_list(bridge.build_frame(host_snap, 1280, 720), theme);
     verify_bounds_and_clips(slots_dl);
-    CHECK(find_text(slots_dl, "menu_pill", "READY") != nullptr);
-    CHECK(find_text(slots_dl, "menu_pill", "EMPTY") != nullptr);
+    CHECK(find_text(slots_dl, "menu_pill", "Ready") != nullptr);
+    CHECK(find_text(slots_dl, "menu_pill", "Empty") != nullptr);
 
     // Rules panel: host can change rules, client sees them read-only (disabled with reason)
     bridge.set_active_panel(OverlayPanelKind::Rules);
@@ -357,7 +357,7 @@ static void test_single_tab_confirm_and_nonblocking_updates() {
 
     const OverlayFrameState armed_frame = bridge.build_frame(snap, 1280, 720, 100, 0.0f);
     CHECK(armed_frame.quick_menu.rows[1].confirming);
-    CHECK(armed_frame.quick_menu.subtitle.find("[CONFIRM]") != std::string::npos);
+    CHECK(armed_frame.quick_menu.subtitle.find("[Confirm]") != std::string::npos);
     verify_bounds_and_clips(build_overlay_draw_list(armed_frame, theme));
 
     // Moving away disarms confirmation.
@@ -378,15 +378,15 @@ static void test_single_tab_confirm_and_nonblocking_updates() {
     // Moving selection must NOT clear Pending status.
     bridge.move_selection(1, snap);
     const OverlayFrameState pending_frame = bridge.build_frame(snap, 1280, 720, 100, 0.0f);
-    CHECK(pending_frame.quick_menu.subtitle.find("[PENDING]") != std::string::npos);
+    CHECK(pending_frame.quick_menu.subtitle.find("[Pending]") != std::string::npos);
 
     // Async update marks it Failed, then Succeeded.
-    bridge.apply_action_updates({ActionStatus{req_id, "session.leave", ActionResultState::Failed, "Timeout."}});
+    bridge.apply_action_updates({ActionStatus{req_id, "session.leave", ActionResultState::Failed, "Timeout.", {}}});
     CHECK(bridge.status_for(req_id).state == ActionResultState::Failed);
     const OverlayFrameState failed_frame = bridge.build_frame(snap, 1280, 720, 100, 0.0f);
-    CHECK(failed_frame.quick_menu.subtitle.find("[FAILED] Timeout.") != std::string::npos);
+    CHECK(failed_frame.quick_menu.subtitle.find("[Failed] Timeout.") != std::string::npos);
 
-    snap.action_updates = {ActionStatus{req_id, "session.leave", ActionResultState::Succeeded, "Left room."}};
+    snap.action_updates = {ActionStatus{req_id, "session.leave", ActionResultState::Succeeded, "Left room.", {}}};
     bridge.apply_action_updates(snap.action_updates);
     CHECK(bridge.status_for(req_id).state == ActionResultState::Succeeded);
 }

@@ -22,7 +22,8 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | Input actions, `InputGate`, device hints, and multi-page controller keyboard (`#7`) | [#33](https://github.com/coreydwillis/psynet-ui/pull/33), by Antigravity | Merged (`1f00564`) |
 | Stable C ABI (`c_api.h`) and header-only C++17 wrapper (`c_api_cpp.h`) (`#10`) | [#34](https://github.com/coreydwillis/psynet-ui/pull/34), by Antigravity | Merged (`3878c6c`) |
 | Bundled Liberation Mono font (`stb_truetype`), strict UTF-8, LRU atlas (`#6`) | [#35](https://github.com/coreydwillis/psynet-ui/pull/35), by Antigravity | Merged (`652f7cb`) |
-| Untrusted text sanitizer, invite parser, secrets, privacy, and fuzzing (`#15`) | Branch `feat/untrusted-text-and-secrets`, by Antigravity | In progress |
+| Untrusted text sanitizer, invite parser, secrets, privacy, and fuzzing (`#15`) | [#36](https://github.com/coreydwillis/psynet-ui/pull/36), by Antigravity | Merged (`23cdb2b`) |
+| Translated string catalog, Psylaunch `strings.schema.json`, `qps-ploc`, and CI string guard (`#16`) | Branch `feat/i18n-strings`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings Carried Forward from #29
@@ -50,6 +51,7 @@ To change the golden files on that branch, run `test_status_messages --update` a
 - **Passwords never appear in `psynet-session.json` or `psynet-status.json`.** Parsers reject forbidden secret keys at top level and inside `rules`.
 - **The C ABI stays at major version 0 until both Brain Tumbler and DCotE use it.** `tools/check_c_abi.py` hashes normalized declarations from `include/psynet_ui/c_api.h` against `schemas/c-abi-lock.json` and PR CI requires a version bump when declarations change.
 - **Text metrics use `int64_t` 1/64th-pixel units.** `FontAtlas` embeds Liberation Mono 2.1.5 Regular/Bold (SIL OFL 1.1) via `tools/embed_fonts.py` unless built with `-DPSYNET_UI_BUNDLE_FONT=OFF`.
+- **Translations reuse Psylaunch's `schemas/strings.schema.json` verbatim.** `strings/en.strings.json` is embedded at build time by `tools/embed_strings.py` in natural case; themes opt into uppercase labels with `typography.uppercase_labels`. Plurals use suffix keys (`.zero`, `.one`, `.few`, `.many`, `.other`) so the schema stays identical. `tools/check_strings.py` enforces schema, casing, placeholder, `str_id` parity, and zero hardcoded UI copy in core files.
 
 ## Things to Know
 

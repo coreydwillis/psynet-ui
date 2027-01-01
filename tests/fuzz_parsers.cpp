@@ -5,6 +5,7 @@
 #include "psynet_ui/font.h"
 #include "psynet_ui/manifest.h"
 #include "psynet_ui/session_files.h"
+#include "psynet_ui/strings.h"
 #include "psynet_ui/theme.h"
 #include "psynet_ui/untrusted.h"
 
@@ -111,6 +112,7 @@ int main(int argc, char** argv) {
     const std::vector<std::string> text_seeds = {
         "Hello", "Zo\xC3\xAB", "{pick}", "A\xCC\x81\xCC\x81\xCC\x81\xCC\x81",
         "pw=CANARY_SECRET /password CANARY_SECRET ROOM: SKY-482 203.0.113.9:7777",
+        "{player} joined {other}", "de_AT.UTF-8", "PSYRELAY1|RATE_LIMIT|extra",
     };
     const std::vector<std::string> invite_seeds = {
         "SKY-482", "SKY-482@play.example.org:7777", "skyline://host:9000/CODE#FP", "[::1]:7777",
@@ -120,6 +122,7 @@ int main(int argc, char** argv) {
         "{\"schemaVersion\":1,\"gameId\":\"demo\",\"displayName\":\"Demo\",\"protocolVersion\":1}",
         "{\"schemaVersion\":1,\"gameId\":\"demo\",\"protocolVersion\":1,\"action\":\"host\",\"createdAtUnix\":10}",
         "{\"schemaVersion\":1,\"gameId\":\"demo\",\"state\":\"connected\",\"players\":1,\"maxPlayers\":4}",
+        "{\"schemaVersion\":1,\"locale\":\"de\",\"strings\":{\"menu.title.default\":\"Schnellmenue\"}}",
     };
 
     RedactionContext rctx;
@@ -128,6 +131,7 @@ int main(int argc, char** argv) {
     Rng rng{seed ? seed : 1ULL};
     const auto start = std::chrono::steady_clock::now();
     std::size_t iters = 0u;
+    const StringCatalog& en = default_english_catalog();
 
     while (true) {
         if (max_iters > 0u && iters >= max_iters) break;
@@ -154,6 +158,11 @@ int main(int argc, char** argv) {
             return 1;
         }
 
+        (void)normalize_bcp47_locale(t);
+        (void)apply_text_case(t, true);
+        (void)format_named_template(t, {{"player", "{other}"}, {"other", "X"}});
+        (void)en.server_error_text(t);
+
         const std::string inv = mutate_seed(rng, invite_seeds);
         (void)parse_invite(inv);
 
@@ -164,6 +173,8 @@ int main(int argc, char** argv) {
         SessionStatusFile sf;
         std::vector<ConfigDiagnostic> diags;
         (void)parse_session_status_json(j, sf, diags);
+        StringCatalog tmp_cat;
+        (void)tmp_cat.load_locale_json(j);
 
         ++iters;
     }

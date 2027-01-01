@@ -93,6 +93,9 @@
           "type": "number",
           "minimum": 0.75,
           "maximum": 2.0
+        },
+        "uppercase_labels": {
+          "type": "boolean"
         }
       }
     },

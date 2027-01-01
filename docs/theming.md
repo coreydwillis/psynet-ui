@@ -39,7 +39,7 @@ Colors use `#RRGGBB` or `#RRGGBBAA` uppercase or lowercase hex strings.
 
 Non-color sections:
 
-- **`typography`**: `fonts` (1 to 8 fallback family names), `base_size` (10 to 28), `line_height` (1.1 to 2.2), `weight_regular` (100 to 900), `weight_bold` (100 to 900), `scale` (0.75 to 2.0)
+- **`typography`**: `fonts` (1 to 8 fallback family names), `base_size` (10 to 28), `line_height` (1.1 to 2.2), `weight_regular` (100 to 900), `weight_bold` (100 to 900), `scale` (0.75 to 2.0), `uppercase_labels` (boolean, default `false`; applies UTF-8-aware uppercasing to titles, tabs, section headers, pills, and message tags so catalogs stay natural case)
 - **`shape`**: `spacing` (2 to 24), `padding` (4 to 32), `corner_radius` (0 to 24), `border_width` (1 to 6), `accent_bar_width` (0 to 12)
 - **`motion`**: `modal_enter_ms` (0 to 1000), `toast_enter_ms` (0 to 1000), `toast_exit_ms` (0 to 5000), `pulse_period_ms` (0 to 10000). Setting durations to `0` disables animations for reduced motion.
 

@@ -13,6 +13,8 @@
 
 namespace psynet_ui {
 
+class StringCatalog;
+
 struct TextMetrics {
     float width = 0.0f;
     float height = 0.0f;
@@ -56,6 +58,6 @@ struct OverlayFrameState {
 // Builds a complete, clamped, token-colored DrawList for the frame.
 // Same inputs always produce the exact same DrawList across all operating systems.
 DrawList build_overlay_draw_list(const OverlayFrameState& state, const Theme& theme,
-                                 const TextMeasurer& measurer = {});
+                                 const TextMeasurer& measurer = {}, const StringCatalog* strings = nullptr);
 
 } // namespace psynet_ui

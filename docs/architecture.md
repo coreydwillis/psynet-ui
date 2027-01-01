@@ -24,11 +24,12 @@ Backend             OpenGL 2.1, Direct3D 9, Metal/Vulkan host, or TriangleRecord
 - The core includes no graphics, window or game headers. `tools/check_repository.py` checks `include/` and `src/core/` automatically.
 - No hardcoded colors, font names or commercial game terms appear outside `src/core/theme_defaults.cpp` (and provenance/mapping docs).
 - No code in `include/` or `src/core/` searches English text to choose message colors, status indicators, row tones, risky warnings, confirmation prompts or photo-mode alerts ([#8](https://github.com/coreydwillis/psynet-ui/issues/8)). `tools/check_repository.py` checks for common text-sniffing patterns.
-- Every message kind and status state pairs color with a non-color marker (`[i]`, `[+]`, `[!]`, `[*]`, `[CHAT]`, `[W]`, `[<>]`, `[EV]`, and distinct status shapes).
+- Every message kind and status state pairs color with a non-color marker (`[i]`, `[+]`, `[!]`, `[*]`, `[Chat]`, `[W]`, `[<>]`, `[Ev]`, and distinct status shapes).
 - The game decides what is allowed. Slow or failed actions return `Pending`, `Failed` or `Denied` and never block a frame.
 - Features owned by a single game (emotes, portals, radio, merits) stay as game rows or optional modules, never core host-interface types.
 - The same state, theme and time inputs produce the same `DrawList` across Windows, macOS and Linux (32-bit and 64-bit).
 - Text from other players is untrusted ([#15](https://github.com/coreydwillis/psynet-ui/issues/15)).
+- User-facing core text lives in `strings/en.strings.json` (matching Psylaunch's `schemas/strings.schema.json`), not hardcoded in C++ ([#16](https://github.com/coreydwillis/psynet-ui/issues/16)).
 
 ## Targets and Core Modules
 
@@ -36,6 +37,7 @@ Backend             OpenGL 2.1, Direct3D 9, Metal/Vulkan host, or TriangleRecord
 | :--- | :--- | :--- |
 | `psynet_ui::core` (`version.h`, `ui_scale.h`) | Version constants and 1280x720 scaling (`50%` to `200%`, minimum `640x420` layout room) | Built today |
 | `psynet_ui::core` (`mode_hud_types.h`, `hud_layout.h`) | Structured `MessageKind`, `StatusState`, `HudToast`, `MenuRow`, `MenuRowTone`, non-color tags, `Rect`, data-driven `SafeZones`, overlap helpers | Built today |
+| `psynet_ui::core` (`strings.h`, `strings.cpp`, `strings/*.strings.json`) | Embedded English catalog, Psylaunch `strings.schema.json` loader, layered game overrides, named `{placeholders}`, plural rules, live locale switching, UTF-8 uppercasing, `psynet-server` error code mapping | Built today |
 | `psynet_ui::core` (`host_interface.h`, `host_interface.cpp`) | `OverlayHostSnapshot`, `SessionSnapshot`, `CatalogSnapshot`, `HudSnapshot`, `MenuTab`, `OverlayAction`, `HostServices`, `InputCaptureRequest`, `IOverlayHost` and `OverlayHostBridge` | Built today |
 | `psynet_ui::core` (`manifest.h`, `hosting_options.h`, `session_files.h`) | Overlay manifest validator, pinned Psylaunch `hosting-options.json` loader/filter, provisional `psynet-session.json` loader and atomic `psynet-status.json` writer | Built today |
 | `psynet_ui::core` (`input.h`, `hints.h`, `pad_input.h`, `screen_keyboard.h`, `overlay_mouse.h`) | Action/text split, `InputBindings`, `InputProcessor`, `InputGate`, `{action}` hints, vector glyphs, multi-page controller keyboard and core input filters | Built today |

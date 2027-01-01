@@ -1,5 +1,7 @@
 #include "psynet_ui/host_interface.h"
 
+#include "psynet_ui/strings.h"
+
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -9,47 +11,75 @@ namespace psynet_ui {
 
 namespace {
 
-std::string build_default_status_line(const SessionSnapshot& session) {
-    std::string line = status_state_label(to_status_state(session.connection));
-    if (session.connection == ConnectionState::Failed && !session.failure_reason.empty()) {
-        line += " | " + session.failure_reason;
-        return line;
+std::string join_status(const StringCatalog& tr, const std::string& left, const std::string& right) {
+    return tr.format(str_id::kStatusJoin, {{"left", left}, {"right", right}});
+}
+
+std::string build_default_status_line(const SessionSnapshot& session, const StringCatalog& tr) {
+    std::string line = status_state_text(to_status_state(session.connection), tr);
+    if (session.connection == ConnectionState::Failed) {
+        if (!session.failure_code.empty()) {
+            return tr.format(str_id::kStatusFailure,
+                             {{"status", line}, {"reason", tr.server_error_text(session.failure_code)}});
+        }
+        if (!session.failure_reason.empty()) {
+            return tr.format(str_id::kStatusFailure, {{"status", line}, {"reason", session.failure_reason}});
+        }
     }
     if (!session.room_code.empty()) {
-        line += " | ROOM: " + session.room_code;
+        line = join_status(tr, line, tr.format(str_id::kStatusRoom, {{"code", session.room_code}}));
     }
     if (session.max_players > 0) {
-        line += " | " + std::to_string(session.players.size()) + "/" + std::to_string(session.max_players);
+        line = join_status(
+            tr, line,
+            tr.format(str_id::kStatusPlayersCapacity,
+                      {{"players", std::to_string(session.players.size())},
+                       {"max", std::to_string(session.max_players)}}));
     } else if (!session.players.empty()) {
-        line += " | " + std::to_string(session.players.size()) + " PLAYERS";
+        line = join_status(
+            tr, line,
+            tr.format_plural(str_id::kStatusPlayers, static_cast<std::int64_t>(session.players.size())));
     }
     if (session.relay_ping_ms >= 0) {
-        line += " | " + std::to_string(session.relay_ping_ms) + "ms";
+        line = join_status(tr, line, tr.format(str_id::kStatusPing, {{"ms", std::to_string(session.relay_ping_ms)}}));
     }
     return line;
 }
 
-std::string format_player_row(const PlayerEntry& player) {
+std::string format_player_row(const PlayerEntry& player, const StringCatalog& tr) {
     std::string line = player.name.empty() ? player.id : player.name;
-    if (player.is_host) line += " [HOST]";
-    if (player.ready) line += " [READY]";
-    if (!player.alive) line += " [DOWN]";
-    if (!player.role.empty()) line += " | " + player.role;
-    if (!player.location.empty()) line += " | " + player.location;
-    if (player.score != 0) line += " | " + std::to_string(player.score) + " pts";
-    if (player.ping_ms >= 0) line += " | " + std::to_string(player.ping_ms) + "ms";
+    if (player.is_host) line += " " + tr.get(str_id::kRosterTagHost);
+    if (player.ready) line += " " + tr.get(str_id::kRosterTagReady);
+    if (!player.alive) line += " " + tr.get(str_id::kRosterTagDown);
+    if (!player.role.empty()) line = join_status(tr, line, player.role);
+    if (!player.location.empty()) line = join_status(tr, line, player.location);
+    if (player.score != 0) {
+        line = join_status(tr, line, tr.format_plural(str_id::kRosterScore, player.score));
+    }
+    if (player.ping_ms >= 0) {
+        line = join_status(tr, line, tr.format(str_id::kRosterPing, {{"ms", std::to_string(player.ping_ms)}}));
+    }
     return line;
 }
 
-std::string format_status_banner(const ActionStatus& st) {
+std::string format_status_banner(const ActionStatus& st, const StringCatalog& tr) {
+    std::string detail;
+    if (!st.error_code.empty()) {
+        detail = tr.server_error_text(st.error_code);
+    } else if (!st.message.empty()) {
+        detail = st.message;
+    } else {
+        detail = st.action_id;
+    }
     if (st.state == ActionResultState::Pending) {
-        return "[PENDING] " + (st.message.empty() ? st.action_id : st.message);
+        return tr.format(str_id::kActionStatusPending, {{"detail", detail}});
     }
     if (st.state == ActionResultState::Failed) {
-        return "[FAILED] " + (st.message.empty() ? st.action_id : st.message);
+        return tr.format(str_id::kActionStatusFailed, {{"detail", detail}});
     }
     if (st.state == ActionResultState::Denied) {
-        return "[DENIED] " + (st.message.empty() ? "Action denied by host." : st.message);
+        if (detail.empty()) detail = tr.get(str_id::kActionDeniedDefault);
+        return tr.format(str_id::kActionStatusDenied, {{"detail", detail}});
     }
     return {};
 }
@@ -85,13 +115,15 @@ bool HostServices::has_service(const std::string& service_name) const {
     return false;
 }
 
-std::string HostServices::missing_service_reason(const std::string& service_name) const {
-    if (service_name == "clipboard") return "Clipboard service is unavailable.";
-    if (service_name == "clipboard_read") return "Clipboard read service is unavailable.";
-    if (service_name == "settings") return "Settings storage service is unavailable.";
-    if (service_name == "open_link") return "Link opening service is unavailable.";
-    if (service_name == "log") return "Logging service is unavailable.";
-    return "Required service '" + service_name + "' is unavailable.";
+std::string HostServices::missing_service_reason(const std::string& service_name,
+                                                 const StringCatalog* strings) const {
+    const StringCatalog& tr = strings ? *strings : default_english_catalog();
+    if (service_name == "clipboard") return tr.get(str_id::kServiceMissingClipboard);
+    if (service_name == "clipboard_read") return tr.get(str_id::kServiceMissingClipboardRead);
+    if (service_name == "settings") return tr.get(str_id::kServiceMissingSettings);
+    if (service_name == "open_link") return tr.get(str_id::kServiceMissingOpenLink);
+    if (service_name == "log") return tr.get(str_id::kServiceMissingLog);
+    return tr.format(str_id::kServiceMissingGeneric, {{"service", service_name}});
 }
 
 InputCaptureRequest compute_input_capture(const OverlayFrameState& frame) {
@@ -168,7 +200,12 @@ void OverlayHostBridge::move_selection(int delta, const OverlayHostSnapshot& sna
     }
 }
 
+const StringCatalog& OverlayHostBridge::effective_strings() const {
+    return strings_ ? *strings_ : default_english_catalog();
+}
+
 std::vector<MenuTab> OverlayHostBridge::visible_tabs(const OverlayHostSnapshot& snapshot) const {
+    const StringCatalog& tr = effective_strings();
     std::vector<MenuTab> out;
     for (const MenuTab& tab : snapshot.tabs) {
         if (tab.host_only && !snapshot.session.is_host) continue;
@@ -182,7 +219,7 @@ std::vector<MenuTab> OverlayHostBridge::visible_tabs(const OverlayHostSnapshot& 
                 if (row.hide_if_service_missing) continue;
                 row.disabled = true;
                 if (row.disabled_reason.empty()) {
-                    row.disabled_reason = snapshot.services.missing_service_reason(row.required_service);
+                    row.disabled_reason = snapshot.services.missing_service_reason(row.required_service, &tr);
                 }
             }
             if (!armed_confirm_row_id_.empty() && row.id == armed_confirm_row_id_) {
@@ -198,17 +235,20 @@ std::vector<MenuTab> OverlayHostBridge::visible_tabs(const OverlayHostSnapshot& 
 }
 
 MenuTab OverlayHostBridge::build_catalog_tab(OverlayPanelKind panel, const OverlayHostSnapshot& snapshot) const {
+    const StringCatalog& tr = effective_strings();
     MenuTab tab;
     switch (panel) {
     case OverlayPanelKind::Modes:
         tab.id = "modes";
-        tab.label = "MODES";
+        tab.label = tr.get(str_id::kMenuPanelModes);
         for (const ModeEntry& mode : snapshot.catalog.modes) {
             MenuRow row;
             row.id = mode.id;
             row.label = mode.name;
             row.description = mode.description;
-            row.value_text = std::to_string(mode.min_players) + "-" + std::to_string(mode.max_players) + "P";
+            row.value_text = tr.format(str_id::kMenuModePlayersRange,
+                                       {{"min", std::to_string(mode.min_players)},
+                                        {"max", std::to_string(mode.max_players)}});
             row.tone = MenuRowTone::Neutral;
             row.action_id = "mode.select";
             tab.rows.push_back(std::move(row));
@@ -216,27 +256,27 @@ MenuTab OverlayHostBridge::build_catalog_tab(OverlayPanelKind panel, const Overl
         break;
     case OverlayPanelKind::Worlds:
         tab.id = "worlds";
-        tab.label = "WORLDS";
+        tab.label = tr.get(str_id::kMenuPanelWorlds);
         for (const WorldEntry& world : snapshot.catalog.worlds) {
             MenuRow row;
             row.id = world.id;
             row.label = world.name;
             row.group = world.group;
             row.disabled = !world.available;
-            if (!world.available) row.disabled_reason = "World is not available.";
+            if (!world.available) row.disabled_reason = tr.get(str_id::kMenuWorldUnavailable);
             row.action_id = "world.select";
             tab.rows.push_back(std::move(row));
         }
         break;
     case OverlayPanelKind::Characters:
         tab.id = "characters";
-        tab.label = "CHARACTERS";
+        tab.label = tr.get(str_id::kMenuPanelCharacters);
         for (const CharacterEntry& ch : snapshot.catalog.characters) {
             MenuRow row;
             row.id = ch.id;
             row.label = ch.name;
             row.group = ch.group;
-            row.value_text = ch.active ? "ACTIVE" : "";
+            row.value_text = ch.active ? tr.get(str_id::kMenuCharacterActive) : std::string{};
             row.tone = ch.active ? MenuRowTone::Active : MenuRowTone::None;
             row.action_id = "character.pick";
             tab.rows.push_back(std::move(row));
@@ -244,13 +284,13 @@ MenuTab OverlayHostBridge::build_catalog_tab(OverlayPanelKind panel, const Overl
         break;
     case OverlayPanelKind::SaveSlots:
         tab.id = "save_slots";
-        tab.label = "SAVE SLOTS";
+        tab.label = tr.get(str_id::kMenuPanelSaveSlots);
         for (const SaveSlotEntry& slot : snapshot.catalog.save_slots) {
             MenuRow row;
             row.id = slot.id;
             row.label = slot.label;
             row.description = slot.summary;
-            row.value_text = slot.empty ? "EMPTY" : "READY";
+            row.value_text = tr.get(slot.empty ? str_id::kMenuSaveSlotEmpty : str_id::kMenuSaveSlotReady);
             row.tone = slot.empty ? MenuRowTone::Neutral : MenuRowTone::Positive;
             row.action_id = "save.select";
             tab.rows.push_back(std::move(row));
@@ -258,7 +298,7 @@ MenuTab OverlayHostBridge::build_catalog_tab(OverlayPanelKind panel, const Overl
         break;
     case OverlayPanelKind::Rules:
         tab.id = "rules";
-        tab.label = "RULES";
+        tab.label = tr.get(str_id::kMenuPanelRules);
         for (const RuleEntry& rule : snapshot.catalog.rules) {
             MenuRow row;
             row.id = rule.id;
@@ -272,7 +312,7 @@ MenuTab OverlayHostBridge::build_catalog_tab(OverlayPanelKind panel, const Overl
             // Keep rules readable for clients while gating edits to the host.
             if (rule.host_only && !snapshot.session.is_host) {
                 row.disabled = true;
-                row.disabled_reason = "Only the host can change this rule.";
+                row.disabled_reason = tr.get(str_id::kMenuRuleHostOnly);
             }
             tab.rows.push_back(std::move(row));
         }
@@ -296,17 +336,18 @@ std::vector<MenuTab> OverlayHostBridge::current_tabs(const OverlayHostSnapshot& 
 ActionStatus OverlayHostBridge::activate_selected(const OverlayHostSnapshot& snapshot, IOverlayHost& host,
                                                   OverlayActionKind kind, const std::string& target_id,
                                                   const std::string& value) {
+    const StringCatalog& tr = effective_strings();
     if (!menu_open()) {
-        return ActionStatus{0u, "", ActionResultState::Idle, "Menu is closed."};
+        return ActionStatus{0u, "", ActionResultState::Idle, tr.get(str_id::kActionErrorMenuClosed), {}};
     }
     const std::vector<MenuTab> tabs = current_tabs(snapshot);
     if (tabs.empty()) {
-        return ActionStatus{0u, "", ActionResultState::Idle, "No menu tabs available."};
+        return ActionStatus{0u, "", ActionResultState::Idle, tr.get(str_id::kActionErrorNoTabs), {}};
     }
     const int tab_i = std::clamp(active_tab_index_, 0, static_cast<int>(tabs.size()) - 1);
     const MenuTab& tab = tabs[static_cast<std::size_t>(tab_i)];
     if (tab.rows.empty()) {
-        return ActionStatus{0u, "", ActionResultState::Idle, "No rows available."};
+        return ActionStatus{0u, "", ActionResultState::Idle, tr.get(str_id::kActionErrorNoRows), {}};
     }
     const int row_i = std::clamp(selected_row_index_, 0, static_cast<int>(tab.rows.size()) - 1);
     const MenuRow& row = tab.rows[static_cast<std::size_t>(row_i)];
@@ -314,14 +355,14 @@ ActionStatus OverlayHostBridge::activate_selected(const OverlayHostSnapshot& sna
         ActionStatus denied;
         denied.action_id = row.action_id;
         denied.state = ActionResultState::Denied;
-        denied.message = row.disabled_reason.empty() ? "Action is unavailable." : row.disabled_reason;
+        denied.message = row.disabled_reason.empty() ? tr.get(str_id::kActionErrorUnavailable) : row.disabled_reason;
         record_status(denied);
         return denied;
     }
     if (row.needs_confirm && armed_confirm_row_id_ != row.id) {
         armed_confirm_row_id_ = row.id;
         return ActionStatus{0u, row.action_id, ActionResultState::Idle,
-                            "Press again to confirm: " + row.label};
+                            tr.format(str_id::kMenuConfirmPrompt, {{"item", row.label}}), {}};
     }
 
     const bool was_confirmed = row.needs_confirm && armed_confirm_row_id_ == row.id;
@@ -368,13 +409,14 @@ void OverlayHostBridge::record_status(const ActionStatus& status) {
     if (status.request_id != 0u) {
         statuses_[status.request_id] = status;
     }
-    if (status.state != ActionResultState::Idle || !status.message.empty()) {
+    if (status.state != ActionResultState::Idle || !status.message.empty() || !status.error_code.empty()) {
         latest_status_ = status;
     }
 }
 
 OverlayFrameState OverlayHostBridge::build_frame(const OverlayHostSnapshot& snapshot, int screen_w, int screen_h,
                                                  int ui_scale_percent, float time_sec) const {
+    const StringCatalog& tr = effective_strings();
     OverlayFrameState frame;
     frame.screen_w = screen_w;
     frame.screen_h = screen_h;
@@ -383,22 +425,23 @@ OverlayFrameState OverlayHostBridge::build_frame(const OverlayHostSnapshot& snap
     frame.modal_open_sec = 1.0f;
     frame.fps = snapshot.hud.fps;
     frame.status_state = to_status_state(snapshot.session.connection);
-    frame.status_line =
-        snapshot.hud.status_text.empty() ? build_default_status_line(snapshot.session) : snapshot.hud.status_text;
+    frame.status_line = snapshot.hud.status_text.empty() ? build_default_status_line(snapshot.session, tr)
+                                                        : snapshot.hud.status_text;
     frame.toasts = snapshot.hud.toasts;
     frame.mode_panel = snapshot.hud.mode_panel;
     frame.chat_overlay = snapshot.hud.chat;
     frame.safe_zones = snapshot.hud.safe_zones;
 
     if (roster_open_ && !snapshot.session.players.empty()) {
-        const std::string title = snapshot.hud.roster_title.empty()
-                                      ? ("ROSTER (" + std::to_string(snapshot.session.players.size()) + ")")
-                                      : snapshot.hud.roster_title;
+        const std::string title =
+            snapshot.hud.roster_title.empty()
+                ? tr.format_plural(str_id::kRosterTitle, static_cast<std::int64_t>(snapshot.session.players.size()))
+                : snapshot.hud.roster_title;
         frame.roster_lines.push_back(title);
         for (std::size_t i = 0; i < snapshot.session.players.size(); ++i) {
             const PlayerEntry& p = snapshot.session.players[i];
             if (p.is_local) frame.local_roster_index = static_cast<int>(i) + 1;
-            frame.roster_lines.push_back(format_player_row(p));
+            frame.roster_lines.push_back(format_player_row(p, tr));
         }
     }
 
@@ -415,7 +458,7 @@ OverlayFrameState OverlayHostBridge::build_frame(const OverlayHostSnapshot& snap
             frame.quick_menu.open = true;
             frame.quick_menu.steady = true;
             frame.quick_menu.show_row_numbers = true;
-            frame.quick_menu.title = active.label.empty() ? "QUICK MENU" : active.label;
+            frame.quick_menu.title = active.label.empty() ? tr.get(str_id::kMenuTitleDefault) : active.label;
             for (const MenuTab& t : tabs) {
                 frame.quick_menu.tabs.push_back(t.label);
             }
@@ -426,25 +469,27 @@ OverlayFrameState OverlayHostBridge::build_frame(const OverlayHostSnapshot& snap
                                   : std::clamp(selected_row_index_, 0, static_cast<int>(active.rows.size()) - 1);
             frame.quick_menu.selected_index = row_i;
 
-            const std::string status_banner = format_status_banner(display_status);
+            const std::string status_banner = format_status_banner(display_status, tr);
             if (!active.rows.empty() && active.rows[static_cast<std::size_t>(row_i)].confirming) {
                 frame.quick_menu.subtitle =
-                    "[CONFIRM] Press Enter again to confirm: " + active.rows[static_cast<std::size_t>(row_i)].label;
+                    tr.format(str_id::kMenuConfirmBanner,
+                              {{"item", active.rows[static_cast<std::size_t>(row_i)].label}});
             } else if (!status_banner.empty()) {
                 frame.quick_menu.subtitle = status_banner;
             } else if (!active.rows.empty()) {
                 const MenuRow& sel = active.rows[static_cast<std::size_t>(row_i)];
                 if (sel.disabled && !sel.disabled_reason.empty()) {
-                    frame.quick_menu.subtitle = "[UNAVAILABLE] " + sel.disabled_reason;
+                    frame.quick_menu.subtitle =
+                        tr.format(str_id::kMenuUnavailableBanner, {{"reason", sel.disabled_reason}});
                 } else if (!sel.description.empty()) {
                     frame.quick_menu.subtitle = sel.description;
                 } else if (!snapshot.session.room_code.empty()) {
-                    frame.quick_menu.subtitle = "Room " + snapshot.session.room_code;
+                    frame.quick_menu.subtitle =
+                        tr.format(str_id::kMenuRoomSubtitle, {{"code", snapshot.session.room_code}});
                 }
             }
             frame.quick_menu.footer_hint =
-                is_catalog_panel(active_panel_) ? "UP/DOWN SELECT | ENTER PICK | ESC CLOSE"
-                                                : "UP/DOWN SELECT | L/R TAB | ENTER PICK | ESC CLOSE";
+                tr.get(is_catalog_panel(active_panel_) ? str_id::kMenuFooterCatalog : str_id::kMenuFooterTabbed);
         }
     }
 

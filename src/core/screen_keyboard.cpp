@@ -1,6 +1,7 @@
 #include "psynet_ui/screen_keyboard.h"
 
 #include "psynet_ui/layout.h"
+#include "psynet_ui/strings.h"
 
 #include <array>
 #include <cstddef>
@@ -76,6 +77,15 @@ constexpr std::array<std::array<const char*, kGridCols>, 4> kAddress = {{
 
 } // namespace
 
+const char* ScreenKeyboard::hint_string_id() noexcept {
+    return str_id::kKeyboardHint;
+}
+
+std::string ScreenKeyboard::hint_template(const StringCatalog* strings) {
+    const StringCatalog& tr = strings ? *strings : default_english_catalog();
+    return tr.get(str_id::kKeyboardHint);
+}
+
 void ScreenKeyboard::set_field_kind(KeyboardFieldKind kind, bool system_keyboard_available) {
     field_kind_ = kind;
     system_keyboard_available_ = system_keyboard_available;
@@ -120,18 +130,38 @@ int ScreenKeyboard::key_row_count() const {
 
 int ScreenKeyboard::key_col_count() const { return kGridCols; }
 
-std::vector<std::string> ScreenKeyboard::action_labels() const {
+std::vector<ScreenKeyboard::KeyAction> ScreenKeyboard::action_row() const {
     if (field_kind_ == KeyboardFieldKind::RoomCode) {
-        return {"DELETE", "DONE"};
+        return {KeyAction::Delete, KeyAction::Done};
     }
     if (field_kind_ == KeyboardFieldKind::Address) {
-        return {"_", "DELETE", "DONE"};
+        return {KeyAction::Underscore, KeyAction::Delete, KeyAction::Done};
     }
     if (field_kind_ == KeyboardFieldKind::Password) {
-        return {shift_ ? "SHIFT ON" : "SHIFT", "PAGE", reveal_password_ ? "HIDE" : "SHOW", "SPACE", "DELETE",
-                "DONE"};
+        return {KeyAction::Shift, KeyAction::Page, KeyAction::ToggleReveal,
+                KeyAction::Space, KeyAction::Delete, KeyAction::Done};
     }
-    return {shift_ ? "SHIFT ON" : "SHIFT", "PAGE", "SPACE", "DELETE", "DONE"};
+    return {KeyAction::Shift, KeyAction::Page, KeyAction::Space, KeyAction::Delete, KeyAction::Done};
+}
+
+std::string ScreenKeyboard::action_label(KeyAction action, const StringCatalog& strings) const {
+    switch (action) {
+    case KeyAction::Shift:
+        return strings.get(shift_ ? str_id::kKeyboardActionShiftOn : str_id::kKeyboardActionShift);
+    case KeyAction::Page:
+        return strings.get(str_id::kKeyboardActionPage);
+    case KeyAction::ToggleReveal:
+        return strings.get(reveal_password_ ? str_id::kKeyboardActionHide : str_id::kKeyboardActionShow);
+    case KeyAction::Space:
+        return strings.get(str_id::kKeyboardActionSpace);
+    case KeyAction::Underscore:
+        return "_";
+    case KeyAction::Delete:
+        return strings.get(str_id::kKeyboardActionDelete);
+    case KeyAction::Done:
+    default:
+        return strings.get(str_id::kKeyboardActionDone);
+    }
 }
 
 std::string ScreenKeyboard::cell_at(int row, int col) const {
@@ -186,32 +216,42 @@ ScreenKeyboard::Result ScreenKeyboard::tick(std::uint32_t pad, std::uint32_t bef
         if (row_ < key_rows) {
             emit_cell(cell_at(row_, col_), out);
         } else {
-            const std::vector<std::string> acts = action_labels();
-            const std::string& act = acts[static_cast<std::size_t>(col_)];
-            if (act == "SHIFT" || act == "SHIFT ON") {
+            const std::vector<KeyAction> acts = action_row();
+            const KeyAction act = acts[static_cast<std::size_t>(col_)];
+            switch (act) {
+            case KeyAction::Shift:
                 shift_ = !shift_;
                 if (page_ == KeyboardPage::Lower && shift_) page_ = KeyboardPage::Upper;
                 else if (page_ == KeyboardPage::Upper && !shift_) page_ = KeyboardPage::Lower;
-            } else if (act == "PAGE") {
+                break;
+            case KeyAction::Page:
                 cycle_page(1);
-            } else if (act == "SHOW" || act == "HIDE") {
+                break;
+            case KeyAction::ToggleReveal:
                 reveal_password_ = !reveal_password_;
                 out.toggle_reveal = true;
-            } else if (act == "SPACE") {
+                break;
+            case KeyAction::Space:
                 emit_cell(" ", out);
-            } else if (act == "_") {
+                break;
+            case KeyAction::Underscore:
                 emit_cell("_", out);
-            } else if (act == "DELETE") {
+                break;
+            case KeyAction::Delete:
                 out.erase = true;
-            } else {
+                break;
+            case KeyAction::Done:
+            default:
                 out.done = true;
+                break;
             }
         }
     }
     return out;
 }
 
-std::vector<std::string> ScreenKeyboard::lines() const {
+std::vector<std::string> ScreenKeyboard::lines(const StringCatalog* strings) const {
+    const StringCatalog& tr = strings ? *strings : default_english_catalog();
     std::vector<std::string> out;
     const int key_rows = key_row_count();
     const int cols = key_col_count();
@@ -223,9 +263,9 @@ std::vector<std::string> ScreenKeyboard::lines() const {
         out.push_back(std::move(line));
     }
     std::string last;
-    const std::vector<std::string> acts = action_labels();
+    const std::vector<KeyAction> acts = action_row();
     for (std::size_t c = 0u; c < acts.size(); ++c) {
-        last += mark(acts[c], row_ == key_rows && static_cast<int>(c) == col_);
+        last += mark(action_label(acts[c], tr), row_ == key_rows && static_cast<int>(c) == col_);
     }
     out.push_back(std::move(last));
     return out;
@@ -248,7 +288,7 @@ void ScreenKeyboard::step(std::uint32_t way) {
     const int key_rows = key_row_count();
     const int total_rows = key_rows + 1;
     const int cols = key_col_count();
-    const int act_count = static_cast<int>(action_labels().size());
+    const int act_count = static_cast<int>(action_row().size());
     const int before = row_;
     if (way & kPadUp) row_ = (row_ + total_rows - 1) % total_rows;
     if (way & kPadDown) row_ = (row_ + 1) % total_rows;

@@ -52,7 +52,7 @@ outline_circle c=76.0,387.5 r=27.1 w=1.0 seg=24 color=border.subtle@0.7 role=rad
 line p=25.9,387.5->126.1,387.5 w=1.0 color=border.subtle@0.6 role=radar
 line p=76.0,337.5->76.0,437.6 w=1.0 color=border.subtle@0.6 role=radar
 text rect=70.0,329.5,12.0,12.1 size=10.1 bold "^" color=accent.cyan@1.0 role=radar
-text rect=108.0,329.5,26.0,12.1 size=10.1 "24M" color=text.secondary@1.0 role=radar
+text rect=108.0,329.5,26.0,12.1 size=10.1 "24m" color=text.secondary@1.0 role=radar
 triangle p=76.0,379.1;70.3,393.2;81.7,393.2 color=accent.lime@1.0 role=radar
 outline_circle c=91.6,361.5 r=10.0 w=1.0 seg=16 color=accent.gold@0.8 role=radar
 triangle p=91.6,355.2;97.9,361.5;91.6,367.8 color=accent.gold@1.0 role=radar
@@ -72,7 +72,7 @@ fill_rect rect=17.5,568.7,815.5,23.5 color=surface.header@1.0 role=chat
 line p=14.0,591.1->834.0,591.1 w=1.0 color=border.subtle@1.0 role=chat
 text rect=25.8,571.2,798.3,16.5 size=11.8 bold "CHAT" color=accent.cyan@1.0 role=chat
 text rect=25.8,595.1,798.3,16.5 size=11.8 "[i] Connected" color=message.info@1.0 role=chat
-text rect=25.8,611.6,798.3,16.5 size=11.8 "[CHAT] Alex: Ready!" color=text.primary@1.0 role=chat
+text rect=25.8,611.6,798.3,16.5 size=11.8 "[Chat] Alex: Ready!" color=text.primary@1.0 role=chat
 fill_rect rect=25.8,632.1,798.3,23.0 color=surface.input@1.0 role=chat_input
 outline_rect rect=25.8,632.1,798.3,23.0 w=1.0 color=border.focus@1.0 role=chat_input
 text rect=31.8,637.4,782.3,19.6 size=14.0 "> /mo" color=accent.cyan@1.0 role=chat_input

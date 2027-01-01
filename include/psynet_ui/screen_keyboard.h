@@ -13,6 +13,8 @@
 
 namespace psynet_ui {
 
+class StringCatalog;
+
 enum class KeyboardFieldKind : std::uint8_t {
     Text = 0,
     RoomCode = 1,
@@ -38,7 +40,8 @@ public:
         bool request_system_keyboard = false;
     };
 
-    static constexpr const char* kHint = "{nav} MOVE | {pick} TYPE | {secondary} DELETE | {extra} SPACE | {back} BACK";
+    static const char* hint_string_id() noexcept;
+    static std::string hint_template(const StringCatalog* strings = nullptr);
 
     void set_field_kind(KeyboardFieldKind kind, bool system_keyboard_available = false);
     KeyboardFieldKind field_kind() const { return field_kind_; }
@@ -65,12 +68,23 @@ public:
     // `pad` and `before` are the PadButton bits held now and on the last frame.
     Result tick(std::uint32_t pad, std::uint32_t before, float dt);
 
-    std::vector<std::string> lines() const;
+    std::vector<std::string> lines(const StringCatalog* strings = nullptr) const;
 
 private:
+    enum class KeyAction : std::uint8_t {
+        Shift = 0,
+        Page,
+        ToggleReveal,
+        Space,
+        Underscore,
+        Delete,
+        Done,
+    };
+
     int key_row_count() const;
     int key_col_count() const;
-    std::vector<std::string> action_labels() const;
+    std::vector<KeyAction> action_row() const;
+    std::string action_label(KeyAction action, const StringCatalog& strings) const;
     std::string cell_at(int row, int col) const;
     static std::string mark(const std::string& text, bool on);
     void move(std::uint32_t way, std::uint32_t before, float dt);

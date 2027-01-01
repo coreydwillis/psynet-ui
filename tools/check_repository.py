@@ -168,6 +168,11 @@ def validate_schema_scalar(rel, key, value, spec):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             print(f"{rel}: '{key}' must be a finite number")
             return 1
+    elif stype == "boolean":
+        if not isinstance(value, bool):
+            print(f"{rel}: '{key}' must be a boolean")
+            return 1
+        return 0
     elif stype == "array":
         if not isinstance(value, list):
             print(f"{rel}: '{key}' must be an array")
@@ -328,6 +333,15 @@ def check_c_abi_lock():
     return len(issues)
 
 
+def check_string_catalogs():
+    import check_strings
+
+    issues = check_strings.verify_all(ROOT)
+    for issue in issues:
+        print(issue)
+    return len(issues)
+
+
 def main():
     problems = 0
     names = files()
@@ -346,6 +360,7 @@ def main():
     problems += check_themes()
     problems += check_json_and_pins()
     problems += check_c_abi_lock()
+    problems += check_string_catalogs()
     print(f"Checked {len(names)} files, {problems} problem(s)")
     return 1 if problems else 0
 

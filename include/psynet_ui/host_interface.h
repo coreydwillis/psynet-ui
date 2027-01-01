@@ -16,6 +16,8 @@
 
 namespace psynet_ui {
 
+class StringCatalog;
+
 enum class ConnectionState : std::uint8_t {
     Disconnected = 0,
     Connecting = 1,
@@ -52,6 +54,7 @@ struct SessionSnapshot {
     bool is_host = false;
     std::string room_code;
     std::string failure_reason;
+    std::string failure_code; // Optional psynet-server error code; preferred over failure_reason text.
     int relay_ping_ms = -1;
     int max_players = 0;
     std::vector<PlayerEntry> players;
@@ -175,6 +178,7 @@ struct ActionStatus {
     std::string action_id;
     ActionResultState state = ActionResultState::Idle;
     std::string message;
+    std::string error_code; // Optional psynet-server error code; preferred over message when non-empty.
 };
 
 struct HostServices {
@@ -194,7 +198,8 @@ struct HostServices {
     bool has_log() const { return log != nullptr; }
 
     bool has_service(const std::string& service_name) const;
-    std::string missing_service_reason(const std::string& service_name) const;
+    std::string missing_service_reason(const std::string& service_name,
+                                       const StringCatalog* strings = nullptr) const;
 };
 
 struct OverlayHostSnapshot {
@@ -231,6 +236,9 @@ struct IOverlayHost {
 // and non-blocking action status tracking without holding any game-specific logic.
 class OverlayHostBridge {
 public:
+    void set_strings(const StringCatalog* strings) noexcept { strings_ = strings; }
+    const StringCatalog* strings() const noexcept { return strings_; }
+
     void set_active_panel(OverlayPanelKind panel);
     OverlayPanelKind active_panel() const { return active_panel_; }
 
@@ -267,7 +275,9 @@ private:
     std::vector<MenuTab> current_tabs(const OverlayHostSnapshot& snapshot) const;
     void clear_stale_status();
     void record_status(const ActionStatus& status);
+    const StringCatalog& effective_strings() const;
 
+    const StringCatalog* strings_ = nullptr;
     OverlayPanelKind active_panel_ = OverlayPanelKind::None;
     bool roster_open_ = false;
     int active_tab_index_ = 0;

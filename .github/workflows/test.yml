@@ -25,6 +25,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: python3 tools/check_repository.py
+      - run: python3 tools/check_strings.py --self-test
       - run: python3 tools/check_c_abi.py --self-test
       - name: Check C ABI version bump against base branch
         if: github.event_name == 'pull_request'
