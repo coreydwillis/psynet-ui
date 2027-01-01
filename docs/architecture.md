@@ -2,7 +2,7 @@
 
 How psynet-ui is divided, and how it fits with the other PsyNet projects.
 
-This page describes the plan. Only the core's build, version and UI scale exist today. Each part links to the issue that builds it.
+This page describes the plan. The targets below exist today. The rest doesn't yet. Each part links to the issue that builds it.
 
 ## Layers
 
@@ -32,8 +32,23 @@ Backend             OpenGL, Direct3D 9, or the game's own renderer
 
 | Target | What's in it | Status |
 | :--- | :--- | :--- |
-| `psynet_ui::core` | Version and UI scale | Builds today |
+| `psynet_ui::core` | The headers below | Builds today |
+| `psynet_ui::clipboard` | Copy and paste. Optional, for games without their own clipboard code | Builds today |
 | Backends | One target for each | Planned. Each is added with its code |
+
+## What's in the Core Today
+
+These came from Brain Tumbler without behavior changes, so some still have its rules in them.
+
+| Header | What it has | Still to change |
+| :--- | :--- | :--- |
+| `hud_layout.h` | Where the radar goes, what it keeps clear of, and which key hints fit | Its safe zones are Psychonauts' ([#2](https://github.com/coreydwillis/psynet-ui/issues/2)) |
+| `mode_hud_types.h` | Data for the mode card, radar, chat and quick menu | It reads a row's state from its English text ([#8](https://github.com/coreydwillis/psynet-ui/issues/8)) |
+| `overlay_mouse.h` | Mouse input, the wheel, and keeping input from the game | Parts are for Psychonauts' input on each system ([#7](https://github.com/coreydwillis/psynet-ui/issues/7)) |
+| `pad_input.h` | Controller buttons and sticks, and keeping them from the game | The same |
+| `screen_keyboard.h` | The keyboard for typing with a controller | US letters only ([#7](https://github.com/coreydwillis/psynet-ui/issues/7)) |
+| `triangle_recorder.h` | Turns OpenGL calls into triangles | The draw list replaces it ([#2](https://github.com/coreydwillis/psynet-ui/issues/2), [#20](https://github.com/coreydwillis/psynet-ui/issues/20)) |
+| `ui_scale.h` | The size for a screen and setting | |
 
 ## UI Scale
 

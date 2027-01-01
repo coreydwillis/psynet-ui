@@ -3,7 +3,7 @@
 An in-game multiplayer overlay shared by PsyNet games on Windows, macOS and Linux.
 
 > [!NOTE]
-> psynet-ui is at an early stage and can't be used in a game yet. Today it has the build, the tests and the UI scale code.
+> psynet-ui is at an early stage and can't be used in a game yet. Today it has the build, the tests, and the parts of Brain Tumbler's overlay that don't depend on that game: panel data, layout positions, UI scale, mouse and controller input, the controller keyboard and the clipboard. Nothing draws yet.
 
 ## What Is psynet-ui?
 

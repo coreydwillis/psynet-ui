@@ -9,7 +9,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-CI runs the same commands on Windows (x86 and x64), Linux (32-bit and 64-bit) and macOS.
+CI runs the same commands on Windows (x86 and x64), Linux (32-bit and 64-bit) and macOS. On Windows and macOS it also adds `-DPSYNET_UI_TEST_SYSTEM_CLIPBOARD=ON`, which replaces what's on your clipboard if you use it.
 
 ## Rules
 
