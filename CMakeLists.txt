@@ -16,6 +16,7 @@ endif()
 option(PSYNET_UI_BUILD_TESTS "Build the tests" ${top_level})
 option(PSYNET_UI_BUILD_TOOLS "Build developer tools such as the sample renderer" ${top_level})
 option(PSYNET_UI_BUNDLE_FONT "Embed the bundled SIL OFL font into psynet_ui_core" ON)
+option(PSYNET_UI_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(PSYNET_UI_WERROR "Treat warnings as errors" OFF)
 option(PSYNET_UI_TEST_SYSTEM_CLIPBOARD "Also test the real clipboard, which replaces what's on it" OFF)
 set(PSYNET_UI_EXPECT_BITS "" CACHE STRING "Stop unless the build is 32 or 64 bits. CI sets it")
@@ -31,6 +32,11 @@ if (PSYNET_UI_EXPECT_BITS)
             message(FATAL_ERROR "The C compiler targets ${c_bits}-bit, not ${PSYNET_UI_EXPECT_BITS}-bit")
         endif()
     endif()
+endif()
+
+if (PSYNET_UI_SANITIZERS AND NOT MSVC)
+    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
 endif()
 
 # Warnings for this project's own code. Games that include it keep their own settings
@@ -49,7 +55,7 @@ endif()
 
 # The core has no graphics, window or game code. See docs/architecture.md
 set(core_headers draw_list font hints host_interface hosting_options hud_layout input layout manifest mode_hud_types
-    overlay_mouse pad_input screen_keyboard session_files theme triangle_recorder ui_scale version)
+    overlay_mouse pad_input screen_keyboard session_files theme triangle_recorder ui_scale untrusted version)
 list(TRANSFORM core_headers PREPEND include/psynet_ui/ OUTPUT_VARIABLE core_header_files)
 list(TRANSFORM core_header_files APPEND .h)
 
@@ -92,6 +98,7 @@ add_library(psynet_ui_core STATIC
     src/core/theme.cpp
     src/core/theme_defaults.cpp
     src/core/triangle_recorder.cpp
+    src/core/untrusted.cpp
     src/core/version.cpp)
 add_library(psynet_ui::core ALIAS psynet_ui_core)
 target_include_directories(psynet_ui_core PUBLIC include)
@@ -183,6 +190,7 @@ if (PSYNET_UI_BUILD_TESTS)
         test_theme
         test_triangle_recorder
         test_ui_scale
+        test_untrusted
         test_version)
     if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
         list(APPEND tests test_clipboard) # it stands in for wl-copy, so your own clipboard isn't touched
@@ -205,6 +213,11 @@ if (PSYNET_UI_BUILD_TESTS)
             target_link_libraries(${name} PRIVATE psynet_ui::clipboard)
         endif()
     endforeach()
+
+    add_executable(psynet_ui_fuzz_parsers tests/fuzz_parsers.cpp)
+    target_link_libraries(psynet_ui_fuzz_parsers PRIVATE psynet_ui::core psynet_ui_warnings)
+    set_target_properties(psynet_ui_fuzz_parsers PROPERTIES CXX_EXTENSIONS OFF)
+    add_test(NAME test_fuzz_parsers COMMAND psynet_ui_fuzz_parsers --iterations 2000)
 
     # Pure C99 / MSVC C tests against both static and shared C ABI libraries.
     add_executable(test_c_api tests/test_c_api.c)

@@ -50,6 +50,7 @@ struct OverlayFrameState {
     ChatOverlayState chat_overlay;
     QuickMenuOverlayState quick_menu;
     SafeZones safe_zones;
+    bool hide_room_codes = false;
 };
 
 // Builds a complete, clamped, token-colored DrawList for the frame.

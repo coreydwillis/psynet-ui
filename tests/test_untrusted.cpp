@@ -1,0 +1,261 @@
+#include "check.h"
+
+#include "psynet_ui/draw_list.h"
+#include "psynet_ui/font.h"
+#include "psynet_ui/host_interface.h"
+#include "psynet_ui/layout.h"
+#include "psynet_ui/theme.h"
+#include "psynet_ui/untrusted.h"
+
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <string>
+#include <vector>
+
+using namespace psynet_ui;
+
+namespace {
+
+bool g_link_opened = false;
+std::string g_last_link;
+
+bool fake_open_link(const char* url, void*) {
+    g_link_opened = true;
+    g_last_link = (url != nullptr) ? url : "";
+    return true;
+}
+
+std::string g_last_clipboard;
+bool fake_copy_text(const char* text, void*) {
+    g_last_clipboard = (text != nullptr) ? text : "";
+    return true;
+}
+
+void test_text_sanitization_and_literals() {
+    // Invalid UTF-8 becomes U+FFFD.
+    const std::string bad_utf8 = std::string("a") + std::string("\x80\xC0\xAF", 3) + "b";
+    const std::string clean_bad = sanitize_untrusted_message(bad_utf8);
+    CHECK(!clean_bad.empty());
+    CHECK(decode_utf8_codepoints(clean_bad).front() == 'a');
+    CHECK(decode_utf8_codepoints(clean_bad).back() == 'b');
+    CHECK(decode_utf8_codepoints(clean_bad)[1] == kReplacementCodepoint);
+
+    // Controls, newlines, BiDi overrides/isolates, and zero-width chars stripped in names.
+    const std::string evil_name =
+        std::string("\xE2\x80\xAE") +     // U+202E RLO
+        "\xE2\x81\xA6" +                  // U+2066 LRI
+        "\xE2\x80\x8F" +                  // U+200F RLM
+        "\xD8\x9C" +                      // U+061C ALM
+        "\xE2\x80\x8B" +                  // U+200B ZWSP
+        "\xEF\xBB\xBF" +                  // U+FEFF BOM
+        "\xE2\x80\x8D" +                  // U+200D ZWJ
+        "Al\x07\x1B\r\nex";
+    CHECK(sanitize_player_name(evil_name) == "Alex");
+
+    // Zalgo combining marks capped to 2 and orphan leading combining marks dropped.
+    std::string zalgo = "\xCC\x81"; // orphan leading acute
+    zalgo += "A";
+    for (int i = 0; i < 20; ++i) {
+        zalgo += "\xCC\x81";
+    }
+    const std::string clean_zalgo = sanitize_player_name(zalgo);
+    const auto zcps = decode_utf8_codepoints(clean_zalgo);
+    CHECK(zcps.size() == 3u);
+    CHECK(zcps[0] == 'A');
+    CHECK(zcps[1] == 0x0301u);
+    CHECK(zcps[2] == 0x0301u);
+
+    // Codepoint length cap cuts on whole codepoints.
+    std::string long_accent;
+    for (int i = 0; i < 50; ++i) long_accent += "\xC3\xAB"; // e with diaeresis
+    const std::string capped_name = sanitize_player_name(long_accent);
+    CHECK(decode_utf8_codepoints(capped_name).size() == 32u);
+
+    // Literal markup/tokens are preserved without expansion.
+    CHECK(sanitize_player_name("{pick}") == "{pick}");
+    CHECK(sanitize_player_name("{back}") == "{back}");
+    CHECK(sanitize_untrusted_message("<b>Admin</b> [+] System #FF0000") == "<b>Admin</b> [+] System #FF0000");
+
+    // Player named {pick} renders literally in DrawList without forging a system message.
+    OverlayFrameState frame;
+    frame.screen_w = 1280;
+    frame.screen_h = 720;
+    frame.toasts.push_back(HudToast{"hi", MessageKind::Chat, 0.0f, 10.0f, "{pick}"});
+    const DrawList dl = build_overlay_draw_list(frame, default_theme());
+    const std::string formatted = format_draw_list(dl);
+    CHECK(formatted.find("[CHAT] {pick}: hi") != std::string::npos);
+}
+
+void test_list_caps_and_numeric_bounds() {
+    const auto b1 = clamp_player_counts(-5, -10);
+    CHECK(b1.players == 0 && b1.max_players == 0);
+    const auto b2 = clamp_player_counts(100, 8);
+    CHECK(b2.players == 8 && b2.max_players == 8);
+    CHECK(clamp_ping_ms(-50) == -1);
+    CHECK(clamp_ping_ms(999999) == kMaxPingMs);
+
+    RadarBlip bad_blip;
+    bad_blip.rel_x = std::numeric_limits<float>::quiet_NaN();
+    bad_blip.rel_y = 0.2f;
+    RadarBlip out_blip;
+    CHECK(!sanitize_radar_blip(bad_blip, out_blip));
+    bad_blip.rel_x = std::numeric_limits<float>::infinity();
+    CHECK(!sanitize_radar_blip(bad_blip, out_blip));
+
+    bad_blip.rel_x = 1e9f;
+    bad_blip.rel_y = -1e9f;
+    bad_blip.dist_meters = 1e9f;
+    CHECK(sanitize_radar_blip(bad_blip, out_blip));
+    CHECK(out_blip.rel_x == 1.0f && out_blip.rel_y == -1.0f && out_blip.dist_meters == 99999.0f);
+
+    // Worst-case frame with huge lists and NaN/Inf radar blips never crashes or overflows.
+    OverlayFrameState frame;
+    frame.fps = 999999;
+    frame.mode_panel.visible = true;
+    frame.mode_panel.show_radar = true;
+    for (int i = 0; i < 500; ++i) {
+        frame.toasts.push_back(HudToast{"msg " + std::to_string(i), MessageKind::Info, 0.0f, 10.0f, ""});
+    }
+    for (int i = 0; i < 200; ++i) {
+        frame.roster_lines.push_back("player " + std::to_string(i));
+        RadarBlip b;
+        b.rel_x = (i % 3 == 0) ? std::numeric_limits<float>::quiet_NaN() : 10.0f;
+        b.rel_y = (i % 5 == 0) ? std::numeric_limits<float>::infinity() : -10.0f;
+        frame.mode_panel.radar_blips.push_back(b);
+    }
+    const OverlayFrameState clean = sanitize_overlay_frame(frame);
+    CHECK(clean.fps == kMaxFps);
+    CHECK(clean.toasts.size() == kMaxMessages);
+    CHECK(clean.toasts.back().text == "msg 499");
+    CHECK(clean.roster_lines.size() == kMaxPlayers + 1u);
+    CHECK(clean.mode_panel.radar_blips.size() == kMaxRadarBlips);
+    const DrawList dl = build_overlay_draw_list(frame, default_theme());
+    CHECK(!dl.commands.empty());
+}
+
+void test_link_guard() {
+    HostServices svc;
+    svc.open_link = fake_open_link;
+    g_link_opened = false;
+    g_last_link.clear();
+
+    CHECK(!try_open_trusted_link(svc, LinkOrigin::ChatMessage, "https://example.org"));
+    CHECK(!try_open_trusted_link(svc, LinkOrigin::RoomName, "https://example.org"));
+    CHECK(!try_open_trusted_link(svc, LinkOrigin::PlayerName, "https://example.org"));
+    CHECK(!try_open_trusted_link(svc, LinkOrigin::RuleText, "https://example.org"));
+    CHECK(!try_open_trusted_link(svc, LinkOrigin::InviteText, "https://example.org"));
+    CHECK(!try_open_trusted_link(svc, LinkOrigin::TrustedGameAction, "http://example.org"));
+    CHECK(!try_open_trusted_link(svc, LinkOrigin::TrustedGameAction, "javascript:alert(1)"));
+    CHECK(!try_open_trusted_link(svc, LinkOrigin::TrustedGameAction, "https://example.org/a b"));
+    CHECK(!g_link_opened);
+
+    CHECK(try_open_trusted_link(svc, LinkOrigin::TrustedGameAction, "https://example.org/docs"));
+    CHECK(g_link_opened && g_last_link == "https://example.org/docs");
+}
+
+void test_invite_parser() {
+    const auto plain = parse_invite("SKY-482");
+    CHECK(plain.ok && plain.kind == InviteKind::RoomCode && plain.room_code == "SKY-482");
+
+    const auto at_host = parse_invite("SKY-482@play.example.org:7777");
+    CHECK(at_host.ok && at_host.kind == InviteKind::CodeAtHost);
+    CHECK(at_host.room_code == "SKY-482" && at_host.host == "play.example.org" && at_host.port == 7777u);
+
+    const auto uri = parse_invite("skyline://relay.example.org:9000/SKY-482#ABCD-1234");
+    CHECK(uri.ok && uri.kind == InviteKind::UriInvite);
+    CHECK(uri.scheme == "skyline" && uri.host == "relay.example.org" && uri.port == 9000u);
+    CHECK(uri.room_code == "SKY-482" && uri.fingerprint == "ABCD-1234");
+
+    const auto ipv6 = parse_invite("[::1]:7777");
+    CHECK(ipv6.ok && ipv6.kind == InviteKind::DirectAddress && ipv6.host == "::1" && ipv6.port == 7777u);
+
+    // Rejected inputs.
+    CHECK(!parse_invite("").ok);
+    CHECK(!parse_invite(std::string(kMaxInviteBytes + 1u, 'A')).ok);
+    CHECK(!parse_invite("SKY-482\n").ok);
+    CHECK(!parse_invite("--exec").ok);
+    CHECK(!parse_invite("skyline://host:9000/CODE?arg=1").ok);
+    CHECK(!parse_invite("javascript://alert/1").ok);
+    CHECK(!parse_invite("host:0").ok);
+    CHECK(!parse_invite("host:70000").ok);
+}
+
+void test_secrets_privacy_and_redaction() {
+    HostServices svc;
+    svc.copy_text = fake_copy_text;
+    g_last_clipboard.clear();
+
+    SecretTextField pw;
+    pw.open();
+    pw.append_utf8("s\xC3\xA9" "cret!");
+    CHECK(pw.codepoint_count() == 7u);
+    CHECK(pw.display_for_draw_list() == "*******");
+    CHECK(pw.display_for_draw_list().find("cret") == std::string::npos);
+
+    // Non-explicit copy refused; explicit copy allowed.
+    CHECK(!pw.copy_if_explicit(svc, false));
+    CHECK(g_last_clipboard.empty());
+    CHECK(pw.copy_if_explicit(svc, true));
+    CHECK(g_last_clipboard == "s\xC3\xA9" "cret!");
+
+    pw.backspace();
+    CHECK(pw.codepoint_count() == 6u);
+    pw.close();
+    CHECK(pw.empty());
+    CHECK(!pw.is_open());
+
+    // Chat mask_input and /password command never leak raw password into DrawList.
+    OverlayFrameState frame;
+    frame.status_line = "ONLINE | ROOM: SKY-482";
+    frame.hide_room_codes = true;
+    frame.chat_overlay.open = true;
+    frame.chat_overlay.mask_input = true;
+    frame.chat_overlay.input_text = "TopSecretPW";
+    const DrawList dl1 = build_overlay_draw_list(frame, default_theme());
+    const std::string text1 = format_draw_list(dl1);
+    CHECK(text1.find("TopSecretPW") == std::string::npos);
+    CHECK(text1.find("SKY-482") == std::string::npos);
+    CHECK(text1.find("ROOM: ****") != std::string::npos);
+
+    frame.chat_overlay.mask_input = false;
+    frame.chat_overlay.is_command_mode = true;
+    frame.chat_overlay.input_text = "/password UltraSecret123";
+    const DrawList dl2 = build_overlay_draw_list(frame, default_theme());
+    const std::string text2 = format_draw_list(dl2);
+    CHECK(text2.find("UltraSecret123") == std::string::npos);
+    CHECK(text2.find("/password **************") != std::string::npos);
+
+    // Privacy display masking.
+    PrivacyOptions priv{true, true};
+    CHECK(mask_room_code_for_display("SKY-482", priv) == "****");
+    CHECK(mask_address_for_display("203.0.113.5:7777", priv) == "[hidden address]");
+
+    // Bug-report redaction scrubs passwords, room codes, invites, IPv4, and IPv6.
+    RedactionContext ctx;
+    ctx.passwords = {"MyPass99!"};
+    ctx.room_codes = {"ABC-789"};
+    const std::string report =
+        "pw=MyPass99! /password CmdSecret9 room=ABC-789 ROOM: XYZ-111 "
+        "invite=skyline://relay.example.org:9000/XYZ-111#FPRINT "
+        "join=XYZ-111@relay.example.org:9000 peer=203.0.113.42:7777 v6=[2001:db8::1]:7777";
+    const std::string scrubbed = redact_for_bug_report(report, ctx);
+    CHECK(scrubbed.find("MyPass99!") == std::string::npos);
+    CHECK(scrubbed.find("CmdSecret9") == std::string::npos);
+    CHECK(scrubbed.find("ABC-789") == std::string::npos);
+    CHECK(scrubbed.find("XYZ-111") == std::string::npos);
+    CHECK(scrubbed.find("FPRINT") == std::string::npos);
+    CHECK(scrubbed.find("203.0.113.42") == std::string::npos);
+    CHECK(scrubbed.find("2001:db8::1") == std::string::npos);
+}
+
+} // namespace
+
+int main() {
+    test_text_sanitization_and_literals();
+    test_list_caps_and_numeric_bounds();
+    test_link_guard();
+    test_invite_parser();
+    test_secrets_privacy_and_redaction();
+    return failures ? 1 : 0;
+}

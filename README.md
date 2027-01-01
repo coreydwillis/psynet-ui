@@ -82,7 +82,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [ ] [#12](https://github.com/coreydwillis/psynet-ui/issues/12) Quick menu and rules
 - [ ] [#13](https://github.com/coreydwillis/psynet-ui/issues/13) Chat, commands and HUD
 - [ ] [#14](https://github.com/coreydwillis/psynet-ui/issues/14) Theme settings
-- [ ] [#15](https://github.com/coreydwillis/psynet-ui/issues/15) Untrusted text and passwords
+- [x] [#15](https://github.com/coreydwillis/psynet-ui/issues/15) Untrusted text and passwords
 - [ ] [#16](https://github.com/coreydwillis/psynet-ui/issues/16) Translations
 - [ ] [#17](https://github.com/coreydwillis/psynet-ui/issues/17) Accessibility
 
@@ -108,6 +108,7 @@ To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE
 - [Fonts and UTF-8 Text](docs/fonts.md)
 - [Input, Hints, and Controller Keyboard](docs/input.md)
 - [Manifest and Session](docs/manifest-and-session.md)
+- [Untrusted Text, Secrets, and Privacy](docs/security-and-privacy.md)
 - [Theming](docs/theming.md)
 - [Security](SECURITY.md)
 - [Third-Party Code](THIRD_PARTY.md)
