@@ -88,7 +88,7 @@ private:
 
 class ThemeSettingsController {
 public:
-    void set_strings(const StringCatalog* strings) noexcept { strings_ = strings; }
+    void set_strings(const StringCatalog* strings);
     const StringCatalog* strings() const noexcept { return strings_; }
 
     void set_gamepad_style(GamepadStyle style) { device_tracker_.set_gamepad_style(style); }
@@ -146,7 +146,7 @@ private:
     const ThemePreset* find_preset(const std::string& id) const;
     void rebuild_presets();
     void rebuild_font_options();
-    void arm_revert(const Theme& safe_theme, bool require_release);
+    void arm_revert(const Theme& safe_theme, const std::string& safe_preset_id, bool require_release);
     void perform_revert(ThemeSettingsStepResult& res);
     void begin_color_edit(ColorToken token, const std::string& row_id);
     void finish_color_apply(const HostServices& services, ThemeSettingsStepResult& res);
@@ -199,6 +199,7 @@ private:
     std::string hex_buffer_;
 
     Theme revert_theme_ = default_theme();
+    std::string revert_preset_id_;
     float revert_remaining_sec_ = 0.0f;
     bool confirm_needs_release_ = false;
     int confirm_choice_ = 0;

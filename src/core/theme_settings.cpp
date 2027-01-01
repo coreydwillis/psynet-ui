@@ -278,6 +278,13 @@ void StartupThemeResetTracker::reset() noexcept {
     fired_ = false;
 }
 
+void ThemeSettingsController::set_strings(const StringCatalog* strings) {
+    if (strings_ == strings) return;
+    strings_ = strings;
+    if (!presets_.empty()) rebuild_presets();
+    if (!font_options_.empty()) rebuild_font_options();
+}
+
 void ThemeSettingsController::configure(const ThemeSettingsConfig& config) {
     config_ = config;
     if (!std::isfinite(config_.revert_timeout_sec) || config_.revert_timeout_sec <= 0.0f) {
@@ -290,6 +297,7 @@ void ThemeSettingsController::configure(const ThemeSettingsConfig& config) {
     }
     current_theme_ = base_theme();
     view_ = ThemeSettingsView::Main;
+    revert_preset_id_.clear();
     revert_remaining_sec_ = 0.0f;
     confirm_needs_release_ = false;
     confirm_choice_ = 0;
@@ -311,11 +319,11 @@ void ThemeSettingsController::update_game_theme(const Theme& updated_game_theme)
         const std::string diff = serialize_player_overrides(old_game, current_theme_);
         const ThemeLoadResult merged = apply_theme_json(updated_game_theme, diff, "player");
         current_theme_ = merged.theme;
-        if (view_ == ThemeSettingsView::ConfirmRevert) {
-            const std::string rdiff = serialize_player_overrides(old_game, revert_theme_);
-            const ThemeLoadResult rmerged = apply_theme_json(updated_game_theme, rdiff, "player");
-            revert_theme_ = rmerged.theme;
-        }
+    }
+    if (view_ == ThemeSettingsView::ConfirmRevert && revert_preset_id_ == kPresetGameId) {
+        const std::string rdiff = serialize_player_overrides(old_game, revert_theme_);
+        const ThemeLoadResult rmerged = apply_theme_json(updated_game_theme, rdiff, "player");
+        revert_theme_ = rmerged.theme;
     }
 }
 
@@ -323,11 +331,13 @@ void ThemeSettingsController::set_open(bool open) {
     if (!open) {
         if (view_ == ThemeSettingsView::ConfirmRevert) {
             current_theme_ = revert_theme_;
+            if (!revert_preset_id_.empty()) active_preset_id_ = revert_preset_id_;
         } else if (view_ == ThemeSettingsView::ColorEditor || view_ == ThemeSettingsView::HexInput) {
             current_theme_ = editor_original_theme_;
         }
         open_ = false;
         view_ = ThemeSettingsView::Main;
+        revert_preset_id_.clear();
         revert_remaining_sec_ = 0.0f;
         confirm_needs_release_ = false;
         confirm_choice_ = 0;
@@ -409,7 +419,9 @@ bool ThemeSettingsController::save_to_host(const HostServices& services) {
     const bool ok_preset = services.save_setting(kSettingThemePreset, active_preset_id_.c_str(), services.user_data);
     const bool ok_ov = services.save_setting(kSettingThemeOverrides, overrides.c_str(), services.user_data);
     const bool ok_scale = services.save_setting(kSettingUiScale, scale_str.c_str(), services.user_data);
-    return ok_preset && ok_ov && ok_scale;
+    const bool ok = ok_preset && ok_ov && ok_scale;
+    if (!ok) notice_text_ = tr.get(str_id::kActionStatusFailed);
+    return ok;
 }
 
 bool ThemeSettingsController::reset_one_setting(const std::string& row_id, const HostServices& services) {
@@ -473,6 +485,7 @@ bool ThemeSettingsController::reset_all_to_game(const HostServices& services) {
     current_theme_ = base_theme();
     ui_scale_percent_ = kUiScaleDefault;
     view_ = ThemeSettingsView::Main;
+    revert_preset_id_.clear();
     revert_remaining_sec_ = 0.0f;
     confirm_needs_release_ = false;
     confirm_choice_ = 0;
@@ -487,6 +500,7 @@ bool ThemeSettingsController::reset_all_to_default(const HostServices& services)
     current_theme_ = base_theme();
     ui_scale_percent_ = kUiScaleDefault;
     view_ = ThemeSettingsView::Main;
+    revert_preset_id_.clear();
     revert_remaining_sec_ = 0.0f;
     confirm_needs_release_ = false;
     confirm_choice_ = 0;
@@ -501,6 +515,7 @@ bool ThemeSettingsController::reset_all_to_safe_default(const HostServices& serv
     current_theme_ = base_theme();
     ui_scale_percent_ = kUiScaleDefault;
     view_ = ThemeSettingsView::Main;
+    revert_preset_id_.clear();
     revert_remaining_sec_ = 0.0f;
     confirm_needs_release_ = false;
     confirm_choice_ = 0;
@@ -528,7 +543,7 @@ bool ThemeSettingsController::import_theme_from_json(const std::string& json, co
 
     current_theme_ = res.theme;
     if (is_theme_unreadable(current_theme_)) {
-        arm_revert(previous, false);
+        arm_revert(previous, active_preset_id_, false);
         notice_text_ = tr.get(str_id::kTsetNoticeUnreadable);
         return true;
     }
@@ -767,8 +782,10 @@ void ThemeSettingsController::rebuild_font_options() {
     }
 }
 
-void ThemeSettingsController::arm_revert(const Theme& safe_theme, bool require_release) {
+void ThemeSettingsController::arm_revert(const Theme& safe_theme, const std::string& safe_preset_id,
+                                         bool require_release) {
     revert_theme_ = safe_theme;
+    revert_preset_id_ = safe_preset_id;
     revert_remaining_sec_ = config_.revert_timeout_sec;
     confirm_needs_release_ = require_release;
     confirm_choice_ = 0;
@@ -777,6 +794,8 @@ void ThemeSettingsController::arm_revert(const Theme& safe_theme, bool require_r
 
 void ThemeSettingsController::perform_revert(ThemeSettingsStepResult& res) {
     current_theme_ = revert_theme_;
+    if (!revert_preset_id_.empty()) active_preset_id_ = revert_preset_id_;
+    revert_preset_id_.clear();
     view_ = ThemeSettingsView::Main;
     revert_remaining_sec_ = 0.0f;
     confirm_needs_release_ = false;
@@ -804,7 +823,7 @@ void ThemeSettingsController::finish_color_apply(const HostServices& services, T
     current_theme_.set_color(editing_token_, editor_color_);
     res.theme_changed = true;
     if (is_theme_unreadable(current_theme_)) {
-        arm_revert(editor_original_theme_, true);
+        arm_revert(editor_original_theme_, active_preset_id_, true);
         notice_text_ = tr.get(str_id::kTsetNoticeUnreadable);
         res.notice = notice_text_;
         return;
@@ -927,15 +946,16 @@ void ThemeSettingsController::handle_main_input(const ProcessedInput& proc, cons
             const std::string pid = row.id.substr(std::string(kPresetRowPrefix).size());
             if (const ThemePreset* preset = find_preset(pid)) {
                 const Theme previous = current_theme_;
+                const std::string previous_preset_id = active_preset_id_;
                 active_preset_id_ = preset->id;
                 current_theme_ = preset->theme;
                 res.theme_changed = true;
                 if (is_theme_unreadable(current_theme_)) {
-                    arm_revert(previous, true);
+                    arm_revert(previous, previous_preset_id, true);
                     notice_text_ = effective_strings().get(str_id::kTsetNoticeUnreadable);
                 } else {
                     res.saved = save_to_host(services);
-                    notice_text_ = effective_strings().get(str_id::kTsetNoticeSaved);
+                    if (res.saved) notice_text_ = effective_strings().get(str_id::kTsetNoticeSaved);
                 }
             }
             return;
@@ -1175,11 +1195,12 @@ void ThemeSettingsController::handle_confirm_revert_input(const ProcessedInput& 
             return;
         }
         view_ = ThemeSettingsView::Main;
+        revert_preset_id_.clear();
         revert_remaining_sec_ = 0.0f;
         confirm_needs_release_ = false;
         confirm_choice_ = 0;
         res.saved = save_to_host(services);
-        notice_text_ = effective_strings().get(str_id::kTsetNoticeKept);
+        if (res.saved) notice_text_ = effective_strings().get(str_id::kTsetNoticeKept);
         res.notice = notice_text_;
     }
 }
@@ -1197,7 +1218,7 @@ bool ThemeSettingsController::step_main_row(const std::string& row_id, int delta
             current_theme_.set_color(ColorToken::SurfacePanel, panel);
             res.theme_changed = true;
             if (next_a < prev_a && is_theme_unreadable(current_theme_)) {
-                arm_revert(previous, from_activate);
+                arm_revert(previous, active_preset_id_, from_activate);
                 notice_text_ = effective_strings().get(str_id::kTsetNoticeUnreadable);
                 res.notice = notice_text_;
             } else {

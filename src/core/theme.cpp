@@ -937,8 +937,8 @@ bool export_theme_file(const Theme& theme, const std::string& path, std::string&
         }
         out.write(data.data(), static_cast<std::streamsize>(data.size()));
         out.flush();
-        if (!out.good()) {
-            out.close();
+        out.close();
+        if (!out) {
             std::error_code ec;
             std::filesystem::remove(tmp, ec);
             error = "failed writing temporary theme file";
@@ -948,6 +948,27 @@ bool export_theme_file(const Theme& theme, const std::string& path, std::string&
 
     std::error_code ec;
     std::filesystem::rename(tmp, target, ec);
+#if defined(_WIN32)
+    if (ec) {
+        std::error_code status_ec;
+        if (std::filesystem::exists(target, status_ec) && !std::filesystem::is_directory(target, status_ec)) {
+            const std::filesystem::path bak = target.string() + ".bak." + std::to_string(seq);
+            std::error_code bak_ec;
+            std::filesystem::rename(target, bak, bak_ec);
+            if (!bak_ec) {
+                ec.clear();
+                std::filesystem::rename(tmp, target, ec);
+                if (ec) {
+                    std::error_code restore_ec;
+                    std::filesystem::rename(bak, target, restore_ec);
+                } else {
+                    std::error_code rm_bak_ec;
+                    std::filesystem::remove(bak, rm_bak_ec);
+                }
+            }
+        }
+    }
+#endif
     if (ec) {
         std::error_code rm_ec;
         std::filesystem::remove(tmp, rm_ec);

@@ -243,6 +243,38 @@ void test_presets_and_game_update() {
     CHECK(ctrl.active_theme().color(ColorToken::AccentLime) == custom_lime);
     CHECK(ctrl.active_theme().color(ColorToken::SurfaceCard) == new_card);
     CHECK(ctrl.active_theme().color(ColorToken::TextSecondary) == new_secondary);
+
+    // Selecting an unreadable preset and reverting (via Back or set_open(false)) restores active_preset_id_.
+    ThemeSettingsConfig bad_cfg = make_config();
+    Theme unreadable = default_theme();
+    unreadable.set_color(ColorToken::SurfacePanel, Color{255, 255, 255, 255});
+    unreadable.set_color(ColorToken::TextPrimary, Color{255, 255, 255, 255});
+    bad_cfg.extra_presets.push_back(ThemePreset{"blind", "Blind", unreadable});
+    ThemeSettingsController rev_ctrl;
+    rev_ctrl.configure(bad_cfg);
+    open_settings(rev_ctrl, hs);
+    navigate_to_row(rev_ctrl, "preset:blind", hs);
+    const ThemeSettingsStepResult armed = tap_key(rev_ctrl, PhysicalKey::Enter, hs);
+    CHECK(armed.pending_revert);
+    CHECK(rev_ctrl.active_preset_id() == "blind");
+    const ThemeSettingsStepResult back = tap_key(rev_ctrl, PhysicalKey::Escape, hs);
+    CHECK(back.reverted);
+    CHECK(rev_ctrl.active_preset_id() == "game");
+    CHECK(rev_ctrl.active_theme() == bad_cfg.game_theme);
+    tap_key(rev_ctrl, PhysicalKey::Enter, hs);
+    CHECK(rev_ctrl.pending_revert());
+    rev_ctrl.set_open(false);
+    CHECK(rev_ctrl.active_preset_id() == "game");
+    CHECK(rev_ctrl.active_theme() == bad_cfg.game_theme);
+
+    // Failed save_setting must not report Saved.
+    HostServices fail_save = hs;
+    fail_save.save_setting = [](const char*, const char*, void*) { return false; };
+    open_settings(rev_ctrl, fail_save);
+    navigate_to_row(rev_ctrl, "preset:default", fail_save);
+    const ThemeSettingsStepResult fail_res = tap_key(rev_ctrl, PhysicalKey::Enter, fail_save);
+    CHECK(!fail_res.saved);
+    CHECK(fail_res.notice != "Saved.");
 }
 
 void test_sliders_opacity_hex_and_contrast_fix() {
@@ -488,6 +520,12 @@ void test_import_export_and_missing_clipboard() {
         (std::filesystem::temp_directory_path() / "psynet_ui_theme_settings_test.json").string();
     std::string err;
     CHECK(export_theme_file(ctrl.active_theme(), tmp_path, err));
+    Theme second_export = high_contrast_theme();
+    second_export.name = "Overwritten Theme";
+    CHECK(export_theme_file(second_export, tmp_path, err));
+    const ThemeLoadResult overwritten = import_theme_file(make_game_theme(), tmp_path);
+    CHECK(overwritten.ok);
+    CHECK(overwritten.theme.name == "Overwritten Theme");
     Theme with_other_font = high_contrast_theme();
     with_other_font.typography.fonts = {"UntrustedImportedFont"};
     const ThemeLoadResult imported_file = import_theme_file(make_game_theme(), tmp_path);
@@ -618,7 +656,15 @@ void test_layout_non_overlap_and_sanitize() {
     for (int loc = 0; loc < 2; ++loc) {
         ThemeSettingsController ctrl;
         ctrl.configure(make_config());
-        if (loc == 1) ctrl.set_strings(&qps);
+        if (loc == 1) {
+            ctrl.set_strings(&qps);
+            bool found_qps_preset = false;
+            for (const ThemePreset& pr : ctrl.presets()) {
+                if (pr.id == "default") found_qps_preset = (pr.label == qps.get(str_id::kTsetPresetDefault));
+            }
+            CHECK(found_qps_preset);
+            CHECK(!ctrl.font_options().empty() && ctrl.font_options().front().label.find("[") == 0);
+        }
         ctrl.set_open(true);
         for (const Size& sz : sizes) {
             for (int sc : scales) {
