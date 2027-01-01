@@ -246,7 +246,7 @@ std::vector<SavedRoom> deserialize_saved_rooms(const std::string& text, std::siz
         if (at == std::string_view::npos || at == 0u) continue;
         SavedRoom r;
         r.code = sanitize_single_line(target.substr(0u, at), 32u);
-        r.server_address = normalize_server_or_raw(target.substr(at + 1u), default_port);
+        if (!parse_server_address(target.substr(at + 1u), default_port, r.server_address)) continue;
         r.name = sanitize_room_name(name_part);
         if (r.code.empty()) continue;
         bool dup = false;
@@ -390,6 +390,17 @@ bool is_info_row(const std::string& id) {
            id == kRowDetMode || id == kRowDetWorld || id == kRowDetPlayers || id == kRowDetPing ||
            id == kRowDetVersion || id == kRowDetServer || id == kRowDetPassword ||
            id == kRowDetFingerprint || is_row_prefix(id, kPrefixKb);
+}
+
+void append_password_bounded(SecretTextField& field, std::string_view input, std::size_t max_bytes) {
+    const std::size_t cur_bytes = field.value_for_auth().size();
+    if (cur_bytes >= max_bytes || input.empty()) return;
+    std::string clipped;
+    append_utf8_bounded(clipped, std::string(input), max_bytes - cur_bytes);
+    if (!clipped.empty()) {
+        field.append_utf8(clipped);
+        secure_wipe(clipped);
+    }
 }
 
 std::string read_clipboard_once(const HostServices& services) {
@@ -595,15 +606,19 @@ void LobbyPanelsController::pop_view() {
     if (nav_stack_.empty()) {
         input_processor_.reset();
         view_ = LobbyView::Closed;
-        clipboard_offer_raw_.clear();
+        secure_wipe(clipboard_offer_raw_);
         clipboard_offer_label_.clear();
+        secure_wipe(pending_join_.raw_invite_ref);
         return;
     }
     view_ = nav_stack_.back();
     nav_stack_.pop_back();
     if (view_ != LobbyView::JoinByCode) {
-        clipboard_offer_raw_.clear();
+        secure_wipe(clipboard_offer_raw_);
         clipboard_offer_label_.clear();
+    }
+    if (view_ != LobbyView::RoomDetails && view_ != LobbyView::PasswordPrompt) {
+        secure_wipe(pending_join_.raw_invite_ref);
     }
 }
 
@@ -652,8 +667,9 @@ ActionStatus LobbyPanelsController::open_join(const OverlayHostSnapshot& snapsho
     selected_row_id_.clear();
     notice_text_.clear();
     input_dirty_ = false;
-    clipboard_offer_raw_.clear();
+    secure_wipe(clipboard_offer_raw_);
     clipboard_offer_label_.clear();
+    secure_wipe(pending_join_.raw_invite_ref);
     password_field_.close();
     if (was_closed) {
         input_processor_.reset();
@@ -688,6 +704,7 @@ ActionStatus LobbyPanelsController::open_room_preview(const std::string& code, c
     const std::string target_server =
         server_address.empty() ? cur_active : normalize_server_or_raw(server_address, config_.default_relay_port);
 
+    secure_wipe(pending_join_.raw_invite_ref);
     pending_join_ = PendingJoin{};
     pending_join_.code = sanitize_single_line(code, 32u);
     pending_join_.server_address = target_server;
@@ -706,11 +723,12 @@ ActionStatus LobbyPanelsController::open_room_preview(const std::string& code, c
 
 void LobbyPanelsController::close() {
     password_field_.close();
+    secure_wipe(pending_join_.raw_invite_ref);
     nav_stack_.clear();
     view_ = LobbyView::Closed;
     discard_return_view_ = LobbyView::Closed;
     input_dirty_ = false;
-    clipboard_offer_raw_.clear();
+    secure_wipe(clipboard_offer_raw_);
     clipboard_offer_label_.clear();
     notice_text_.clear();
     selected_row_id_.clear();
@@ -757,8 +775,9 @@ void LobbyPanelsController::sync_pending_from_lookup(const LobbySnapshot& lobby)
         if (pending_join_.room.server_address.empty()) {
             pending_join_.room.server_address = pending_join_.server_address;
         }
-        if (!pending_join_.expected_fingerprint.empty() && !lk.room.fingerprint.empty() &&
-            !ascii_iequals(pending_join_.expected_fingerprint, lk.room.fingerprint)) {
+        if (!pending_join_.expected_fingerprint.empty() &&
+            (lk.room.fingerprint.empty() ||
+             !ascii_iequals(pending_join_.expected_fingerprint, lk.room.fingerprint))) {
             pending_join_.fingerprint_mismatch = true;
         }
     }
@@ -845,6 +864,7 @@ bool LobbyPanelsController::dispatch_join(IOverlayHost& host, const HostServices
     ActionStatus st = host.dispatch(act);
     secure_wipe(act.value);
     secure_wipe(act.arg);
+    secure_wipe(pending_join_.raw_invite_ref);
 
     if (!pending_join_.is_local && !pending_join_.is_direct && !pending_join_.code.empty()) {
         SavedRoom saved;
@@ -886,6 +906,7 @@ void LobbyPanelsController::submit_join_code(std::string_view raw_input, const O
     input_dirty_ = false;
 
     if (parsed.kind == InviteKind::DirectAddress) {
+        secure_wipe(pending_join_.raw_invite_ref);
         pending_join_ = PendingJoin{};
         pending_join_.is_direct = true;
         pending_join_.direct_address =
@@ -901,12 +922,17 @@ void LobbyPanelsController::submit_join_code(std::string_view raw_input, const O
             ? cur_active
             : format_host_port(parsed.host, parsed.port > 0u ? parsed.port : config_.default_relay_port);
     const bool has_pw = invite_has_password(trimmed);
+    secure_wipe(pending_join_.raw_invite_ref);
     pending_join_ = PendingJoin{};
     pending_join_.code = parsed.room_code;
     pending_join_.server_address = target_server;
     pending_join_.expected_fingerprint = parsed.fingerprint;
     pending_join_.invite_has_password = has_pw;
     pending_join_.raw_invite_ref = has_pw ? trimmed : std::string();
+    if (has_pw) {
+        secure_wipe(code_buffer_);
+        secure_wipe(clipboard_offer_raw_);
+    }
     pending_join_.other_server = !cur_active.empty() && !target_server.empty() &&
                                  !ascii_iequals(cur_active, target_server);
     push_view(LobbyView::RoomDetails);
@@ -1761,9 +1787,8 @@ LobbyStepResult LobbyPanelsController::handle_input(const InputFrame& frame, con
                 if (view_ == LobbyView::JoinByCode) append_utf8_bounded(code_buffer_, kr.text, kMaxInviteBytes);
                 else if (view_ == LobbyView::JoinSearch) append_utf8_bounded(search_query_, kr.text, kMaxSearchBytes);
                 else if (view_ == LobbyView::ServerInput) append_utf8_bounded(server_input_, kr.text, kMaxServerBytes);
-                else if (view_ == LobbyView::PasswordPrompt &&
-                         password_field_.codepoint_count() < kMaxPasswordBytes) {
-                    password_field_.append_utf8(kr.text);
+                else if (view_ == LobbyView::PasswordPrompt) {
+                    append_password_bounded(password_field_, kr.text, kMaxPasswordBytes);
                 }
                 input_dirty_ = true;
             }
@@ -1806,7 +1831,7 @@ LobbyStepResult LobbyPanelsController::handle_input(const InputFrame& frame, con
                                         kMaxServerBytes);
                 } else if (view_ == LobbyView::PasswordPrompt) {
                     std::string clean_pw = sanitize_paste_text(proc.pasted_utf8, kMaxPasswordBytes);
-                    password_field_.append_utf8(clean_pw);
+                    append_password_bounded(password_field_, clean_pw, kMaxPasswordBytes);
                     secure_wipe(clean_pw);
                 }
                 input_dirty_ = true;
@@ -1819,7 +1844,7 @@ LobbyStepResult LobbyPanelsController::handle_input(const InputFrame& frame, con
                 } else if (view_ == LobbyView::ServerInput) {
                     append_utf8_bounded(server_input_, proc.typed_utf8, kMaxServerBytes);
                 } else if (view_ == LobbyView::PasswordPrompt) {
-                    password_field_.append_utf8(proc.typed_utf8);
+                    append_password_bounded(password_field_, proc.typed_utf8, kMaxPasswordBytes);
                 }
                 input_dirty_ = true;
             }
@@ -1840,10 +1865,12 @@ LobbyStepResult LobbyPanelsController::handle_input(const InputFrame& frame, con
                 } else if (view_ == LobbyView::PasswordPrompt) {
                     const std::string_view pw = password_field_.value_for_auth();
                     const bool ok = dispatch_join(host, snapshot.services, true, lobby.local_protocol_version, res, pw);
-                    password_field_.close();
                     input_dirty_ = false;
                     if (ok) {
+                        password_field_.close();
                         pop_view();
+                    } else if (view_ == LobbyView::PasswordPrompt) {
+                        password_field_.clear();
                     }
                 } else if (view_ == LobbyView::ServerInput) {
                     submit_server_input(snapshot.services, host, res);

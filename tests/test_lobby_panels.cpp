@@ -595,6 +595,50 @@ void test_password_security_and_fingerprint_mismatch() {
     CHECK(ctrl.view() == LobbyView::RoomDetails);
     CHECK(host.actions.size() == before + 1u);
     CHECK(host.actions.back().kind == OverlayActionKind::JoinRoom);
+
+    // 3. Pinned invite whose lookup omits room.fingerprint is flagged as mismatch and blocked.
+    OverlayHostSnapshot missing_fp = make_sample_snapshot(fhs);
+    missing_fp.lobby.lookup.state = RoomLookupState::Found;
+    missing_fp.lobby.lookup.room = make_room("PIN-1", "Missing FP", "Eve", "coop", "station_hub", 1, 4, false, 15,
+                                             "relay.example.org:27779", 2, "1.2.0", "");
+    ctrl.open_room_preview("PIN-1", "relay.example.org:27779", "SHA256:expected", false, missing_fp, host);
+    missing_fp.lobby.lookup.request_id = host.actions.back().request_id;
+    ctrl.sync_state(missing_fp);
+    const std::string dl_missing_fp =
+        format_draw_list(build_overlay_draw_list(ctrl.build_frame(missing_fp, 1280, 720), default_theme()));
+    CHECK(dl_missing_fp.find("fingerprint does not match") != std::string::npos);
+
+    // 4. Immediate WRONG_PASSWORD leaves PasswordPrompt open for retry, and enforces 128-byte UTF-8 cap.
+    OverlayHostSnapshot retry_snap = make_sample_snapshot(fhs);
+    retry_snap.lobby.lookup.state = RoomLookupState::Found;
+    retry_snap.lobby.lookup.room = make_room("CLD-202", "Cloud Run", "Sam", "time_trial", "cloud_deck", 2, 6, true, 30);
+    ctrl.open_room_preview("CLD-202", "relay.example.org:27779", "", false, retry_snap, host);
+    retry_snap.lobby.lookup.request_id = host.actions.back().request_id;
+    ctrl.sync_state(retry_snap);
+    tap_key(ctrl, PhysicalKey::Enter, retry_snap, host);
+    CHECK(ctrl.view() == LobbyView::PasswordPrompt);
+    type_text(ctrl, "wrong1", retry_snap, host);
+    host.next_state = ActionResultState::Failed;
+    host.next_error_code = "WRONG_PASSWORD";
+    tap_key(ctrl, PhysicalKey::Enter, retry_snap, host);
+    CHECK(ctrl.view() == LobbyView::PasswordPrompt);
+    // Repeated multibyte UTF-8 text (2 bytes per char) must stay <= 128 bytes.
+    std::string multibyte;
+    for (int i = 0; i < 80; ++i) multibyte.append("\xC3\xA9");
+    type_text(ctrl, multibyte, retry_snap, host);
+    type_text(ctrl, "tail", retry_snap, host);
+    tap_key(ctrl, PhysicalKey::Enter, retry_snap, host);
+    CHECK(host.actions.back().kind == OverlayActionKind::JoinRoom);
+    CHECK(host.actions.back().value.size() == 128u);
+
+    // 5. Malformed saved-room server addresses are rejected on load_from_host().
+    fhs.settings[kSettingLobbyFavorites] =
+        "BAD1@bad host:99999\tBad\nGOOD@relay.example.org:27779\tGood";
+    LobbyPanelsController check_saved;
+    check_saved.configure(default_cfg());
+    check_saved.load_from_host(fhs.make());
+    CHECK(check_saved.favorites().size() == 1u);
+    CHECK(check_saved.favorites()[0].code == "GOOD");
 }
 
 void test_gamepad_reachability_and_unresponsive_server() {

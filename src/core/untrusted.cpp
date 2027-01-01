@@ -815,7 +815,9 @@ LobbySnapshot sanitize_lobby_snapshot(const LobbySnapshot& in) {
     const std::size_t online_n = std::min(in.online_rooms.size(), kMaxRooms);
     out.online_rooms.reserve(online_n);
     for (std::size_t i = 0u; i < online_n; ++i) {
-        out.online_rooms.push_back(sanitize_room_entry(in.online_rooms[i]));
+        RoomEntry r = sanitize_room_entry(in.online_rooms[i]);
+        r.is_local = false;
+        out.online_rooms.push_back(std::move(r));
     }
 
     const std::size_t local_n = std::min(in.local_rooms.size(), kMaxRooms);

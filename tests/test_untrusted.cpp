@@ -214,6 +214,7 @@ void test_invite_parser() {
         raw_lobby.online_rooms[i].players = 10;
         raw_lobby.online_rooms[i].max_players = 4;
         raw_lobby.online_rooms[i].host_ping_ms = 25000;
+        raw_lobby.online_rooms[i].is_local = true;
     }
     raw_lobby.local_rooms.resize(kMaxRooms + 5u);
     raw_lobby.servers.resize(kMaxServers + 4u);
@@ -223,6 +224,7 @@ void test_invite_parser() {
     const LobbySnapshot clean_lobby = sanitize_lobby_snapshot(raw_lobby);
     CHECK(clean_lobby.server_ping_ms == kMaxPingMs);
     CHECK(clean_lobby.online_rooms.size() == kMaxRooms);
+    CHECK(!clean_lobby.online_rooms[0].is_local);
     CHECK(clean_lobby.local_rooms.size() == kMaxRooms);
     CHECK(clean_lobby.local_rooms[0].is_local);
     CHECK(clean_lobby.servers.size() == kMaxServers);
