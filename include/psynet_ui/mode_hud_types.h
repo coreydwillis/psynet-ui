@@ -121,6 +121,7 @@ struct ChatOverlayState {
     bool is_command_mode = false;
     std::string prompt_title;
     std::string input_text;
+    int cursor_pos = -1; // Byte offset into input_text; < 0 means end of input_text
     std::string ghost_suffix;
     std::string hint_line;
     std::vector<std::string> autocomplete_matches;
@@ -131,10 +132,11 @@ struct ChatOverlayState {
 
     bool operator==(const ChatOverlayState& o) const {
         return open == o.open && mask_input == o.mask_input && is_command_mode == o.is_command_mode &&
-               prompt_title == o.prompt_title && input_text == o.input_text && ghost_suffix == o.ghost_suffix &&
-               hint_line == o.hint_line && autocomplete_matches == o.autocomplete_matches &&
-               autocomplete_index == o.autocomplete_index && recent_lines == o.recent_lines &&
-               recent_kinds == o.recent_kinds && recent_senders == o.recent_senders;
+               prompt_title == o.prompt_title && input_text == o.input_text && cursor_pos == o.cursor_pos &&
+               ghost_suffix == o.ghost_suffix && hint_line == o.hint_line &&
+               autocomplete_matches == o.autocomplete_matches && autocomplete_index == o.autocomplete_index &&
+               recent_lines == o.recent_lines && recent_kinds == o.recent_kinds &&
+               recent_senders == o.recent_senders;
     }
     bool operator!=(const ChatOverlayState& o) const { return !(*this == o); }
 };

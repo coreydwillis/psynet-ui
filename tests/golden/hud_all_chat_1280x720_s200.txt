@@ -1,0 +1,112 @@
+draw_list screen=1280x720 scale=1.7 layout=746.7x420.0 count=111
+fill_rect rect=14.0,14.0,73.1,24.5 color=surface.panel@1.0 role=fps
+outline_rect rect=14.0,14.0,73.1,24.5 w=1.0 color=border.default@1.0 role=fps
+fill_rect rect=14.0,14.0,3.5,24.5 color=border.default@1.0 role=fps
+text rect=24.0,18.0,57.1,16.5 size=11.8 bold "144 FPS" color=text.primary@1.0 role=fps
+fill_rect rect=93.1,14.0,308.0,24.5 color=surface.panel@1.0 role=status
+outline_rect rect=93.1,14.0,308.0,24.5 w=1.0 color=border.default@1.0 role=status
+fill_rect rect=93.1,14.0,3.5,24.5 color=status.good@1.0 role=status
+fill_circle c=106.6,26.2 r=5.1 seg=14 color=status.good@0.3 role=status
+fill_circle c=106.6,26.2 r=3.5 seg=14 color=status.good@1.0 role=status
+text rect=116.1,18.0,277.0,16.5 size=11.8 bold "Online | Room: SKY-482 | 3/8 | 28 ms" color=status.good@1.0 role=status
+fill_rect rect=14.0,44.5,150.0,22.5 color=surface.card@1.0 role=toast
+outline_rect rect=14.0,44.5,150.0,22.5 w=1.0 color=border.subtle@1.0 role=toast
+fill_rect rect=14.0,44.5,3.0,22.5 color=message.success@1.0 role=toast
+fill_rect rect=14.0,64.9,135.0,2.0 color=message.success@0.7 role=toast
+text rect=25.5,47.5,131.0,16.5 size=11.8 "[+] Host verified" color=message.success@1.0 role=toast
+fill_rect rect=14.0,70.9,171.8,22.5 color=surface.card@1.0 role=toast
+outline_rect rect=14.0,70.9,171.8,22.5 w=1.0 color=border.subtle@1.0 role=toast
+fill_rect rect=14.0,70.9,3.0,22.5 color=text.primary@1.0 role=toast
+fill_rect rect=14.0,91.4,137.5,2.0 color=text.primary@0.7 role=toast
+text rect=25.5,73.9,152.8,16.5 size=11.8 "[Chat] Bea: Ready up" color=text.primary@1.0 role=toast
+fill_rect rect=536.7,14.0,196.0,163.0 color=surface.panel@1.0 role=mode_card
+outline_rect rect=536.7,14.0,196.0,163.0 w=1.0 color=border.default@1.0 role=mode_card
+fill_rect rect=536.7,14.0,3.5,163.0 color=accent.cyan@1.0 role=mode_card
+fill_rect rect=540.2,15.0,191.5,29.0 color=surface.header@1.0 role=mode_card
+line p=536.7,43.0->732.7,43.0 w=1.0 color=border.subtle@1.0 role=mode_card
+text rect=548.4,17.5,174.3,22.0 size=15.7 bold "Beacon Run" color=accent.cyan@1.0 role=mode_card
+text rect=548.4,48.0,174.3,19.6 size=14.0 "Cloud Deck" color=text.primary@1.0 role=mode_card
+text rect=548.4,67.6,174.3,19.6 size=14.0 bold "Runner" color=accent.cyan@1.0 role=mode_card
+fill_rect rect=548.4,89.2,174.3,20.5 color=surface.input@1.0 role=mode_card
+fill_rect rect=548.4,89.2,113.3,20.5 color=accent.cyan@0.9 role=mode_card
+outline_rect rect=548.4,89.2,174.3,20.5 w=1.0 color=border.default@1.0 role=mode_card
+fill_rect rect=595.4,90.2,80.2,18.5 color=surface.card@0.9 role=mode_card
+text rect=601.4,94.2,72.2,16.5 size=11.8 bold "1:20 left" color=text.primary@1.0 role=mode_card
+line p=548.4,115.6->722.7,115.6 w=1.0 color=border.subtle@1.0 role=mode_card
+fill_rect rect=539.7,120.6,190.0,16.5 color=selection.fill@1.0 role=mode_card
+text rect=548.4,121.6,174.3,16.5 size=11.8 bold "1. Alex 120" color=accent.gold@1.0 role=mode_card
+text rect=548.4,138.1,174.3,16.5 size=11.8 "2. Bea 90" color=text.secondary@1.0 role=mode_card
+text rect=548.4,154.5,174.3,16.5 size=11.8 "3. Carl 45" color=text.secondary@1.0 role=mode_card
+fill_rect rect=14.0,113.2,124.0,146.5 color=surface.card@1.0 role=radar
+outline_rect rect=14.0,113.2,124.0,146.5 w=1.0 color=border.default@1.0 role=radar
+fill_rect rect=14.0,113.2,124.0,3.5 color=accent.cyan@1.0 role=radar
+fill_circle c=76.0,175.2 r=52.1 seg=32 color=surface.input@0.9 role=radar
+triangle p=76.0,175.2;39.2,138.4;50.0,130.1 color=accent.cyan@0.1 role=radar
+triangle p=76.0,175.2;50.0,130.1;62.5,124.9 color=accent.cyan@0.1 role=radar
+triangle p=76.0,175.2;62.5,124.9;76.0,123.1 color=accent.cyan@0.1 role=radar
+triangle p=76.0,175.2;76.0,123.1;89.5,124.9 color=accent.cyan@0.1 role=radar
+triangle p=76.0,175.2;89.5,124.9;102.0,130.1 color=accent.cyan@0.1 role=radar
+triangle p=76.0,175.2;102.0,130.1;112.8,138.4 color=accent.cyan@0.1 role=radar
+outline_circle c=76.0,175.2 r=52.1 w=1.0 seg=32 color=accent.cyan@0.6 role=radar
+outline_circle c=76.0,175.2 r=27.1 w=1.0 seg=24 color=border.subtle@0.7 role=radar
+line p=25.9,175.2->126.1,175.2 w=1.0 color=border.subtle@0.6 role=radar
+line p=76.0,125.1->76.0,225.3 w=1.0 color=border.subtle@0.6 role=radar
+text rect=70.0,117.2,12.0,12.1 size=10.1 bold "^" color=accent.cyan@1.0 role=radar
+text rect=108.0,117.2,26.0,12.1 size=10.1 "24m" color=text.secondary@1.0 role=radar
+triangle p=76.0,166.8;70.3,180.9;81.7,180.9 color=accent.lime@1.0 role=radar
+outline_circle c=89.0,146.6 r=10.0 w=1.0 seg=16 color=accent.gold@0.8 role=radar
+triangle p=89.0,140.3;95.3,146.6;89.0,152.9 color=accent.gold@1.0 role=radar
+triangle p=89.0,140.3;89.0,152.9;82.7,146.6 color=accent.gold@1.0 role=radar
+text rect=97.7,141.5,36.3,12.1 size=10.1 bold "BCN" color=accent.gold@1.0 role=radar
+outline_circle c=52.6,167.4 r=10.0 w=1.0 seg=16 color=status.bad@0.8 role=radar
+triangle p=52.6,160.5;46.9,172.3;58.3,172.3 color=status.bad@1.0 role=radar
+text rect=61.3,162.4,72.7,12.1 size=10.1 bold "TAG" color=status.bad@1.0 role=radar
+fill_rect rect=92.7,186.7,8.3,8.3 color=accent.cyan@1.0 role=radar
+outline_rect rect=92.7,186.7,8.3,8.3 w=1.0 color=text.primary@0.7 role=radar
+text rect=104.2,185.8,29.8,12.1 size=10.1 bold "OBJ" color=accent.cyan@1.0 role=radar
+fill_circle c=68.2,201.3 r=4.4 seg=12 color=status.good@1.0 role=radar
+outline_circle c=68.2,201.3 r=4.4 w=1.0 seg=12 color=text.primary@0.6 role=radar
+fill_rect rect=15.0,237.2,122.0,21.5 color=surface.header@1.0 role=radar
+line p=14.0,237.2->138.0,237.2 w=1.0 color=border.subtle@1.0 role=radar
+text rect=21.0,240.2,110.0,16.5 size=11.8 bold "Beacon 18m" color=accent.cyan@1.0 role=radar
+fill_rect rect=286.0,46.5,174.7,34.5 color=surface.panel@1.0 role=alert_banner
+outline_rect rect=286.0,46.5,174.7,34.5 w=1.0 color=border.default@1.0 role=alert_banner
+fill_rect rect=286.0,46.5,3.5,34.5 color=accent.cyan@1.0 role=alert_banner
+fill_rect rect=286.0,46.5,174.7,2.5 color=accent.cyan@1.0 role=alert_banner
+text rect=298.0,51.5,150.7,24.5 size=17.5 bold "Beacon active" color=accent.cyan@1.0 role=alert_banner
+fill_rect rect=14.0,267.7,511.3,138.3 color=surface.panel@1.0 role=chat
+outline_rect rect=14.0,267.7,511.3,138.3 w=1.0 color=border.default@1.0 role=chat
+fill_rect rect=14.0,267.7,3.5,138.3 color=accent.cyan@1.0 role=chat
+push_clip rect=14.0,267.7,511.3,138.3 role=chat
+fill_rect rect=17.5,268.7,506.8,23.5 color=surface.header@1.0 role=chat
+line p=14.0,291.1->525.3,291.1 w=1.0 color=border.subtle@1.0 role=chat
+text rect=25.8,271.2,489.6,16.5 size=11.8 bold "Slash command console" color=accent.cyan@1.0 role=chat
+text rect=25.8,295.1,489.6,16.5 size=11.8 "[i] Connected" color=message.info@1.0 role=chat
+text rect=25.8,311.6,489.6,16.5 size=11.8 "[Chat] Bea: On my way!" color=text.primary@1.0 role=chat
+fill_rect rect=25.8,332.1,489.6,23.0 color=surface.input@1.0 role=chat_input
+outline_rect rect=25.8,332.1,489.6,23.0 w=1.0 color=border.focus@1.0 role=chat_input
+text rect=31.8,337.4,473.6,19.6 size=14.0 "> /m" color=accent.cyan@1.0 role=chat_input
+fill_rect rect=67.5,337.1,2.0,13.0 color=accent.cyan@1.0 role=chat_caret
+text rect=70.5,337.4,434.9,19.6 size=14.0 "ode" color=text.secondary@0.7 role=chat_input
+fill_rect rect=25.8,359.1,49.9,20.5 color=selection.fill@1.0 role=chat_chip
+outline_rect rect=25.8,359.1,49.9,20.5 w=1.0 color=border.focus@1.0 role=chat_chip
+text rect=31.8,361.1,37.9,16.5 size=11.8 bold "/mode" color=accent.cyan@1.0 role=chat_chip
+fill_rect rect=81.7,359.1,49.9,20.5 color=surface.input@1.0 role=chat_chip
+outline_rect rect=81.7,359.1,49.9,20.5 w=1.0 color=border.subtle@1.0 role=chat_chip
+text rect=87.7,361.1,37.9,16.5 size=11.8 "/mute" color=text.secondary@1.0 role=chat_chip
+text rect=25.8,383.5,489.6,16.5 size=11.8 "Tab -> /mode (+1 more) | 2/96 B | [Esc] Close" color=text.secondary@1.0 role=chat
+pop_clip
+fill_rect rect=564.7,185.0,168.0,65.5 color=surface.panel@1.0 role=custom_panel
+outline_rect rect=564.7,185.0,168.0,65.5 w=1.0 color=border.default@1.0 role=custom_panel
+fill_rect rect=564.7,185.0,3.5,65.5 color=accent.gold@1.0 role=custom_panel
+push_clip rect=564.7,185.0,168.0,65.5 role=custom_panel
+fill_rect rect=568.2,186.0,163.5,21.5 color=surface.header@1.0 role=custom_panel
+line p=564.7,206.5->732.7,206.5 w=1.0 color=border.subtle@1.0 role=custom_panel
+text rect=574.3,187.5,150.9,16.5 size=11.8 bold "Loadout" color=accent.gold@1.0 role=custom_panel
+text rect=574.3,210.0,150.9,14.1 size=10.1 "Slot 1" color=text.secondary@1.0 role=custom_panel
+fill_rect rect=574.3,225.1,150.9,18.5 color=surface.input@1.0 role=custom_panel
+fill_rect rect=574.3,225.1,113.2,18.5 color=accent.gold@0.9 role=custom_panel
+outline_rect rect=574.3,225.1,150.9,18.5 w=1.0 color=border.default@1.0 role=custom_panel
+fill_rect rect=635.0,226.1,29.5,16.5 color=surface.card@0.9 role=custom_panel
+text rect=639.0,229.9,21.5,16.5 size=10.1 bold "3/4" color=text.primary@1.0 role=custom_panel
+pop_clip

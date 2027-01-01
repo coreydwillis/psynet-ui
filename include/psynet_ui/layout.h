@@ -56,6 +56,7 @@ struct OverlayFrameState {
     std::vector<CustomHudPanel> custom_panels;
     SafeZones safe_zones;
     bool hide_room_codes = false;
+    bool game_menu_open = false;
 };
 
 // Builds a complete, clamped, token-colored DrawList for the frame.
