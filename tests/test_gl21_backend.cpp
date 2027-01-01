@@ -43,18 +43,16 @@ constexpr GlEnum kGlFog = 0x0B60u;
 constexpr GlEnum kGlBlend = 0x0BE2u;
 constexpr GlEnum kGlColorLogicOp = 0x0BF2u;
 constexpr GlEnum kGlScissorTest = 0x0C11u;
-constexpr GlEnum kGlTexture1D = 0x0DE0u;
 constexpr GlEnum kGlTexture2D = 0x0DE1u;
-constexpr GlEnum kGlTexture3D = 0x806Fu;
-constexpr GlEnum kGlTextureCubeMap = 0x8513u;
-constexpr GlEnum kGlTextureRectArb = 0x84F5u;
 constexpr GlEnum kGlVertexProgramArb = 0x8620u;
 constexpr GlEnum kGlFragmentProgramArb = 0x8804u;
 constexpr GlEnum kGlFramebufferSrgb = 0x8DB9u;
 constexpr GlEnum kGlModelview = 0x1700u;
 constexpr GlEnum kGlProjection = 0x1701u;
+constexpr GlEnum kGlMatrixMode = 0x0BA0u;
 constexpr GlEnum kGlModelviewMatrix = 0x0BA6u;
 constexpr GlEnum kGlProjectionMatrix = 0x0BA7u;
+constexpr GlEnum kGlExtensions = 0x1F03u;
 constexpr GlEnum kGlViewport = 0x0BA2u;
 constexpr GlEnum kGlScissorBox = 0x0C10u;
 constexpr GlEnum kGlCurrentProgram = 0x8B8Du;
@@ -89,7 +87,7 @@ struct MockGlState {
     GlInt unpack_row_length = 64;
     GlInt unpack_skip_rows = 3;
     GlInt unpack_skip_pixels = 5;
-    GlEnum matrix_mode = kGlModelview;
+    GlEnum matrix_mode = kGlProjection;
     GlFloat proj[16] = {2.f, 0.f, 0.f, 0.f, 0.f, 3.f, 0.f, 0.f, 0.f, 0.f, -1.f, 0.f, -1.f, -1.f, 0.f, 1.f};
     GlFloat mv[16] = {1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 7.f, 8.f, 9.f, 1.f};
     std::unordered_map<GlEnum, bool> caps;
@@ -120,6 +118,7 @@ struct MockGlState {
                unpack_row_length == o.unpack_row_length &&
                unpack_skip_rows == o.unpack_skip_rows &&
                unpack_skip_pixels == o.unpack_skip_pixels &&
+               matrix_mode == o.matrix_mode &&
                std::memcmp(proj, o.proj, sizeof(proj)) == 0 &&
                std::memcmp(mv, o.mv, sizeof(mv)) == 0 &&
                caps == o.caps &&
@@ -142,6 +141,13 @@ GlEnum MOCK_API mock_get_error() {
     g_mock->injected_error = 0u;
     return e;
 }
+const unsigned char* MOCK_API mock_get_string(GlEnum name) {
+    if (name == kGlExtensions) {
+        return reinterpret_cast<const unsigned char*>(
+            "GL_EXT_framebuffer_sRGB GL_ARB_vertex_program GL_ARB_fragment_program GL_ARB_texture_rectangle");
+    }
+    return reinterpret_cast<const unsigned char*>("");
+}
 void MOCK_API mock_get_integerv(GlEnum pname, GlInt* params) {
     switch (pname) {
     case kGlCurrentProgram: params[0] = static_cast<GlInt>(g_mock->current_program); break;
@@ -153,6 +159,7 @@ void MOCK_API mock_get_integerv(GlEnum pname, GlInt* params) {
     case kGlElementArrayBufferBinding: params[0] = static_cast<GlInt>(g_mock->element_buffer); break;
     case kGlViewport: std::memcpy(params, g_mock->viewport, sizeof(g_mock->viewport)); break;
     case kGlScissorBox: std::memcpy(params, g_mock->scissor_box, sizeof(g_mock->scissor_box)); break;
+    case kGlMatrixMode: params[0] = static_cast<GlInt>(g_mock->matrix_mode); break;
     case kGlUnpackAlignment: params[0] = g_mock->unpack_alignment; break;
     case kGlUnpackRowLength: params[0] = g_mock->unpack_row_length; break;
     case kGlUnpackSkipRows: params[0] = g_mock->unpack_skip_rows; break;
@@ -262,6 +269,7 @@ void* fn_to_void(Fn fn) {
 void* mock_loader(const char* name, void*) {
     if (g_mock && !g_mock->omit_fn.empty() && g_mock->omit_fn == name) return nullptr;
     if (std::strcmp(name, "glGetError") == 0) return fn_to_void(&mock_get_error);
+    if (std::strcmp(name, "glGetString") == 0) return fn_to_void(&mock_get_string);
     if (std::strcmp(name, "glGetIntegerv") == 0) return fn_to_void(&mock_get_integerv);
     if (std::strcmp(name, "glGetFloatv") == 0) return fn_to_void(&mock_get_floatv);
     if (std::strcmp(name, "glIsEnabled") == 0) return fn_to_void(&mock_is_enabled);
@@ -432,12 +440,19 @@ void test_state_save_restore_and_lifecycle() {
     CHECK(state.is_eq(baseline));
     CHECK(state.tex_uploads == 2); // white 1x1 + glyph atlas
 
-    // Frame 2: resize with unchanged atlas should not re-upload atlas.
-    const auto s2 = backend.render(list, theme, atlas, 1920, 1080, 1.5f);
+    // Frame 2: same DPR with unchanged atlas should not re-upload atlas.
+    const auto s2 = backend.render(list, theme, atlas, 1920, 1080, 1.0f);
     CHECK(s2.rendered);
     CHECK(!s2.atlas_uploaded);
     CHECK(state.is_eq(baseline));
     CHECK(state.tex_uploads == 2);
+
+    // Frame 3: DPR change rasterizes larger glyphs and re-uploads the atlas once.
+    const auto s2_hd = backend.render(list, theme, atlas, 1920, 1080, 1.5f);
+    CHECK(s2_hd.rendered);
+    CHECK(s2_hd.atlas_uploaded);
+    CHECK(state.is_eq(baseline));
+    CHECK(state.tex_uploads == 3);
 
     // Context loss: must NOT call glDeleteTextures, and next frame rebuilds both textures.
     const int prev_deletes = state.tex_deletes;
@@ -446,7 +461,7 @@ void test_state_save_restore_and_lifecycle() {
     const auto s3 = backend.render(list, theme, atlas, 1280, 720, 1.0f);
     CHECK(s3.rendered);
     CHECK(s3.atlas_uploaded);
-    CHECK(state.tex_uploads == 4);
+    CHECK(state.tex_uploads == 5);
     CHECK(state.is_eq(baseline));
 
     // Injected GL error must be logged and reported.

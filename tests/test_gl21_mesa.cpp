@@ -269,6 +269,47 @@ int main() {
     CHECK(pixels[idx + 1u] == lime.g);
     CHECK(pixels[idx + 2u] == lime.b);
 
+    // Render an uppercase 'L' onto black background to verify glyph orientation (bearing_y + UV v0/v1).
+    gl_disable(kGlScissorTest);
+    gl_clear(kGlColorBufferBit);
+    psynet_ui::DrawList text_list;
+    text_list.screen_w = kW;
+    text_list.screen_h = kH;
+    text_list.ui_scale = 1.0f;
+    text_list.layout_w = static_cast<float>(kW);
+    text_list.layout_h = static_cast<float>(kH);
+    text_list.text_run({20, 20, 100, 60}, "L", 40.0f, true, false, psynet_ui::ColorToken::TextPrimary, 1.0f, "glyph_L");
+    const auto ts = backend.render(text_list, theme, atlas, kW, kH, 1.0f);
+    CHECK(ts.rendered);
+    CHECK(ts.gl_error == 0u);
+    gl_read_pixels(0, 0, kW, kH, kGlRgba, kGlUnsignedByte, pixels.data());
+    int min_y = kH, max_y = -1;
+    for (int y = 0; y < kH; ++y) {
+        for (int x = 0; x < 120; ++x) {
+            const std::size_t pi = (static_cast<std::size_t>(kH - 1 - y) * static_cast<std::size_t>(kW) +
+                                    static_cast<std::size_t>(x)) * 4u;
+            if (pixels[pi] > 128u) {
+                if (y < min_y) min_y = y;
+                if (y > max_y) max_y = y;
+            }
+        }
+    }
+    CHECK(min_y >= 20 && max_y > min_y);
+    const int mid_y = (min_y + max_y) / 2;
+    int top_lit = 0, bot_lit = 0;
+    for (int y = min_y; y <= max_y; ++y) {
+        for (int x = 0; x < 120; ++x) {
+            const std::size_t pi = (static_cast<std::size_t>(kH - 1 - y) * static_cast<std::size_t>(kW) +
+                                    static_cast<std::size_t>(x)) * 4u;
+            if (pixels[pi] > 128u) {
+                if (y <= mid_y) ++top_lit;
+                else ++bot_lit;
+            }
+        }
+    }
+    std::printf("test_gl21_mesa: glyph 'L' y=[%d..%d] top_lit=%d bot_lit=%d\n", min_y, max_y, top_lit, bot_lit);
+    CHECK(bot_lit > top_lit);
+
     backend.release_resources();
     egl_make_current(dpy, nullptr, nullptr, nullptr);
     egl_destroy_context(dpy, ctx);

@@ -520,6 +520,7 @@ struct FontAtlas::Impl {
         }
         shelf_x += w + pad;
         shelf_h = std::max(shelf_h, h);
+        ++generation;
         return true;
     }
 

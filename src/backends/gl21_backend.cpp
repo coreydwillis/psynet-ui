@@ -69,8 +69,10 @@ constexpr GlEnum kGlFill = 0x1B02u;
 
 constexpr GlEnum kGlModelview = 0x1700u;
 constexpr GlEnum kGlProjection = 0x1701u;
+constexpr GlEnum kGlMatrixMode = 0x0BA0u;
 constexpr GlEnum kGlModelviewMatrix = 0x0BA6u;
 constexpr GlEnum kGlProjectionMatrix = 0x0BA7u;
+constexpr GlEnum kGlExtensions = 0x1F03u;
 
 constexpr GlEnum kGlViewport = 0x0BA2u;
 constexpr GlEnum kGlScissorBox = 0x0C10u;
@@ -110,6 +112,7 @@ constexpr float kPi = 3.14159265358979323846f;
 
 struct GlProcs {
     GlEnum(PSYNET_GL_API* get_error)() = nullptr;
+    const unsigned char*(PSYNET_GL_API* get_string)(GlEnum name) = nullptr;
     void(PSYNET_GL_API* get_integerv)(GlEnum pname, GlInt* params) = nullptr;
     void(PSYNET_GL_API* get_floatv)(GlEnum pname, GlFloat* params) = nullptr;
     GlBool(PSYNET_GL_API* is_enabled)(GlEnum cap) = nullptr;
@@ -217,6 +220,23 @@ Color maybe_linearize(Color c, bool linearize) noexcept {
     c.g = gl21_srgb_channel_to_linear(c.g);
     c.b = gl21_srgb_channel_to_linear(c.b);
     return c;
+}
+
+bool has_gl_extension(const char* ext_list, const char* target) noexcept {
+    if (!ext_list || !target || target[0] == '\0') return false;
+    const std::size_t tlen = std::strlen(target);
+    const char* p = ext_list;
+    while (*p != '\0') {
+        while (*p == ' ') ++p;
+        if (*p == '\0') break;
+        const char* start = p;
+        while (*p != '\0' && *p != ' ') ++p;
+        const std::size_t len = static_cast<std::size_t>(p - start);
+        if (len == tlen && std::memcmp(start, target, tlen) == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 struct ClipRect {
@@ -395,88 +415,101 @@ void build_gl21_geometry(const DrawList& list, const Theme& theme, FontAtlas& at
                          std::vector<Gl21Vertex>& out_vertices,
                          std::vector<std::uint32_t>& out_indices,
                          std::vector<Gl21Batch>& out_batches) {
-    out_vertices.clear();
-    out_indices.clear();
-    out_batches.clear();
-
     const float dpr = std::max(0.5f, device_pixel_ratio);
-    GeometryBuilder b{out_vertices, out_indices, out_batches, {}, list.layout_h,
-                      list.ui_scale * dpr, list.ui_scale * dpr};
     const float layout_to_px = std::max(0.5f, list.ui_scale * dpr);
 
-    for (const DrawCommand& cmd : list.commands) {
-        const Color col = maybe_linearize(resolve_color(cmd.color, theme), linearize_colors);
-        switch (cmd.kind) {
-        case DrawCommandKind::FillRect:
-            b.push_quad(cmd.rect.x, cmd.rect.y, cmd.rect.x + cmd.rect.w, cmd.rect.y + cmd.rect.h,
-                        0.5f, 0.5f, 0.5f, 0.5f, col, false);
-            break;
-        case DrawCommandKind::OutlineRect: {
-            const float t = std::max(0.5f, cmd.thickness);
-            const float x0 = cmd.rect.x;
-            const float y0 = cmd.rect.y;
-            const float x1 = cmd.rect.x + cmd.rect.w;
-            const float y1 = cmd.rect.y + cmd.rect.h;
-            b.push_quad(x0, y0, x1, y0 + t, 0.5f, 0.5f, 0.5f, 0.5f, col, false);
-            b.push_quad(x0, y1 - t, x1, y1, 0.5f, 0.5f, 0.5f, 0.5f, col, false);
-            b.push_quad(x0, y0 + t, x0 + t, y1 - t, 0.5f, 0.5f, 0.5f, 0.5f, col, false);
-            b.push_quad(x1 - t, y0 + t, x1, y1 - t, 0.5f, 0.5f, 0.5f, 0.5f, col, false);
-            break;
-        }
-        case DrawCommandKind::FillCircle:
-            b.push_fill_circle(cmd.x0, cmd.y0, cmd.radius, cmd.segments, col);
-            break;
-        case DrawCommandKind::OutlineCircle:
-            b.push_outline_circle(cmd.x0, cmd.y0, cmd.radius, cmd.thickness, cmd.segments, col);
-            break;
-        case DrawCommandKind::Line:
-            b.push_line(cmd.x0, cmd.y0, cmd.x1, cmd.y1, cmd.thickness, col);
-            break;
-        case DrawCommandKind::Triangle:
-            b.push_tri(cmd.x0, cmd.y0, 0.5f, 0.5f, cmd.x1, cmd.y1, 0.5f, 0.5f, cmd.x2, cmd.y2, 0.5f, 0.5f, col, false);
-            break;
-        case DrawCommandKind::TextRun: {
-            if (cmd.text.empty() || col.a == 0u) break;
-            const float px_size = std::clamp(cmd.font_size * layout_to_px, 6.0f, 128.0f);
-            const ShapedRun run = atlas.shape_text(cmd.text, px_size, cmd.bold);
-            const float inv = 1.0f / layout_to_px;
-            const float origin_x = cmd.rect.x;
-            const float origin_y = cmd.rect.y + static_cast<float>(run.baseline_px) * inv;
+    for (int pass = 0; pass < 2; ++pass) {
+        out_vertices.clear();
+        out_indices.clear();
+        out_batches.clear();
 
-            auto emit_run = [&](float dx, float dy, Color tc) {
-                for (const PositionedGlyph& pg : run.glyphs) {
-                    const GlyphQuad& g = pg.glyph;
-                    if (g.width <= 0 || g.height <= 0) continue;
-                    const float gx0 = origin_x + (pg.x + static_cast<float>(g.bearing_x)) * inv + dx;
-                    const float gy0 = origin_y - static_cast<float>(g.bearing_y) * inv + dy;
-                    const float gx1 = gx0 + static_cast<float>(g.width) * inv;
-                    const float gy1 = gy0 + static_cast<float>(g.height) * inv;
-                    b.push_quad(gx0, gy0, gx1, gy1, g.u0, g.v0, g.u1, g.v1, tc, true);
+        GeometryBuilder b{out_vertices, out_indices, out_batches, {}, list.layout_h,
+                          list.ui_scale * dpr, list.ui_scale * dpr};
+        const std::size_t evictions_start = atlas.eviction_count();
+        bool shaped_any = false;
+        bool evicted_mid_frame = false;
+
+        for (const DrawCommand& cmd : list.commands) {
+            const Color col = maybe_linearize(resolve_color(cmd.color, theme), linearize_colors);
+            switch (cmd.kind) {
+            case DrawCommandKind::FillRect:
+                b.push_quad(cmd.rect.x, cmd.rect.y, cmd.rect.x + cmd.rect.w, cmd.rect.y + cmd.rect.h,
+                            0.5f, 0.5f, 0.5f, 0.5f, col, false);
+                break;
+            case DrawCommandKind::OutlineRect: {
+                const float t = std::max(0.5f, cmd.thickness);
+                const float x0 = cmd.rect.x;
+                const float y0 = cmd.rect.y;
+                const float x1 = cmd.rect.x + cmd.rect.w;
+                const float y1 = cmd.rect.y + cmd.rect.h;
+                b.push_quad(x0, y0, x1, y0 + t, 0.5f, 0.5f, 0.5f, 0.5f, col, false);
+                b.push_quad(x0, y1 - t, x1, y1, 0.5f, 0.5f, 0.5f, 0.5f, col, false);
+                b.push_quad(x0, y0 + t, x0 + t, y1 - t, 0.5f, 0.5f, 0.5f, 0.5f, col, false);
+                b.push_quad(x1 - t, y0 + t, x1, y1 - t, 0.5f, 0.5f, 0.5f, 0.5f, col, false);
+                break;
+            }
+            case DrawCommandKind::FillCircle:
+                b.push_fill_circle(cmd.x0, cmd.y0, cmd.radius, cmd.segments, col);
+                break;
+            case DrawCommandKind::OutlineCircle:
+                b.push_outline_circle(cmd.x0, cmd.y0, cmd.radius, cmd.thickness, cmd.segments, col);
+                break;
+            case DrawCommandKind::Line:
+                b.push_line(cmd.x0, cmd.y0, cmd.x1, cmd.y1, cmd.thickness, col);
+                break;
+            case DrawCommandKind::Triangle:
+                b.push_tri(cmd.x0, cmd.y0, 0.5f, 0.5f, cmd.x1, cmd.y1, 0.5f, 0.5f, cmd.x2, cmd.y2, 0.5f, 0.5f, col, false);
+                break;
+            case DrawCommandKind::TextRun: {
+                if (cmd.text.empty() || col.a == 0u) break;
+                const float px_size = std::clamp(cmd.font_size * layout_to_px, 6.0f, 128.0f);
+                const ShapedRun run = atlas.shape_text(cmd.text, px_size, cmd.bold);
+                if (shaped_any && atlas.eviction_count() != evictions_start && pass == 0) {
+                    evicted_mid_frame = true;
+                    break;
                 }
-            };
+                shaped_any = true;
+                const float inv = 1.0f / layout_to_px;
+                const float origin_x = cmd.rect.x;
+                const float origin_y = cmd.rect.y + static_cast<float>(run.baseline_px) * inv;
 
-            if (cmd.shadow) {
-                Color sc = maybe_linearize(theme.color(ColorToken::SurfaceScrim), linearize_colors);
-                sc.a = static_cast<std::uint8_t>((static_cast<unsigned>(col.a) * 160u) / 255u);
-                emit_run(1.0f, 1.0f, sc);
+                auto emit_run = [&](float dx, float dy, Color tc) {
+                    for (const PositionedGlyph& pg : run.glyphs) {
+                        const GlyphQuad& g = pg.glyph;
+                        if (g.width <= 0 || g.height <= 0) continue;
+                        const float gx0 = origin_x + (pg.x + static_cast<float>(g.bearing_x)) * inv + dx;
+                        const float gy0 = origin_y + static_cast<float>(g.bearing_y) * inv + dy;
+                        const float gx1 = gx0 + static_cast<float>(g.width) * inv;
+                        const float gy1 = gy0 + static_cast<float>(g.height) * inv;
+                        b.push_quad(gx0, gy0, gx1, gy1, g.u0, g.v0, g.u1, g.v1, tc, true);
+                    }
+                };
+
+                if (cmd.shadow) {
+                    Color sc = maybe_linearize(theme.color(ColorToken::SurfaceScrim), linearize_colors);
+                    sc.a = static_cast<std::uint8_t>((static_cast<unsigned>(col.a) * 160u) / 255u);
+                    emit_run(1.0f, 1.0f, sc);
+                }
+                emit_run(0.0f, 0.0f, col);
+                break;
             }
-            emit_run(0.0f, 0.0f, col);
-            break;
-        }
-        case DrawCommandKind::PushClip: {
-            ClipRect cr{cmd.rect.x, cmd.rect.y, std::max(0.0f, cmd.rect.w), std::max(0.0f, cmd.rect.h)};
-            if (!b.clip_stack.empty()) {
-                cr = intersect_clip(b.clip_stack.back(), cr);
+            case DrawCommandKind::PushClip: {
+                ClipRect cr{cmd.rect.x, cmd.rect.y, std::max(0.0f, cmd.rect.w), std::max(0.0f, cmd.rect.h)};
+                if (!b.clip_stack.empty()) {
+                    cr = intersect_clip(b.clip_stack.back(), cr);
+                }
+                b.clip_stack.push_back(cr);
+                break;
             }
-            b.clip_stack.push_back(cr);
-            break;
-        }
-        case DrawCommandKind::PopClip:
-            if (!b.clip_stack.empty()) {
-                b.clip_stack.pop_back();
+            case DrawCommandKind::PopClip:
+                if (!b.clip_stack.empty()) {
+                    b.clip_stack.pop_back();
+                }
+                break;
             }
-            break;
+            if (evicted_mid_frame) break;
         }
+        if (!evicted_mid_frame) break;
     }
 }
 
@@ -512,6 +545,7 @@ struct Gl21Backend::Impl {
 
         const bool ok =
             req(gl.get_error, "glGetError") &&
+            req(gl.get_string, "glGetString") &&
             req(gl.get_integerv, "glGetIntegerv") &&
             req(gl.get_floatv, "glGetFloatv") &&
             req(gl.is_enabled, "glIsEnabled") &&
@@ -542,7 +576,8 @@ struct Gl21Backend::Impl {
             req(gl.vertex_pointer, "glVertexPointer") &&
             req(gl.tex_coord_pointer, "glTexCoordPointer") &&
             req(gl.color_pointer, "glColorPointer") &&
-            req(gl.draw_elements, "glDrawElements");
+            req(gl.draw_elements, "glDrawElements") &&
+            req(gl.use_program, "glUseProgram");
 
         if (!ok) {
             init_failed_logged = true;
@@ -552,10 +587,10 @@ struct Gl21Backend::Impl {
         }
 
         opt(gl.blend_equation, "glBlendEquation");
-        opt(gl.use_program, "glUseProgram");
         opt(gl.active_texture, "glActiveTexture");
         opt(gl.bind_buffer, "glBindBuffer");
         opt(gl.bind_framebuffer, "glBindFramebuffer");
+        extensions_queried = false;
         ready = true;
         return true;
     }
@@ -566,6 +601,11 @@ struct Gl21Backend::Impl {
         atlas_generation = 0u;
         atlas_w = 0;
         atlas_h = 0;
+        extensions_queried = false;
+        has_ext_srgb = false;
+        has_ext_arb_vp = false;
+        has_ext_arb_fp = false;
+        has_ext_tex_rect = false;
     }
 
     void release_resources() noexcept {
@@ -662,8 +702,19 @@ struct Gl21Backend::Impl {
             return stats;
         }
 
+        if (!extensions_queried) {
+            const char* exts = reinterpret_cast<const char*>(gl.get_string(kGlExtensions));
+            has_ext_srgb = has_gl_extension(exts, "GL_EXT_framebuffer_sRGB") ||
+                           has_gl_extension(exts, "GL_ARB_framebuffer_sRGB");
+            has_ext_arb_vp = has_gl_extension(exts, "GL_ARB_vertex_program");
+            has_ext_arb_fp = has_gl_extension(exts, "GL_ARB_fragment_program");
+            has_ext_tex_rect = has_gl_extension(exts, "GL_ARB_texture_rectangle") ||
+                               has_gl_extension(exts, "GL_EXT_texture_rectangle");
+            extensions_queried = true;
+        }
+
         // Determine whether sRGB linearization should be applied.
-        const bool prev_srgb = (gl.is_enabled(kGlFramebufferSrgb) != 0);
+        const bool prev_srgb = has_ext_srgb && (gl.is_enabled(kGlFramebufferSrgb) != 0);
         bool linearize = false;
         if (config.srgb_mode == Gl21SrgbMode::On) {
             linearize = true;
@@ -682,13 +733,11 @@ struct Gl21Backend::Impl {
 
         // Save OpenGL state.
         GlInt prev_prog = 0;
-        if (gl.use_program) {
-            gl.get_integerv(kGlCurrentProgram, &prev_prog);
-            if (prev_prog != 0) gl.use_program(0);
-        }
+        gl.get_integerv(kGlCurrentProgram, &prev_prog);
+        if (prev_prog != 0) gl.use_program(0);
 
-        const bool prev_arb_vp = (gl.is_enabled(kGlVertexProgramArb) != 0);
-        const bool prev_arb_fp = (gl.is_enabled(kGlFragmentProgramArb) != 0);
+        const bool prev_arb_vp = has_ext_arb_vp && (gl.is_enabled(kGlVertexProgramArb) != 0);
+        const bool prev_arb_fp = has_ext_arb_fp && (gl.is_enabled(kGlFragmentProgramArb) != 0);
         if (prev_arb_vp) gl.disable(kGlVertexProgramArb);
         if (prev_arb_fp) gl.disable(kGlFragmentProgramArb);
 
@@ -727,6 +776,8 @@ struct Gl21Backend::Impl {
         gl.get_integerv(kGlViewport, prev_vp);
         gl.get_integerv(kGlScissorBox, prev_scissor);
 
+        GlInt prev_matrix_mode = static_cast<GlInt>(kGlModelview);
+        gl.get_integerv(kGlMatrixMode, &prev_matrix_mode);
         GlFloat prev_proj[16] = {};
         GlFloat prev_mv[16] = {};
         gl.get_floatv(kGlProjectionMatrix, prev_proj);
@@ -743,7 +794,9 @@ struct Gl21Backend::Impl {
                 gl.disable(kGlTexture2D);
                 gl.disable(kGlTexture3D);
                 gl.disable(kGlTextureCubeMap);
-                gl.disable(kGlTextureRectArb);
+                if (has_ext_tex_rect) {
+                    gl.disable(kGlTextureRectArb);
+                }
             }
             gl.active_texture(kGlTexture0);
         } else {
@@ -766,10 +819,12 @@ struct Gl21Backend::Impl {
         gl.color_mask(1u, 1u, 1u, 1u);
         gl.polygon_mode(kGlFrontAndBack, kGlFill);
 
-        if (config.srgb_mode == Gl21SrgbMode::On && !prev_srgb) {
-            gl.enable(kGlFramebufferSrgb);
-        } else if (config.srgb_mode == Gl21SrgbMode::Off && prev_srgb) {
-            gl.disable(kGlFramebufferSrgb);
+        if (has_ext_srgb) {
+            if (config.srgb_mode == Gl21SrgbMode::On && !prev_srgb) {
+                gl.enable(kGlFramebufferSrgb);
+            } else if (config.srgb_mode == Gl21SrgbMode::Off && prev_srgb) {
+                gl.disable(kGlFramebufferSrgb);
+            }
         }
 
         gl.enable(kGlTexture2D);
@@ -842,14 +897,17 @@ struct Gl21Backend::Impl {
         gl.load_matrixf(prev_proj);
         gl.matrix_mode(kGlModelview);
         gl.load_matrixf(prev_mv);
+        gl.matrix_mode(static_cast<GlEnum>(prev_matrix_mode));
 
         gl.viewport(prev_vp[0], prev_vp[1], prev_vp[2], prev_vp[3]);
         gl.scissor(prev_scissor[0], prev_scissor[1], prev_scissor[2], prev_scissor[3]);
 
-        if (prev_srgb) {
-            gl.enable(kGlFramebufferSrgb);
-        } else {
-            gl.disable(kGlFramebufferSrgb);
+        if (has_ext_srgb) {
+            if (prev_srgb) {
+                gl.enable(kGlFramebufferSrgb);
+            } else {
+                gl.disable(kGlFramebufferSrgb);
+            }
         }
 
         if (gl.bind_framebuffer) {
@@ -868,7 +926,7 @@ struct Gl21Backend::Impl {
 
         if (prev_arb_vp) gl.enable(kGlVertexProgramArb);
         if (prev_arb_fp) gl.enable(kGlFragmentProgramArb);
-        if (gl.use_program && prev_prog != 0) {
+        if (prev_prog != 0) {
             gl.use_program(static_cast<GlUint>(prev_prog));
         }
 
@@ -882,6 +940,12 @@ struct Gl21Backend::Impl {
     bool ready = false;
     bool init_failed_logged = false;
     std::string missing_fn;
+
+    bool extensions_queried = false;
+    bool has_ext_srgb = false;
+    bool has_ext_arb_vp = false;
+    bool has_ext_arb_fp = false;
+    bool has_ext_tex_rect = false;
 
     GlUint white_tex = 0u;
     GlUint atlas_tex = 0u;
