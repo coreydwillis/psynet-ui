@@ -1,0 +1,35 @@
+== 1280x720 at 100%
+screen 1280 720 scale 1
+fill 14 14 149.5 32 panel
+outline 14 14 149.5 32 size 1 status_connecting alpha 99
+fill 14 14 3.5 32 status_connecting
+circle 24 25.5 9 9 status_connecting alpha 64
+circle 25.5 27 6 6 status_connecting
+text 39.5 21 117 20 size 16 text_shadow bold "CONNECTING..."
+text 38.5 20 117 20 size 16 status_connecting bold "CONNECTING..."
+
+== 1280x720 at 100%
+screen 1280 720 scale 1
+fill 14 14 239.5 32 panel
+outline 14 14 239.5 32 size 1 status_problem alpha 99
+fill 14 14 3.5 32 status_problem
+circle 24 25.5 9 9 status_problem alpha 64
+circle 25.5 27 6 6 status_problem
+text 39.5 21 207 20 size 16 text_shadow bold "NO ANSWER FROM THE HOST"
+text 38.5 20 207 20 size 16 status_problem bold "NO ANSWER FROM THE HOST"
+
+== 1280x720 at 100%
+screen 1280 720 scale 1
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "144 FPS"
+text 25.5 20 63 20 size 16 text bold "144 FPS"
+fill 102.5 14 149.5 32 panel
+outline 102.5 14 149.5 32 size 1 status_off alpha 99
+fill 102.5 14 3.5 32 status_off
+circle 112.5 25.5 9 9 status_off alpha 64
+circle 114 27 6 6 status_off
+text 128 21 117 20 size 16 text_shadow bold "NOT CONNECTED"
+text 127 20 117 20 size 16 status_off bold "NOT CONNECTED"
+

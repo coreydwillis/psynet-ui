@@ -1,0 +1,810 @@
+== 1280x720 at 50%
+screen 2560 1440 scale 0.5
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 1280x720 at 100%
+screen 1280 720 scale 1
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 1280x720 at 200%
+screen 746.67 420 scale 1.71
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 1280x800 at 50%
+screen 2304 1440 scale 0.56
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 1280x800 at 100%
+screen 1152 720 scale 1.11
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 1280x800 at 200%
+screen 672 420 scale 1.9
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 1920x1080 at 50%
+screen 2560 1440 scale 0.75
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 1920x1080 at 100%
+screen 1280 720 scale 1.5
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 1920x1080 at 200%
+screen 746.67 420 scale 2.57
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 3440x1440 at 50%
+screen 3440 1440 scale 1
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 3440x1440 at 100%
+screen 1720 720 scale 2
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 3440x1440 at 200%
+screen 1003.33 420 scale 3.43
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 3840x2160 at 50%
+screen 2560 1440 scale 1.5
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 3840x2160 at 100%
+screen 1280 720 scale 3
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 3840x2160 at 200%
+screen 746.67 420 scale 5.14
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 400x300 at 50%
+screen 800 600 scale 0.5
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 400x300 at 100%
+screen 640 480 scale 0.63
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+
+== 400x300 at 200%
+screen 640 480 scale 0.63
+fill 14 14 82.5 32 panel
+outline 14 14 82.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 63 20 size 16 text_shadow bold "60 FPS"
+text 25.5 20 63 20 size 16 text bold "60 FPS"
+fill 102.5 14 221.5 32 panel
+outline 102.5 14 221.5 32 size 1 status_connected alpha 99
+fill 102.5 14 3.5 32 status_connected
+circle 112.5 25.5 9 9 status_connected alpha 38
+circle 114 27 6 6 status_connected
+text 128 21 189 20 size 16 text_shadow bold "ONLINE  CAMP-482  3/8"
+text 127 20 189 20 size 16 status_connected bold "ONLINE  CAMP-482  3/8"
+fill 12.25 52 208.5 26 panel alpha 223
+fill 12.25 52 3.5 26 message_success alpha 223
+fill 12.25 76.5 206.42 1.5 message_success alpha 129
+text 24.75 56 189 20 size 16 text_shadow alpha 223 bold "Edwin joined the game"
+text 23.75 55 189 20 size 16 message_success alpha 223 bold "Edwin joined the game"
+fill 14 81 181.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 145.2 1.5 message_info alpha 148
+text 26.5 85 162 20 size 16 text_shadow bold "Sam: I am shopping"
+text 25.5 84 162 20 size 16 message_info bold "Sam: I am shopping"
+fill 14 110 289.5 26 panel
+fill 14 110 3.5 26 message_whisper
+fill 14 134.5 202.65 1.5 message_whisper alpha 148
+text 26.5 114 270 20 size 16 text_shadow bold "[from Zoë] meet me at the lake"
+text 25.5 113 270 20 size 16 message_whisper bold "[from Zoë] meet me at the lake"
+fill 14 139 199.5 26 panel
+fill 14 139 3.5 26 message_celebrate
+fill 14 163.5 99.75 1.5 message_celebrate alpha 148
+text 26.5 143 180 20 size 16 text_shadow bold "Darwin won the round"
+text 25.5 142 180 20 size 16 message_celebrate bold "Darwin won the round"
+fill 14 168 253.5 26 panel
+fill 14 168 3.5 26 message_alert
+fill 14 192.5 63.38 1.5 message_alert alpha 148
+text 26.5 172 234 20 size 16 text_shadow bold "Lost the connection to Mia"
+text 25.5 171 234 20 size 16 message_alert bold "Lost the connection to Mia"
+fill 9.2 197 190.5 26 panel alpha 102
+fill 9.2 197 3.5 26 message_success alpha 102
+fill 9.2 221.5 9.53 1.5 message_success alpha 59
+text 21.7 201 171 20 size 16 text_shadow alpha 102 bold "Mia joined the game"
+text 20.7 200 171 20 size 16 message_success alpha 102 bold "Mia joined the game"
+

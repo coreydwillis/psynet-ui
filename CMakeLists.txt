@@ -34,10 +34,16 @@ else()
 endif()
 
 # The core has no graphics, window or game code. See docs/architecture.md
-set(core_headers hud_layout mode_hud_types overlay_mouse pad_input screen_keyboard triangle_recorder ui_scale version)
+set(core_headers colors draw_list hud_layout mode_hud_types overlay_mouse pad_input screen_keyboard status_messages text triangle_recorder
+    ui_scale version)
 list(TRANSFORM core_headers PREPEND include/psynet_ui/ OUTPUT_VARIABLE core_header_files)
 list(TRANSFORM core_header_files APPEND .h)
-add_library(psynet_ui_core STATIC ${core_header_files} src/core/version.cpp)
+add_library(psynet_ui_core STATIC ${core_header_files}
+    src/core/colors.cpp
+    src/core/draw_list.cpp
+    src/core/status_messages.cpp
+    src/core/text.cpp
+    src/core/version.cpp)
 add_library(psynet_ui::core ALIAS psynet_ui_core)
 target_include_directories(psynet_ui_core PUBLIC include)
 target_compile_features(psynet_ui_core PUBLIC cxx_std_17)
@@ -58,8 +64,8 @@ endif()
 
 if (PSYNET_UI_BUILD_TESTS)
     enable_testing()
-    set(tests test_hud_layout test_mode_hud_types test_overlay_mouse test_pad_input test_screen_keyboard test_triangle_recorder
-        test_ui_scale test_version)
+    set(tests test_draw_list test_hud_layout test_mode_hud_types test_overlay_mouse test_pad_input test_screen_keyboard
+        test_status_messages test_text test_triangle_recorder test_ui_scale test_version)
     if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
         list(APPEND tests test_clipboard) # it stands in for wl-copy, so your own clipboard isn't touched
     endif()
@@ -72,6 +78,7 @@ if (PSYNET_UI_BUILD_TESTS)
         set_target_properties(${name} PROPERTIES CXX_EXTENSIONS OFF)
         add_test(NAME ${name} COMMAND ${name})
     endforeach()
+    target_compile_definitions(test_status_messages PRIVATE PSYNET_UI_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
     target_compile_definitions(test_version PRIVATE PSYNET_UI_CMAKE_VERSION="${PROJECT_VERSION}")
     foreach (name IN ITEMS test_clipboard test_system_clipboard)
         if (TARGET ${name})

@@ -1,0 +1,75 @@
+== 1280x720 at 100%
+screen 1280 720 scale 1
+fill 14 14 91.5 32 panel
+outline 14 14 91.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 72 20 size 16 text_shadow bold "1000 FPS"
+text 25.5 20 72 20 size 16 text bold "1000 FPS"
+fill 111.5 14 1148.5 32 panel
+outline 111.5 14 1148.5 32 size 1 status_connected alpha 99
+fill 111.5 14 3.5 32 status_connected
+circle 121.5 25.5 9 9 status_connected alpha 38
+circle 123 27 6 6 status_connected
+text 137 21 1116 20 size 16 text_shadow bold "Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été É..."
+text 136 20 1116 20 size 16 status_connected bold "Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été É..."
+fill 14 52 1243.5 26 panel
+fill 14 52 3.5 26 message_success
+fill 14 76.5 746.1 1.5 message_success alpha 148
+text 26.5 56 1224 20 size 16 text_shadow bold "Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été É..."
+text 25.5 55 1224 20 size 16 message_success bold "Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été É..."
+fill 14 81 136.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 81.9 1.5 message_info alpha 148
+text 26.5 85 117 20 size 16 text_shadow bold "\xFF\xFE not text \xC3"
+text 25.5 84 117 20 size 16 message_info bold "\xFF\xFE not text \xC3"
+
+== 1280x800 at 200%
+screen 672 420 scale 1.9
+fill 14 14 91.5 32 panel
+outline 14 14 91.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 72 20 size 16 text_shadow bold "1000 FPS"
+text 25.5 20 72 20 size 16 text bold "1000 FPS"
+fill 111.5 14 545.5 32 panel
+outline 111.5 14 545.5 32 size 1 status_connected alpha 99
+fill 111.5 14 3.5 32 status_connected
+circle 121.5 25.5 9 9 status_connected alpha 38
+circle 123 27 6 6 status_connected
+text 137 21 513 20 size 16 text_shadow bold "Été Été Été Été Été Été Été Été Été Été Été Été Été Ét..."
+text 136 20 513 20 size 16 status_connected bold "Été Été Été Été Été Été Été Été Été Été Été Été Été Ét..."
+fill 14 52 640.5 26 panel
+fill 14 52 3.5 26 message_success
+fill 14 76.5 384.3 1.5 message_success alpha 148
+text 26.5 56 621 20 size 16 text_shadow bold "Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Ét..."
+text 25.5 55 621 20 size 16 message_success bold "Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Ét..."
+fill 14 81 136.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 81.9 1.5 message_info alpha 148
+text 26.5 85 117 20 size 16 text_shadow bold "\xFF\xFE not text \xC3"
+text 25.5 84 117 20 size 16 message_info bold "\xFF\xFE not text \xC3"
+
+== 400x300 at 100%
+screen 640 480 scale 0.63
+fill 14 14 91.5 32 panel
+outline 14 14 91.5 32 size 1 frame_rate alpha 99
+fill 14 14 3.5 32 frame_rate
+text 26.5 21 72 20 size 16 text_shadow bold "1000 FPS"
+text 25.5 20 72 20 size 16 text bold "1000 FPS"
+fill 111.5 14 509.5 32 panel
+outline 111.5 14 509.5 32 size 1 status_connected alpha 99
+fill 111.5 14 3.5 32 status_connected
+circle 121.5 25.5 9 9 status_connected alpha 38
+circle 123 27 6 6 status_connected
+text 137 21 477 20 size 16 text_shadow bold "Été Été Été Été Été Été Été Été Été Été Été Été Ét..."
+text 136 20 477 20 size 16 status_connected bold "Été Été Été Été Été Été Été Été Été Été Été Été Ét..."
+fill 14 52 604.5 26 panel
+fill 14 52 3.5 26 message_success
+fill 14 76.5 362.7 1.5 message_success alpha 148
+text 26.5 56 585 20 size 16 text_shadow bold "Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Ét..."
+text 25.5 55 585 20 size 16 message_success bold "Été Été Été Été Été Été Été Été Été Été Été Été Été Été Été Ét..."
+fill 14 81 136.5 26 panel
+fill 14 81 3.5 26 message_info
+fill 14 105.5 81.9 1.5 message_info alpha 148
+text 26.5 85 117 20 size 16 text_shadow bold "\xFF\xFE not text \xC3"
+text 25.5 84 117 20 size 16 message_info bold "\xFF\xFE not text \xC3"
+
