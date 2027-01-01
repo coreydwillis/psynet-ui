@@ -15,6 +15,7 @@ endif()
 
 option(PSYNET_UI_BUILD_TESTS "Build the tests" ${top_level})
 option(PSYNET_UI_BUILD_TOOLS "Build developer tools such as the sample renderer" ${top_level})
+option(PSYNET_UI_BUNDLE_FONT "Embed the bundled SIL OFL font into psynet_ui_core" ON)
 option(PSYNET_UI_WERROR "Treat warnings as errors" OFF)
 option(PSYNET_UI_TEST_SYSTEM_CLIPBOARD "Also test the real clipboard, which replaces what's on it" OFF)
 set(PSYNET_UI_EXPECT_BITS "" CACHE STRING "Stop unless the build is 32 or 64 bits. CI sets it")
@@ -47,13 +48,37 @@ else()
 endif()
 
 # The core has no graphics, window or game code. See docs/architecture.md
-set(core_headers draw_list hints host_interface hosting_options hud_layout input layout manifest mode_hud_types
+set(core_headers draw_list font hints host_interface hosting_options hud_layout input layout manifest mode_hud_types
     overlay_mouse pad_input screen_keyboard session_files theme triangle_recorder ui_scale version)
 list(TRANSFORM core_headers PREPEND include/psynet_ui/ OUTPUT_VARIABLE core_header_files)
 list(TRANSFORM core_header_files APPEND .h)
+
+if (PSYNET_UI_BUNDLE_FONT)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(bundled_font_cpp "${CMAKE_CURRENT_BINARY_DIR}/generated/bundled_font_data.cpp")
+    add_custom_command(
+        OUTPUT "${bundled_font_cpp}"
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_fonts.py"
+            --regular "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/LiberationMono-Regular.ttf"
+            --bold "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/LiberationMono-Bold.ttf"
+            --name "Liberation Mono"
+            --out "${bundled_font_cpp}"
+        DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_fonts.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/LiberationMono-Regular.ttf"
+            "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/LiberationMono-Bold.ttf"
+        COMMENT "Generating bundled Liberation Mono font data")
+    set_source_files_properties("${bundled_font_cpp}" PROPERTIES GENERATED TRUE)
+    set(bundled_font_source "${bundled_font_cpp}")
+else()
+    set(bundled_font_source src/core/bundled_font_stub.cpp)
+endif()
+
 add_library(psynet_ui_core STATIC
     ${core_header_files}
+    ${bundled_font_source}
     src/core/draw_list.cpp
+    src/core/font.cpp
     src/core/hints.cpp
     src/core/host_interface.cpp
     src/core/hosting_options.cpp
@@ -70,6 +95,7 @@ add_library(psynet_ui_core STATIC
     src/core/version.cpp)
 add_library(psynet_ui::core ALIAS psynet_ui_core)
 target_include_directories(psynet_ui_core PUBLIC include)
+target_include_directories(psynet_ui_core SYSTEM PRIVATE third_party/stb)
 target_compile_features(psynet_ui_core PUBLIC cxx_std_17)
 set_target_properties(psynet_ui_core PROPERTIES
     CXX_EXTENSIONS OFF
@@ -141,6 +167,7 @@ endif()
 if (PSYNET_UI_BUILD_TESTS)
     enable_testing()
     set(tests
+        test_font
         test_host_interface
         test_hosting_options
         test_hud_layout
@@ -170,7 +197,7 @@ if (PSYNET_UI_BUILD_TESTS)
         add_test(NAME ${name} COMMAND ${name})
     endforeach()
     target_compile_definitions(test_version PRIVATE PSYNET_UI_CMAKE_VERSION="${PROJECT_VERSION}")
-    foreach (name IN ITEMS test_hosting_options test_layout_and_draw_list test_manifest test_session_files test_theme)
+    foreach (name IN ITEMS test_font test_hosting_options test_layout_and_draw_list test_manifest test_session_files test_theme)
         target_compile_definitions(${name} PRIVATE PSYNET_UI_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     endforeach()
     foreach (name IN ITEMS test_clipboard test_system_clipboard)

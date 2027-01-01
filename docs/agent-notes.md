@@ -20,7 +20,8 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | Structured message/status/row kinds and host interface (`#3`, `#8`) | [#31](https://github.com/coreydwillis/psynet-ui/pull/31), by Antigravity | Merged (`9445f0e`) |
 | Overlay manifest, pinned `hosting-options.json`, provisional session/status files (`#4`) | [#32](https://github.com/coreydwillis/psynet-ui/pull/32), by Antigravity | Merged (`1104401`) |
 | Input actions, `InputGate`, device hints, and multi-page controller keyboard (`#7`) | [#33](https://github.com/coreydwillis/psynet-ui/pull/33), by Antigravity | Merged (`1f00564`) |
-| Stable C ABI (`c_api.h`) and header-only C++17 wrapper (`c_api_cpp.h`) (`#10`) | Branch `feat/c-abi-and-wrapper`, by Antigravity | In progress |
+| Stable C ABI (`c_api.h`) and header-only C++17 wrapper (`c_api_cpp.h`) (`#10`) | [#34](https://github.com/coreydwillis/psynet-ui/pull/34), by Antigravity | Merged (`3878c6c`) |
+| Bundled Liberation Mono font (`stb_truetype`), strict UTF-8, LRU atlas (`#6`) | Branch `feat/bundled-font-utf8-atlas`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings Carried Forward from #29
@@ -47,6 +48,7 @@ To change the golden files on that branch, run `test_status_messages --update` a
 - **Hosting options reuse Psylaunch's schema verbatim.** `schemas/hosting-options.schema.json` and the two example fixtures are pinned from `coreydwillis/Psylaunch` at `fcc7f62` in `schemas/psylaunch-pin.json`. `tools/check_psylaunch_schema.py` verifies SHA-256 checksums offline and checks upstream drift in CI.
 - **Passwords never appear in `psynet-session.json` or `psynet-status.json`.** Parsers reject forbidden secret keys at top level and inside `rules`.
 - **The C ABI stays at major version 0 until both Brain Tumbler and DCotE use it.** `tools/check_c_abi.py` hashes normalized declarations from `include/psynet_ui/c_api.h` against `schemas/c-abi-lock.json` and PR CI requires a version bump when declarations change.
+- **Text metrics use `int64_t` 1/64th-pixel units.** `FontAtlas` embeds Liberation Mono 2.1.5 Regular/Bold (SIL OFL 1.1) via `tools/embed_fonts.py` unless built with `-DPSYNET_UI_BUNDLE_FONT=OFF`.
 
 ## Things to Know
 
@@ -71,5 +73,6 @@ To change the golden files on that branch, run `test_status_messages --update` a
 - [Project Guidance](../AGENTS.md)
 - [Architecture](architecture.md)
 - [C ABI and C++17 Wrapper](c-abi.md)
+- [Fonts and UTF-8 Text](fonts.md)
 - [Manifest and Session](manifest-and-session.md)
 - [Theming](theming.md)

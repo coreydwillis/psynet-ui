@@ -3,7 +3,7 @@
 An in-game multiplayer overlay shared by PsyNet games on Windows, macOS and Linux.
 
 > [!NOTE]
-> `psynet-ui` is under active development. Today it includes the headless C++17 core (`psynet_ui::core`: `ui_scale`, structured `MessageKind`/`StatusState`/`MenuRow` types, data-driven `SafeZones`, game-agnostic `host_interface` with `OverlayHostBridge`, `manifest`/`hosting_options`/`session_files` JSON contracts, `input`/`hints`/`screen_keyboard`/`InputGate`, layered JSON theming with WCAG 2.1 contrast validation, token-based `DrawList`, deterministic layout engine and `TriangleRecorder`), the stable C99/MSVC-C ABI (`psynet_ui::c_static`, `psynet_ui::c_shared`) and header-only C++17 wrapper (`psynet_ui::c_cpp`), optional OS/platform helpers (`psynet_ui::clipboard`, `pad_platform_helpers.h`), unit and golden tests, and headless sample renders. Bundled fonts and native OS graphics backends are planned next.
+> `psynet-ui` is under active development. Today it includes the headless C++17 core (`psynet_ui::core`: `ui_scale`, structured `MessageKind`/`StatusState`/`MenuRow` types, data-driven `SafeZones`, game-agnostic `host_interface` with `OverlayHostBridge`, `manifest`/`hosting_options`/`session_files` JSON contracts, `input`/`hints`/`screen_keyboard`/`InputGate`, layered JSON theming with WCAG 2.1 contrast validation, bundled Liberation Mono font atlas and strict UTF-8 text via `stb_truetype`, token-based `DrawList`, deterministic layout engine and `TriangleRecorder`), the stable C99/MSVC-C ABI (`psynet_ui::c_static`, `psynet_ui::c_shared`) and header-only C++17 wrapper (`psynet_ui::c_cpp`), optional OS/platform helpers (`psynet_ui::clipboard`, `pad_platform_helpers.h`), unit and golden tests, and headless sample renders. Native OS graphics backends are planned next.
 
 ## What Is psynet-ui?
 
@@ -18,7 +18,7 @@ It is being extracted from the overlay in [Brain Tumbler](https://github.com/cor
 
 ## Previews
 
-These previews are generated directly from the headless `DrawList` through `TriangleRecorder` and a software test rasterizer (with a temporary 5x7 ASCII preview font inside `tools/render_samples.cpp`). They will be replaced or joined by native OS backend captures once [#6](https://github.com/coreydwillis/psynet-ui/issues/6) and [#18](https://github.com/coreydwillis/psynet-ui/issues/18)-[#20](https://github.com/coreydwillis/psynet-ui/issues/20) land. All names shown are synthetic (*Skyline Sample*).
+These previews are generated directly from the headless `DrawList` through `TriangleRecorder` and `FontAtlas` using the bundled Liberation Mono 2.1.5 Regular and Bold fonts (SIL OFL 1.1), including UTF-8 player names (`Zoë`, `Jürgen`, `Łukasz`, `Дмитрий`). They will be joined by native OS backend captures once [#18](https://github.com/coreydwillis/psynet-ui/issues/18)-[#20](https://github.com/coreydwillis/psynet-ui/issues/20) land. All names shown are synthetic (*Skyline Sample*).
 
 | Join Browser (Default Theme) | Quick Menu (Default Theme) |
 | :---: | :---: |
@@ -59,6 +59,8 @@ For a 32-bit build, add one of these to the CMake configure command:
 - **Windows:** `-A Win32`
 - **Linux:** `-DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32`, with your distribution's 32-bit compiler packages installed
 
+To build without embedding the bundled font (~628 KiB), pass `-DPSYNET_UI_BUNDLE_FONT=OFF`. See [Fonts and UTF-8 Text](docs/fonts.md).
+
 ## Roadmap
 
 ### Phase 1: Foundation
@@ -68,7 +70,7 @@ For a 32-bit build, add one of these to the CMake configure command:
 - [x] [#3](https://github.com/coreydwillis/psynet-ui/issues/3) Host interface
 - [x] [#4](https://github.com/coreydwillis/psynet-ui/issues/4) Overlay manifest and hosting options
 - [x] [#5](https://github.com/coreydwillis/psynet-ui/issues/5) Theme files
-- [ ] [#6](https://github.com/coreydwillis/psynet-ui/issues/6) Fonts and UTF-8 text
+- [x] [#6](https://github.com/coreydwillis/psynet-ui/issues/6) Fonts and UTF-8 text
 - [x] [#7](https://github.com/coreydwillis/psynet-ui/issues/7) Input, hints and controller keyboard
 - [x] [#8](https://github.com/coreydwillis/psynet-ui/issues/8) Message kinds
 - [ ] [#9](https://github.com/coreydwillis/psynet-ui/issues/9) PsyNet client ownership
@@ -103,6 +105,7 @@ For a 32-bit build, add one of these to the CMake configure command:
 
 - [Architecture](docs/architecture.md)
 - [C ABI and C++17 Wrapper](docs/c-abi.md)
+- [Fonts and UTF-8 Text](docs/fonts.md)
 - [Input, Hints, and Controller Keyboard](docs/input.md)
 - [Manifest and Session](docs/manifest-and-session.md)
 - [Theming](docs/theming.md)

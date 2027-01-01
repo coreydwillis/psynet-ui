@@ -1,5 +1,6 @@
 #include "psynet_ui/layout.h"
 
+#include "psynet_ui/font.h"
 #include "psynet_ui/ui_scale.h"
 
 #include <algorithm>
@@ -17,17 +18,7 @@ constexpr float kEdgeMargin = 14.0f;
 constexpr float kDefaultGlyphAspect = 0.62f;
 
 std::size_t utf8_next(const std::string& text, std::size_t pos) {
-    if (pos >= text.size()) return text.size();
-    const unsigned char lead = static_cast<unsigned char>(text[pos]);
-    std::size_t len = 1;
-    if ((lead & 0xE0u) == 0xC0u) len = 2;
-    else if ((lead & 0xF0u) == 0xE0u) len = 3;
-    else if ((lead & 0xF8u) == 0xF0u) len = 4;
-    if (pos + len > text.size()) return pos + 1;
-    for (std::size_t i = 1; i < len; ++i) {
-        if ((static_cast<unsigned char>(text[pos + i]) & 0xC0u) != 0x80u) return pos + 1;
-    }
-    return pos + len;
+    return decode_utf8_next(text, pos).next;
 }
 
 float ease_out_cubic(float t) {
