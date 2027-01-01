@@ -176,6 +176,24 @@ void test_embedded_english_and_schema_loading() {
     const StringEntry* entry = cat.find_entry(str_id::kMenuTitleDefault);
     CHECK(entry != nullptr && entry->keywords.size() == 2u && !entry->comment.empty());
 
+    // Non-canonical valid BCP 47 tags canonicalize on load so set_locale() finds them.
+    const StringLoadResult non_canon = cat.load_locale_json(R"({
+        "schemaVersion": 1,
+        "locale": "de-at",
+        "strings": { "status.online": "Servus" }
+    })");
+    CHECK(non_canon.ok && non_canon.locale == "de-AT");
+    cat.set_locale("de-at");
+    CHECK(cat.get(str_id::kStatusOnline) == "Servus");
+    const StringLoadResult ploc_case = cat.load_locale_json(R"({
+        "schemaVersion": 1,
+        "locale": "qps-PLOC",
+        "strings": { "status.online": "[Öñłîñé]" }
+    })");
+    CHECK(ploc_case.ok && ploc_case.locale == "qps-ploc");
+    cat.set_locale("qps-PLOC");
+    CHECK(cat.get(str_id::kStatusOnline) == "[Öñłîñé]");
+
     // Invalid catalogs are rejected without corrupting state.
     CHECK(!cat.load_locale_json("{bad").ok);
     CHECK(!cat.load_locale_json(R"({"schemaVersion": 2, "locale": "de", "strings": {}})").ok);
@@ -184,17 +202,21 @@ void test_embedded_english_and_schema_loading() {
     CHECK(!cat.load_locale_json(R"({"schemaVersion": 1, "locale": "de", "strings": {"a.b": ""}})").ok);
     CHECK(!cat.load_locale_json(R"({"schemaVersion": 1, "locale": "de", "strings": {"a.b": "x"}, "extra": 1})").ok);
     CHECK(!cat.load_locale_json(R"({"schemaVersion": 1, "locale": "de", "strings": {"a.b": {"text": "x", "bad": 1}}})").ok);
+    cat.set_locale("de");
     CHECK(cat.get(str_id::kMenuTitleDefault) == "Schnellmenue");
 }
 
 void test_fallback_overrides_and_placeholders() {
     StringCatalog cat;
     CHECK(cat.set_string("de", "menu.title.default", "Schnellmenue"));
-    CHECK(cat.set_string("de-AT", "status.online", "Verbunden"));
+    CHECK(cat.set_string("de-at", "status.online", "Verbunden"));
     CHECK(cat.set_string("de", "custom.joined", "Beigetreten: {player}"));
     CHECK(cat.set_string("en", "custom.joined", "{player} joined {other}"));
     CHECK(!cat.set_string("de", "InvalidKey", "x"));
     CHECK(!cat.set_string("de", "a.b", ""));
+    CHECK(!cat.set_string("BAD", "status.online", "Corrupted"));
+    CHECK(!cat.set_string("", "status.online", "Corrupted"));
+    CHECK(cat.get(str_id::kStatusOnline) == "Online");
 
     const auto chain = locale_fallback_chain("de_AT.UTF-8");
     CHECK(chain.size() == 3u && chain[0] == "de-AT" && chain[1] == "de" && chain[2] == "en");
@@ -309,6 +331,12 @@ void test_case_transform_and_server_errors() {
     const OverlayFrameState err_frame = bridge.build_frame(snap, 1280, 720);
     CHECK(err_frame.quick_menu.subtitle.find("Zu viele Anfragen.") != std::string::npos);
     CHECK(err_frame.quick_menu.subtitle.find("Do not display") == std::string::npos);
+
+    // Denied action without message or error_code uses action.denied.default, not internal action_id.
+    snap.action_updates = {ActionStatus{2u, "secret.internal_id", ActionResultState::Denied, {}, {}}};
+    const OverlayFrameState denied_frame = bridge.build_frame(snap, 1280, 720);
+    CHECK(denied_frame.quick_menu.subtitle.find(cat.get(str_id::kActionDeniedDefault)) != std::string::npos);
+    CHECK(denied_frame.quick_menu.subtitle.find("secret.internal_id") == std::string::npos);
 }
 
 void test_live_switch_and_uppercase_theme() {

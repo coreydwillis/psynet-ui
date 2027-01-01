@@ -68,6 +68,8 @@ std::string format_status_banner(const ActionStatus& st, const StringCatalog& tr
         detail = tr.server_error_text(st.error_code);
     } else if (!st.message.empty()) {
         detail = st.message;
+    } else if (st.state == ActionResultState::Denied) {
+        detail = tr.get(str_id::kActionDeniedDefault);
     } else {
         detail = st.action_id;
     }
@@ -78,7 +80,6 @@ std::string format_status_banner(const ActionStatus& st, const StringCatalog& tr
         return tr.format(str_id::kActionStatusFailed, {{"detail", detail}});
     }
     if (st.state == ActionResultState::Denied) {
-        if (detail.empty()) detail = tr.get(str_id::kActionDeniedDefault);
         return tr.format(str_id::kActionStatusDenied, {{"detail", detail}});
     }
     return {};

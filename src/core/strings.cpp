@@ -672,13 +672,14 @@ StringLoadResult StringCatalog::load_locale_json(const std::string& json, bool i
         parsed[kv.first] = std::move(item);
     }
 
-    auto& dest = is_game_override ? override_locales_[loc_val->text] : base_locales_[loc_val->text];
+    const std::string norm_locale = normalize_bcp47_locale(loc_val->text);
+    auto& dest = is_game_override ? override_locales_[norm_locale] : base_locales_[norm_locale];
     for (auto& kv : parsed) {
         dest[kv.first] = std::move(kv.second);
         ++res.loaded_count;
     }
     res.ok = true;
-    res.locale = loc_val->text;
+    res.locale = norm_locale;
     return res;
 }
 
@@ -694,9 +695,8 @@ StringLoadResult StringCatalog::load_locale_file(const std::string& path, bool i
 }
 
 bool StringCatalog::set_string(std::string_view locale, std::string_view id, std::string text) {
-    if (text.empty() || !is_valid_string_key(id)) return false;
+    if (text.empty() || !is_valid_string_key(id) || !is_valid_bcp47_locale(locale)) return false;
     const std::string norm = normalize_bcp47_locale(locale);
-    if (!is_valid_bcp47_locale(norm)) return false;
     override_locales_[norm][std::string(id)] = StringEntry{std::move(text), {}, {}};
     return true;
 }
