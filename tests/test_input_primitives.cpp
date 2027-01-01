@@ -1,5 +1,6 @@
 #include "check.h"
 
+#include "psynet_ui/clipboard.h"
 #include "psynet_ui/overlay_mouse.h"
 #include "psynet_ui/pad_input.h"
 #include "psynet_ui/screen_keyboard.h"
@@ -171,11 +172,35 @@ void test_overlay_mouse() {
     CHECK(!timeout_mouse.capturing());
 }
 
+void test_clipboard() {
+    set_clipboard_callbacks(ClipboardCallbacks{});
+    CHECK(!copy_to_clipboard("hello"));
+    CHECK(read_clipboard().empty());
+
+    std::string stored;
+    ClipboardCallbacks cb;
+    cb.user_data = &stored;
+    cb.copy = +[](const std::string& text, void* user_data) {
+        *static_cast<std::string*>(user_data) = text;
+        return true;
+    };
+    cb.read = +[](void* user_data) { return *static_cast<std::string*>(user_data); };
+    set_clipboard_callbacks(cb);
+    CHECK(clipboard_callbacks().copy == cb.copy && clipboard_callbacks().read == cb.read);
+    CHECK(copy_to_clipboard("SKY-482"));
+    CHECK(read_clipboard() == "SKY-482");
+
+    set_clipboard_callbacks(ClipboardCallbacks{});
+    CHECK(!copy_to_clipboard("cleared"));
+    CHECK(read_clipboard().empty());
+}
+
 } // namespace
 
 int main() {
     test_pad_and_filters();
     test_screen_keyboard();
     test_overlay_mouse();
+    test_clipboard();
     return failures == 0 ? 0 : 1;
 }

@@ -47,6 +47,7 @@ add_library(psynet_ui_core STATIC
     include/psynet_ui/triangle_recorder.h
     include/psynet_ui/ui_scale.h
     include/psynet_ui/version.h
+    src/core/clipboard.cpp
     src/core/draw_list.cpp
     src/core/json_mini.h
     src/core/layout.cpp

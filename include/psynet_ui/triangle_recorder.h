@@ -40,7 +40,10 @@ public:
     int width() const { return width_; }
     int height() const { return height_; }
 
-    // Looks up a legacy OpenGL immediate-mode function pointer by name.
+    // Legacy compatibility shim mirroring glXGetProcAddress/wglGetProcAddress.
+    // Callers must cast the returned ProcAddress back to the exact original function-pointer signature
+    // before invoking it (valid in C++17 [expr.reinterpret.cast]/6). New callers should use the typed
+    // record(const DrawList&, const Theme&, int, int) method instead.
     // Returns nullptr for names the recorder does not emulate.
     static ProcAddress find(const char* name);
 
