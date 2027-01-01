@@ -6,6 +6,7 @@
 // color suggestions, 15-second revert for unreadable edits, startup hold reset,
 // minimal host-service persistence, and font-free theme import/export.
 
+#include "psynet_ui/accessibility.h"
 #include "psynet_ui/font.h"
 #include "psynet_ui/hints.h"
 #include "psynet_ui/host_interface.h"
@@ -91,6 +92,14 @@ public:
     void set_strings(const StringCatalog* strings);
     const StringCatalog* strings() const noexcept { return strings_; }
 
+    void set_announcer(AccessibilityAnnouncer* announcer) noexcept { announcer_ = announcer; }
+    AccessibilityAnnouncer* announcer() const noexcept { return announcer_; }
+
+    const AccessibilitySettings& accessibility() const noexcept { return accessibility_; }
+    void set_accessibility(const AccessibilitySettings& settings);
+    void set_system_reduced_motion(bool reduced) noexcept { accessibility_.system_reduced_motion = reduced; }
+    InputBindings effective_bindings() const;
+
     void set_gamepad_style(GamepadStyle style) { device_tracker_.set_gamepad_style(style); }
     GamepadStyle gamepad_style() const { return device_tracker_.gamepad_style(); }
     InputDevice device() const { return device_tracker_.device(); }
@@ -171,9 +180,12 @@ private:
     std::string format_contrast_text(Color candidate, Color paired, bool editing_fg, bool& out_warning) const;
     std::string format_overall_contrast_text(bool& out_warning) const;
     std::string format_hint(const char* key, const InputBindings& bindings) const;
+    void emit_announcements(const InputBindings& bindings);
 
     const StringCatalog* strings_ = nullptr;
+    AccessibilityAnnouncer* announcer_ = nullptr;
     ThemeSettingsConfig config_;
+    AccessibilitySettings accessibility_;
     std::vector<ThemePreset> presets_;
     std::vector<FontOption> font_options_;
 
@@ -192,6 +204,8 @@ private:
     std::string selected_row_id_;
     std::string editor_row_id_;
     std::string notice_text_;
+    std::string last_announced_focus_;
+    std::string last_announced_notice_;
 
     ColorToken editing_token_ = ColorToken::AccentLime;
     Color editor_color_{};

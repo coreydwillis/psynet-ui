@@ -42,6 +42,14 @@ int main() {
     CHECK(hc_file.ok && hc_file.issues.empty());
     CHECK(hc_file.theme == high_contrast_theme());
     CHECK(validate_theme_contrast(hc_file.theme).empty());
+    CHECK(validate_high_contrast_theme(hc_file.theme).empty());
+    CHECK(is_reduced_motion_theme(hc_file.theme));
+    CHECK(!is_reduced_motion_theme(def_file.theme));
+
+    const ThemeLoadResult cb_file = resolve_theme_files(root + "/themes/colorblind-safe.theme.json", "");
+    CHECK(cb_file.ok && cb_file.issues.empty());
+    CHECK(cb_file.theme == colorblind_safe_theme());
+    CHECK(validate_theme_contrast(cb_file.theme).empty());
 
     // Partial game theme and player override precedence: default -> game -> player
     const std::string sky_json = read_text(root + "/examples/themes/skyline-sample.theme.json");
@@ -155,6 +163,30 @@ int main() {
     const ThemeLoadResult bad_upper =
         apply_theme_json(base, R"({"schemaVersion": 1, "typography": {"uppercase_labels": "yes"}})", "player");
     CHECK(bad_upper.ok && !bad_upper.issues.empty() && !bad_upper.theme.typography.uppercase_labels);
+
+    // typography.bold_text parses, rejects non-booleans, and round-trips through player overrides
+    Theme bold_theme = base;
+    bold_theme.typography.bold_text = true;
+    const std::string bold_json = serialize_player_overrides(base, bold_theme);
+    CHECK(bold_json.find("\"bold_text\": true") != std::string::npos);
+    const ThemeLoadResult bold_rt = resolve_theme("", bold_json);
+    CHECK(bold_rt.ok && bold_rt.issues.empty() && bold_rt.theme.typography.bold_text);
+
+    const ThemeLoadResult bad_bold =
+        apply_theme_json(base, R"({"schemaVersion": 1, "typography": {"bold_text": "yes"}})", "player");
+    CHECK(bad_bold.ok && !bad_bold.issues.empty() && !bad_bold.theme.typography.bold_text);
+
+    // motion.pulse_period_ms rejects values in (0, 334) to enforce <= 3 Hz flashing; accepts 0 and >= 334
+    const ThemeLoadResult fast_pulse =
+        apply_theme_json(base, R"({"schemaVersion": 1, "motion": {"pulse_period_ms": 200}})", "player");
+    CHECK(fast_pulse.ok && !fast_pulse.issues.empty() &&
+          fast_pulse.theme.motion.pulse_period_ms == base.motion.pulse_period_ms);
+    const ThemeLoadResult zero_pulse =
+        apply_theme_json(base, R"({"schemaVersion": 1, "motion": {"pulse_period_ms": 0}})", "player");
+    CHECK(zero_pulse.ok && zero_pulse.issues.empty() && zero_pulse.theme.motion.pulse_period_ms == 0.0f);
+    const ThemeLoadResult min_pulse =
+        apply_theme_json(base, R"({"schemaVersion": 1, "motion": {"pulse_period_ms": 334}})", "player");
+    CHECK(min_pulse.ok && min_pulse.issues.empty() && min_pulse.theme.motion.pulse_period_ms == 334.0f);
 
     return failures == 0 ? 0 : 1;
 }

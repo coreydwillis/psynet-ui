@@ -16,6 +16,8 @@ namespace psynet_ui {
 inline constexpr int kThemeSchemaVersion = 1;
 inline constexpr std::size_t kMaxThemeFileBytes = 256u * 1024u;
 inline constexpr int kMaxThemeJsonDepth = 16;
+// Minimum pulse period keeping flashing strictly at or below 3 flashes per second (1000 / 334 = 2.994 Hz).
+inline constexpr float kMinSafePulsePeriodMs = 334.0f;
 
 struct Color {
     std::uint8_t r = 0;
@@ -85,11 +87,12 @@ struct ThemeTypography {
     int weight_bold = 700;
     float scale = 1.0f;
     bool uppercase_labels = false;
+    bool bold_text = false;
 
     bool operator==(const ThemeTypography& o) const {
         return fonts == o.fonts && base_size == o.base_size && line_height == o.line_height &&
                weight_regular == o.weight_regular && weight_bold == o.weight_bold && scale == o.scale &&
-               uppercase_labels == o.uppercase_labels;
+               uppercase_labels == o.uppercase_labels && bold_text == o.bold_text;
     }
     bool operator!=(const ThemeTypography& o) const { return !(*this == o); }
 };
@@ -140,9 +143,10 @@ struct Theme {
     bool operator!=(const Theme& o) const { return !(*this == o); }
 };
 
-// Built-in default and high-contrast themes (defined in src/core/theme_defaults.cpp).
+// Built-in default, high-contrast, and colorblind-safe themes (defined in src/core/theme_defaults.cpp).
 Theme default_theme();
 Theme high_contrast_theme();
+Theme colorblind_safe_theme();
 
 struct ThemeIssue {
     std::string layer;
@@ -186,6 +190,18 @@ struct ContrastViolation {
 };
 
 std::vector<ContrastViolation> validate_theme_contrast(const Theme& theme);
+
+// Returns true when all motion durations (modal, toast enter/exit, pulse) are 0 ms or less.
+bool is_reduced_motion_theme(const Theme& theme) noexcept;
+
+struct HighContrastIssue {
+    std::string key;
+    std::string message;
+};
+
+// Validates solid opaque surfaces, 7:1 text/accent and 4.5:1 border/focus contrast,
+// border_width >= 2.0, and reduced motion.
+std::vector<HighContrastIssue> validate_high_contrast_theme(const Theme& theme);
 
 struct ColorSuggestion {
     bool ok = false;

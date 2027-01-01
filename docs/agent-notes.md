@@ -27,7 +27,8 @@ Issues and pull requests have the current state. Where this page disagrees with 
 | Quick menu, player list/actions, 4-tab rules viewer, and non-interactive rules pop-up (`#12`) | [#38](https://github.com/coreydwillis/psynet-ui/pull/38), by Antigravity | Merged (`dc6bf8f`) |
 | Single-player overlay preset, `CustomHudPanel`, and reusable `RadialWheelController` (`#39`) | [#40](https://github.com/coreydwillis/psynet-ui/pull/40), by Antigravity | Merged (`be79706`) |
 | Chat console, slash command registry, `HudController`, safe-zone/overlap fixes, and 50%/200% goldens (`#13`) | [#41](https://github.com/coreydwillis/psynet-ui/pull/41), by Antigravity | Merged (`92325ef`) |
-| Theme settings controller, live preview, contrast suggestions, 15s revert, startup reset, and font-free import/export (`#14`) | Branch `feat/theme-settings-ui`, by Antigravity | In progress |
+| Theme settings controller, live preview, contrast suggestions, 15s revert, startup reset, and font-free import/export (`#14`) | [#42](https://github.com/coreydwillis/psynet-ui/pull/42), by Antigravity | Merged (`4d879f7`) |
+| Accessibility presets, CVD simulation, reduced motion, 3 Hz flash cap, message duration, hold-to-confirm, announcer, and one-handed presets (`#17`) | Branch `feat/accessibility`, by Antigravity | In progress |
 | A smaller draw list, for the status line and messages | Branch [`core/draw-list`](https://github.com/coreydwillis/psynet-ui/tree/core/draw-list) | No pull request. Its tests pass in CI on Windows, Linux and macOS. For reuse only, don't merge it |
 
 ## Findings Carried Forward from #29
@@ -56,9 +57,10 @@ To change the golden files on that branch, run `test_status_messages --update` a
 - **The C ABI stays at major version 0 until both Brain Tumbler and DCotE use it.** `tools/check_c_abi.py` hashes normalized declarations from `include/psynet_ui/c_api.h` against `schemas/c-abi-lock.json` and PR CI requires a version bump when declarations change.
 - **Text metrics use `int64_t` 1/64th-pixel units.** `FontAtlas` embeds Liberation Mono 2.1.5 Regular/Bold (SIL OFL 1.1) via `tools/embed_fonts.py` unless built with `-DPSYNET_UI_BUNDLE_FONT=OFF`.
 - **Translations reuse Psylaunch's `schemas/strings.schema.json` verbatim.** `strings/en.strings.json` is embedded at build time by `tools/embed_strings.py` in natural case; themes opt into uppercase labels with `typography.uppercase_labels`. Plurals use suffix keys (`.zero`, `.one`, `.few`, `.many`, `.other`) so the schema stays identical. `tools/check_strings.py` enforces schema, casing, placeholder, `str_id` parity, and zero hardcoded UI copy in core files.
-- **Quick Menu selection tracks stable string IDs, and confirmations cannot be held through.** `QuickMenuController` keeps host rows separated from shared tabs, hides empty tabs, ignores `ActionStatus::message` on invite-copy actions so passwords never appear, and requires releasing `Pick`/`Confirm` for at least one frame after arming before a second press can dispatch. `RulesPopupController` never captures input and hides immediately when any menu opens.
+- **Quick Menu selection tracks stable string IDs, and confirmations cannot be held through.** `QuickMenuController` keeps host rows separated from shared tabs, hides empty tabs, ignores `ActionStatus::message` on invite-copy actions so passwords never appear, and requires releasing `Pick`/`Confirm` for at least one frame after arming before a second press can dispatch (or holding for `confirm_hold_sec` in `ConfirmMode::Hold`). `RulesPopupController` never captures input and hides immediately when any menu opens.
 - **Core UI elements work for single-player as well as multiplayer.** `RadialWheelController` works standalone (no `IOverlayHost`) or with `SelectWheelItem` dispatch; `QuickMenuOptions::single_player()` hides multiplayer rows and the offline status pill; `CustomHudPanel` lets games draw passive corner mini-cards with safe-zone avoidance.
 - **Chat enforces byte limits, anti-spoofing, and password secrecy in core.** `ChatController` counts UTF-8 bytes (`96` by default), forces player messages to `Chat`/`Whisper`, drops muted players and filtered lines, keeps `/help` built in while unknown commands stay local without echoing args, and masks/wipes `/password`, `/pass`, and registered secret command arguments so they never reach history, draw lists, or failure messages.
+- **High-contrast themes are opaque AAA and pulse animations cap at 3 Hz.** `validate_high_contrast_theme()` enforces `alpha == 255` on surfaces, 7:1 text/accent and 4.5:1 border/focus contrast, `border_width >= 2.0`, and zero motion. Both JSON loading and `layout.cpp` enforce `pulse_period_ms == 0 || >= 334.0f` (`kMinSafePulsePeriodMs`).
 
 ## Things to Know
 
@@ -81,6 +83,7 @@ To change the golden files on that branch, run `test_status_messages --update` a
 ## Related Articles
 
 - [Project Guidance](../AGENTS.md)
+- [Accessibility](accessibility.md)
 - [Architecture](architecture.md)
 - [C ABI and C++17 Wrapper](c-abi.md)
 - [Chat, Slash Commands, and HUD](chat-and-hud.md)

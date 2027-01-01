@@ -399,4 +399,17 @@ struct ThemePreviewOverlayState {
     bool operator!=(const ThemePreviewOverlayState& o) const { return !(*this == o); }
 };
 
+struct FrameAccessibilityOptions {
+    bool reduced_motion = false;
+    bool bold_text = false;
+    float text_scale = 1.0f;
+    bool high_visibility_focus = false;
+
+    bool operator==(const FrameAccessibilityOptions& o) const {
+        return reduced_motion == o.reduced_motion && bold_text == o.bold_text && text_scale == o.text_scale &&
+               high_visibility_focus == o.high_visibility_focus;
+    }
+    bool operator!=(const FrameAccessibilityOptions& o) const { return !(*this == o); }
+};
+
 } // namespace psynet_ui

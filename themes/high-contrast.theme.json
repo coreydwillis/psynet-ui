@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "name": "High Contrast",
-  "description": "High-contrast theme preset with opaque dark surfaces, crisp borders, yellow focus indicators and reduced motion.",
+  "description": "High-contrast theme preset with solid opaque panels, 7:1 text contrast, crisp borders, yellow focus indicators and reduced motion.",
   "colors": {
-    "surface.panel": "#000000FA",
-    "surface.card": "#000000FA",
-    "surface.header": "#0D1117FC",
+    "surface.panel": "#000000FF",
+    "surface.card": "#000000FF",
+    "surface.header": "#0D1117FF",
     "surface.input": "#000000FF",
     "surface.scrim": "#000000A8",
     "surface.row_alt": "#FFFFFF14",

@@ -195,7 +195,7 @@ void test_presets_and_game_update() {
     const HostServices hs = fake.make();
     ThemeSettingsController ctrl;
     ctrl.configure(make_config());
-    CHECK(ctrl.presets().size() == 4u);
+    CHECK(ctrl.presets().size() == 5u);
     CHECK(ctrl.active_preset_id() == "game");
 
     open_settings(ctrl, hs);

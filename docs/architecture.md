@@ -43,12 +43,13 @@ Backend             OpenGL 2.1, Direct3D 9, Metal/Vulkan host, or TriangleRecord
 | `psynet_ui::core` (`input.h`, `hints.h`, `pad_input.h`, `screen_keyboard.h`, `overlay_mouse.h`) | Action/text split, `InputBindings`, `InputProcessor`, `InputGate`, `{action}` hints, vector glyphs, multi-page controller keyboard and core input filters | Built today |
 | Optional platform helpers (`pad_platform_helpers.h`) | XInput (Windows) and SDL 1.2 (Linux) controller filter helpers kept outside core API | Built today |
 | `psynet_ui::core` (`theme.h`, `theme_defaults.cpp`, `theme.cpp`) | Layered JSON theme resolution, override serialization, WCAG 2.1 contrast validator, nearest-passing-color suggestion, font-free import/export | Built today |
-| `psynet_ui::core` (`theme_settings.h`, `theme_settings.cpp`) | In-game theme settings controller, live `ThemePreviewOverlayState`, RGBA sliders, hex input, font picker, UI scale, 15s revert, startup reset hold | Built today |
+| `psynet_ui::core` (`theme_settings.h`, `theme_settings.cpp`) | In-game theme settings controller, live `ThemePreviewOverlayState`, RGBA sliders, hex input, font picker, UI scale, accessibility tab, 15s revert, startup reset hold | Built today |
+| `psynet_ui::core` (`accessibility.h`, `accessibility.cpp`) | Reduced-motion detection, Machado 2009 CVD simulator, OKLab distance, Rec. 709 grayscale luma, bounded plain-text `AccessibilityAnnouncer`, one-handed presets and dynamic help lines | Built today |
 | `psynet_ui::core` (`draw_list.h`, `layout.h`, `triangle_recorder.h`) | Token-based `DrawList`, deterministic layout engine, canonical text formatter, clipped triangle tessellation | Built today |
 | `psynet_ui::core` (`font.h`, `font.cpp`, `bundled_font_stub.cpp`) | Strict RFC 3629 UTF-8 helpers, bundled Liberation Mono 2.1.5 (SIL OFL 1.1) via `stb_truetype`, 1/64px-quantized metrics, 4-tier fallback, LRU atlas, `wrap_text_utf8()` | Built today |
 | `psynet_ui::core` (`untrusted.h`, `untrusted.cpp`) | Untrusted text sanitizer, list/numeric caps, link origin guard, invite parser, `SecretTextField` wiping, privacy masking, bug-report redaction | Built today |
-| `psynet_ui::core` (`quick_menu.h`, `rules_viewer.h`, `radial_wheel.h`) | Quick Menu (multiplayer and `QuickMenuOptions::single_player()`), Player List/Actions, 4-tab rules viewer and pop-up, reusable single-player/multiplayer radial selection wheel, passive `CustomHudPanel` corner mini-cards | Built today |
-| `psynet_ui::core` (`chat_console.h`, `hud_controller.h`) | UTF-8 byte-bounded chat console, word filter, game-registered slash commands (`/help`, autocomplete, password masking), `HudVisibility` switches, compact/photo mode, burst-safe toast queue, and roster toggle | Built today |
+| `psynet_ui::core` (`quick_menu.h`, `rules_viewer.h`, `radial_wheel.h`) | Quick Menu (multiplayer and `QuickMenuOptions::single_player()`), Player List/Actions, Recent Messages view, hold-to-confirm option, 4-tab rules viewer and pop-up, reusable single-player/multiplayer radial selection wheel, passive `CustomHudPanel` corner mini-cards | Built today |
+| `psynet_ui::core` (`chat_console.h`, `hud_controller.h`) | UTF-8 byte-bounded chat console, word filter, game-registered slash commands (`/help`, autocomplete, password masking), `HudVisibility` switches, compact/photo mode, burst-safe toast queue, recent messages history, and roster toggle | Built today |
 | `psynet_ui::clipboard` (`clipboard.h`, `src/clipboard/clipboard.cpp`) | Optional OS clipboard helper (Windows API, or system tools on Linux/macOS) | Built today |
 | `psynet_ui_render_samples` (`tools/render_samples.cpp`) | Headless software preview renderer (`DrawList` -> `TriangleRecorder` -> PPM/PNG) | Built today |
 | `psynet_ui::c_static`, `psynet_ui::c_shared`, `psynet_ui::c_cpp` (`c_api.h`, `c_api_cpp.h`) | Stable C99/MSVC-C ABI (static and shared with hidden non-API symbols) and header-only C++17 wrapper | Built today |
@@ -78,7 +79,7 @@ The tables below classify every `BrainMenu::Panel` value (20) and every `MenuAct
 | `Typing` | Core panel | Text input / chat prompt with controller keyboard ([#7](https://github.com/coreydwillis/psynet-ui/issues/7)) |
 | `Profile` | Core panel | Player profile and identity ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) |
 | `Characters` | Core panel | `OverlayPanelKind::Characters` (`CatalogSnapshot::characters`) |
-| `Options` | Core panel | Overlay scale, theme and accessibility settings ([#14](https://github.com/coreydwillis/psynet-ui/issues/14)) |
+| `Options` | Core panel | Overlay scale, theme and accessibility settings ([#14](https://github.com/coreydwillis/psynet-ui/issues/14), [#17](https://github.com/coreydwillis/psynet-ui/issues/17)) |
 | `Servers` | Core panel | Directory and relay picker ([#11](https://github.com/coreydwillis/psynet-ui/issues/11)) |
 | `Help` | Core panel | Help index / rules notice ([#12](https://github.com/coreydwillis/psynet-ui/issues/12)) |
 | `HelpPage` | Core panel | Help detail notice ([#12](https://github.com/coreydwillis/psynet-ui/issues/12)) |
@@ -238,6 +239,7 @@ Psylaunch and `psynet-ui` share `hosting-options.json` for modes, worlds and rul
 
 ## Related Articles
 
+- [Accessibility](accessibility.md)
 - [C ABI and C++17 Wrapper](c-abi.md)
 - [Fonts and UTF-8 Text](fonts.md)
 - [Input, Hints, and Controller Keyboard](input.md)

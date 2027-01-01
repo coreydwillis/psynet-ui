@@ -32,6 +32,7 @@ WORD_LETTERS = re.compile(r"[A-Za-z]{2,}")
 HEX_ESCAPE = re.compile(r"\\x[0-9A-Fa-f]{2}")
 
 UI_SOURCE_FILES = (
+    "src/core/accessibility.cpp",
     "src/core/chat_console.cpp",
     "src/core/hud_controller.cpp",
     "src/core/layout.cpp",
@@ -41,6 +42,7 @@ UI_SOURCE_FILES = (
     "src/core/rules_viewer.cpp",
     "src/core/screen_keyboard.cpp",
     "src/core/theme_settings.cpp",
+    "include/psynet_ui/accessibility.h",
     "include/psynet_ui/chat_console.h",
     "include/psynet_ui/hud_controller.h",
     "include/psynet_ui/mode_hud_types.h",
@@ -68,6 +70,12 @@ ALLOWED_LITERALS = {
     "selection_wheel", "wheel.select", "chat.send", "chat.command",
     "room", "invite", "host", "how_to_play", "changed", "this_mode", "everyone",
     "mute", "unmute", "kick", "ban", "pick", "true", "false", "tab:", "player:",
+    "yes", "on", "no", "off", "hold", "accessibility", "colorblind_safe",
+    "bold_text", "recent_empty", "recent_", "PSYNET_UI_REDUCED_MOTION", "GTK_ENABLE_ANIMATIONS",
+    "a11y.reduced_motion", "a11y.bold_text", "a11y.message_duration", "a11y.confirm_mode", "a11y.one_handed",
+    "psynet.ui.a11y.reduced_motion", "psynet.ui.a11y.bold_text", "psynet.ui.a11y.message_duration",
+    "psynet.ui.a11y.confirm_mode", "psynet.ui.a11y.one_handed",
+    "psynet.open_recent_messages", "psynet.room.recent_messages",
     "game", "default", "high_contrast", "preset:", "theme", "colors", "font_size", "manage",
     "color.surface_panel", "color.surface_card", "color.text_primary", "color.text_secondary",
     "color.accent_lime", "color.accent_red", "color.accent_cyan", "color.accent_gold", "color.border_focus",
@@ -95,7 +103,7 @@ ALLOWED_LITERALS = {
     "service", "item", "min", "value", "start", "end", "total", "hint", "meters",
     "mode", "normal", "help", "count", "player", "name", "tag",
     "used", "match", "more", "index", "cmd", "usage", "commands",
-    "font", "ratio", "seconds",
+    "font", "ratio", "seconds", "kind", "sender", "text", "percent",
 }
 
 

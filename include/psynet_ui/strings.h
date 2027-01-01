@@ -343,6 +343,48 @@ inline constexpr const char* kTsetNoticeAdjusted = "tset.notice.adjusted";
 inline constexpr const char* kTsetNoticeUnreadable = "tset.notice.unreadable";
 inline constexpr const char* kTsetNoticeKept = "tset.notice.kept";
 inline constexpr const char* kTsetNoticeReverted = "tset.notice.reverted";
+inline constexpr const char* kTsetTabAccessibility = "tset.tab.accessibility";
+inline constexpr const char* kTsetGroupAccessibility = "tset.group.accessibility";
+inline constexpr const char* kTsetPresetColorblind = "tset.preset.colorblind_safe";
+
+inline constexpr const char* kMenuDisabledBadge = "menu.disabled_badge";
+inline constexpr const char* kQmenuConfirmHold = "qmenu.confirm.hold";
+inline constexpr const char* kQmenuFooterHold = "qmenu.footer.hold";
+
+inline constexpr const char* kA11ySep = "a11y.sep";
+inline constexpr const char* kA11yStateConfirming = "a11y.state.confirming";
+inline constexpr const char* kA11yStateRisky = "a11y.state.risky";
+inline constexpr const char* kA11yStateUnavailable = "a11y.state.unavailable";
+inline constexpr const char* kA11yPosition = "a11y.position";
+inline constexpr const char* kA11yKindInfo = "a11y.kind.info";
+inline constexpr const char* kA11yKindSuccess = "a11y.kind.success";
+inline constexpr const char* kA11yKindAlert = "a11y.kind.alert";
+inline constexpr const char* kA11yKindCelebrate = "a11y.kind.celebrate";
+inline constexpr const char* kA11yKindChat = "a11y.kind.chat";
+inline constexpr const char* kA11yKindWhisper = "a11y.kind.whisper";
+inline constexpr const char* kA11yKindJoinLeave = "a11y.kind.join_leave";
+inline constexpr const char* kA11yKindEvent = "a11y.kind.event";
+inline constexpr const char* kA11yToastPlain = "a11y.toast.plain";
+inline constexpr const char* kA11yToastSender = "a11y.toast.sender";
+inline constexpr const char* kA11yRecentTitle = "a11y.recent.title";
+inline constexpr const char* kA11yRecentSubtitle = "a11y.recent.subtitle";
+inline constexpr const char* kA11yRecentEmpty = "a11y.recent.empty";
+inline constexpr const char* kA11yRowReducedMotion = "a11y.row.reduced_motion";
+inline constexpr const char* kA11yRowBoldText = "a11y.row.bold_text";
+inline constexpr const char* kA11yRowMessageDuration = "a11y.row.message_duration";
+inline constexpr const char* kA11yRowConfirmMode = "a11y.row.confirm_mode";
+inline constexpr const char* kA11yRowOneHanded = "a11y.row.one_handed";
+inline constexpr const char* kA11yMotionSystem = "a11y.motion.system";
+inline constexpr const char* kA11yDurationSeconds = "a11y.duration.seconds";
+inline constexpr const char* kA11yConfirmPressTwice = "a11y.confirm.press_twice";
+inline constexpr const char* kA11yConfirmHold = "a11y.confirm.hold";
+inline constexpr const char* kA11yHandStandard = "a11y.hand.standard";
+inline constexpr const char* kA11yHandLeft = "a11y.hand.left";
+inline constexpr const char* kA11yHandRight = "a11y.hand.right";
+inline constexpr const char* kA11yHelpMove = "a11y.help.move";
+inline constexpr const char* kA11yHelpPickBack = "a11y.help.pick_back";
+inline constexpr const char* kA11yHelpTabsReset = "a11y.help.tabs_reset";
+inline constexpr const char* kA11yHelpPanels = "a11y.help.panels";
 
 } // namespace str_id
 

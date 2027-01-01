@@ -55,6 +55,7 @@ struct OverlayFrameState {
     RadialWheelOverlayState radial_wheel;
     std::vector<CustomHudPanel> custom_panels;
     ThemePreviewOverlayState theme_preview;
+    FrameAccessibilityOptions accessibility;
     SafeZones safe_zones;
     bool hide_room_codes = false;
     bool game_menu_open = false;
