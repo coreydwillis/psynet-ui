@@ -40,43 +40,10 @@ struct HudToast {
 };
 
 // Short non-color marker drawn beside every message so meaning never depends on color alone.
-inline const char* message_kind_tag(MessageKind kind) {
-    switch (kind) {
-    case MessageKind::Success: return "[+]";
-    case MessageKind::Alert: return "[!]";
-    case MessageKind::Celebrate: return "[*]";
-    case MessageKind::Chat: return "[CHAT]";
-    case MessageKind::Whisper: return "[W]";
-    case MessageKind::JoinLeave: return "[<>]";
-    case MessageKind::Event: return "[EV]";
-    case MessageKind::Info:
-    default: return "[i]";
-    }
-}
-
-inline std::string format_hud_message(const HudToast& toast) {
-    std::string out = message_kind_tag(toast.kind);
-    if (!toast.sender.empty()) {
-        out += " ";
-        out += toast.sender;
-        out += ":";
-    }
-    if (!toast.text.empty()) {
-        out += " ";
-        out += toast.text;
-    }
-    return out;
-}
-
-inline const char* status_state_label(StatusState state) {
-    switch (state) {
-    case StatusState::Connecting: return "CONNECTING";
-    case StatusState::Connected: return "ONLINE";
-    case StatusState::Problem: return "ISSUE";
-    case StatusState::Off:
-    default: return "OFF";
-    }
-}
+// Backed by the embedded English StringCatalog in src/core/strings.cpp.
+const char* message_kind_tag(MessageKind kind);
+std::string format_hud_message(const HudToast& toast);
+const char* status_state_label(StatusState state);
 
 enum class RadarBlipKind : std::uint8_t {
     Teammate = 0,

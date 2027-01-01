@@ -55,12 +55,25 @@ endif()
 
 # The core has no graphics, window or game code. See docs/architecture.md
 set(core_headers draw_list font hints host_interface hosting_options hud_layout input layout manifest mode_hud_types
-    overlay_mouse pad_input screen_keyboard session_files theme triangle_recorder ui_scale untrusted version)
+    overlay_mouse pad_input screen_keyboard session_files strings theme triangle_recorder ui_scale untrusted version)
 list(TRANSFORM core_headers PREPEND include/psynet_ui/ OUTPUT_VARIABLE core_header_files)
 list(TRANSFORM core_header_files APPEND .h)
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+set(embedded_strings_cpp "${CMAKE_CURRENT_BINARY_DIR}/generated/embedded_strings_en.cpp")
+add_custom_command(
+    OUTPUT "${embedded_strings_cpp}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_strings.py"
+        --in "${CMAKE_CURRENT_SOURCE_DIR}/strings/en.strings.json"
+        --out "${embedded_strings_cpp}"
+    DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_strings.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/strings/en.strings.json"
+    COMMENT "Generating embedded English string catalog")
+set_source_files_properties("${embedded_strings_cpp}" PROPERTIES GENERATED TRUE)
+
 if (PSYNET_UI_BUNDLE_FONT)
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
     set(bundled_font_cpp "${CMAKE_CURRENT_BINARY_DIR}/generated/bundled_font_data.cpp")
     add_custom_command(
         OUTPUT "${bundled_font_cpp}"
@@ -83,6 +96,7 @@ endif()
 add_library(psynet_ui_core STATIC
     ${core_header_files}
     ${bundled_font_source}
+    ${embedded_strings_cpp}
     src/core/draw_list.cpp
     src/core/font.cpp
     src/core/hints.cpp
@@ -95,6 +109,7 @@ add_library(psynet_ui_core STATIC
     src/core/manifest.cpp
     src/core/screen_keyboard.cpp
     src/core/session_files.cpp
+    src/core/strings.cpp
     src/core/theme.cpp
     src/core/theme_defaults.cpp
     src/core/triangle_recorder.cpp
@@ -187,6 +202,7 @@ if (PSYNET_UI_BUILD_TESTS)
         test_pad_input
         test_screen_keyboard
         test_session_files
+        test_strings
         test_theme
         test_triangle_recorder
         test_ui_scale
@@ -205,7 +221,7 @@ if (PSYNET_UI_BUILD_TESTS)
         add_test(NAME ${name} COMMAND ${name})
     endforeach()
     target_compile_definitions(test_version PRIVATE PSYNET_UI_CMAKE_VERSION="${PROJECT_VERSION}")
-    foreach (name IN ITEMS test_font test_hosting_options test_layout_and_draw_list test_manifest test_session_files test_theme)
+    foreach (name IN ITEMS test_font test_hosting_options test_layout_and_draw_list test_manifest test_session_files test_strings test_theme)
         target_compile_definitions(${name} PRIVATE PSYNET_UI_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     endforeach()
     foreach (name IN ITEMS test_clipboard test_system_clipboard)

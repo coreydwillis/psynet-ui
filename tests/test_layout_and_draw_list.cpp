@@ -4,6 +4,7 @@
 #include "psynet_ui/hud_layout.h"
 #include "psynet_ui/layout.h"
 #include "psynet_ui/mode_hud_types.h"
+#include "psynet_ui/strings.h"
 #include "psynet_ui/theme.h"
 #include "psynet_ui/ui_scale.h"
 
@@ -212,7 +213,12 @@ int main(int argc, char** argv) {
     }
     CHECK(found_cyan);
 
-    // Resolution and UI scale matrix across standard and tiny screens
+    // Resolution and UI scale matrix across standard and tiny screens (English and qps-ploc pseudolocale)
+    StringCatalog ploc_cat;
+    const StringLoadResult ploc_res = ploc_cat.load_locale_file(root + "/strings/qps-ploc.strings.json");
+    CHECK(ploc_res.ok);
+    ploc_cat.set_locale("qps-ploc");
+
     const int screens[][2] = {{400, 300}, {640, 480}, {1280, 720}, {1280, 800},
                               {1920, 1080}, {3440, 1440}, {3840, 2160}};
     const int scales[] = {50, 100, 200};
@@ -220,17 +226,21 @@ int main(int argc, char** argv) {
         for (const int pct : scales) {
             const OverlayFrameState hud = make_hud_chat_state(s[0], s[1], pct);
             verify_invariants(build_overlay_draw_list(hud, theme, measurer), hud.safe_zones, measurer);
+            verify_invariants(build_overlay_draw_list(hud, theme, measurer, &ploc_cat), hud.safe_zones, measurer);
 
             const OverlayFrameState menu = make_quick_menu_state(s[0], s[1], pct);
             verify_invariants(build_overlay_draw_list(menu, theme, measurer), menu.safe_zones, measurer);
+            verify_invariants(build_overlay_draw_list(menu, theme, measurer, &ploc_cat), menu.safe_zones, measurer);
 
             const OverlayFrameState join = make_join_state(s[0], s[1], pct);
             verify_invariants(build_overlay_draw_list(join, theme, measurer), join.safe_zones, measurer);
+            verify_invariants(build_overlay_draw_list(join, theme, measurer, &ploc_cat), join.safe_zones, measurer);
 
             // Hotkey strip visible (chat closed) respects bottom-right safe zone
             OverlayFrameState hot = make_hud_chat_state(s[0], s[1], pct);
             hot.chat_overlay.open = false;
             verify_invariants(build_overlay_draw_list(hot, theme, measurer), hot.safe_zones, measurer);
+            verify_invariants(build_overlay_draw_list(hot, theme, measurer, &ploc_cat), hot.safe_zones, measurer);
         }
     }
 

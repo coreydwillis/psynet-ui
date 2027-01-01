@@ -25,10 +25,10 @@ static void test_screen_keyboard() {
     CHECK(typed == "qw " && push(kPadX).erase);
     push(kPadUp);
     push(kPadUp); // wraps to the bottom, on Shift
-    CHECK(k.lines()[5].rfind("[SHIFT]", 0) == 0);
+    CHECK(k.lines()[5].rfind("[Shift]", 0) == 0);
     push(kPadA);
     push(kPadLeft);
-    CHECK(k.lines()[5].find("[DONE]") != std::string::npos && push(kPadA).done);
+    CHECK(k.lines()[5].find("[Done]") != std::string::npos && push(kPadA).done);
     push(kPadUp);
     CHECK(k.lines()[4].find('[') != std::string::npos && k.lines()[1].find('Q') != std::string::npos);
     k.reset();

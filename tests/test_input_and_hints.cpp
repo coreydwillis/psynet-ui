@@ -19,7 +19,7 @@ struct NoopHost : IOverlayHost {
     int count = 0;
     ActionStatus dispatch(const OverlayAction& action) override {
         ++count;
-        return ActionStatus{action.request_id, action.action_id, ActionResultState::Succeeded, "OK"};
+        return ActionStatus{action.request_id, action.action_id, ActionResultState::Succeeded, "OK", {}};
     }
 };
 

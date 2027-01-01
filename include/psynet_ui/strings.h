@@ -1,0 +1,254 @@
+#pragma once
+
+// Translated string catalog matching Psylaunch's schemas/strings.schema.json.
+// Supports layered game overrides, per-string fallback to English, named
+// {placeholder} substitution (single-pass, non-recursive), locale plural rules,
+// live language switching without restart, UTF-8 uppercase transforms for theme
+// labels, and server error code mapping.
+
+#include "psynet_ui/mode_hud_types.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace psynet_ui {
+
+inline constexpr int kStringsSchemaVersion = 1;
+inline constexpr std::size_t kMaxStringsFileBytes = 512u * 1024u;
+inline constexpr int kMaxStringsJsonDepth = 12;
+inline constexpr std::size_t kMaxStringsEntries = 4096u;
+
+// Every core UI string ID (mirrors strings/en.strings.json).
+// Plural base IDs resolve "<base>.zero" (when count == 0 and present),
+// "<base>.<category>" for the active locale, "<base>.other", then "<base>".
+namespace str_id {
+
+inline constexpr const char* kStatusOff = "status.off";
+inline constexpr const char* kStatusConnecting = "status.connecting";
+inline constexpr const char* kStatusOnline = "status.online";
+inline constexpr const char* kStatusProblem = "status.problem";
+inline constexpr const char* kStatusRoom = "status.room";
+inline constexpr const char* kStatusPlayersCapacity = "status.players_capacity";
+inline constexpr const char* kStatusPlayers = "status.players";
+inline constexpr const char* kStatusPing = "status.ping";
+inline constexpr const char* kStatusFailure = "status.failure";
+inline constexpr const char* kStatusJoin = "status.join";
+
+inline constexpr const char* kMessageTagInfo = "message.tag.info";
+inline constexpr const char* kMessageTagSuccess = "message.tag.success";
+inline constexpr const char* kMessageTagAlert = "message.tag.alert";
+inline constexpr const char* kMessageTagCelebrate = "message.tag.celebrate";
+inline constexpr const char* kMessageTagChat = "message.tag.chat";
+inline constexpr const char* kMessageTagWhisper = "message.tag.whisper";
+inline constexpr const char* kMessageTagJoinLeave = "message.tag.join_leave";
+inline constexpr const char* kMessageTagEvent = "message.tag.event";
+inline constexpr const char* kMessageFormatPlain = "message.format.plain";
+inline constexpr const char* kMessageFormatSender = "message.format.sender";
+inline constexpr const char* kMessageFormatSenderOnly = "message.format.sender_only";
+
+inline constexpr const char* kHudFps = "hud.fps";
+inline constexpr const char* kHudRadarRange = "hud.radar.range";
+inline constexpr const char* kHudRadarDefaultFooter = "hud.radar.default_footer";
+
+inline constexpr const char* kChatTitleDefault = "chat.title.default";
+inline constexpr const char* kChatTitleCommand = "chat.title.command";
+inline constexpr const char* kChatEmpty = "chat.empty";
+inline constexpr const char* kChatPlaceholderDefault = "chat.placeholder.default";
+inline constexpr const char* kChatPlaceholderPassword = "chat.placeholder.password";
+
+inline constexpr const char* kMenuTitleDefault = "menu.title.default";
+inline constexpr const char* kMenuConfirmPill = "menu.confirm.pill";
+inline constexpr const char* kMenuConfirmPrompt = "menu.confirm.prompt";
+inline constexpr const char* kMenuConfirmBanner = "menu.confirm.banner";
+inline constexpr const char* kMenuUnavailableBanner = "menu.unavailable.banner";
+inline constexpr const char* kMenuRoomSubtitle = "menu.room_subtitle";
+inline constexpr const char* kMenuFooterCatalog = "menu.footer.catalog";
+inline constexpr const char* kMenuFooterTabbed = "menu.footer.tabbed";
+inline constexpr const char* kMenuPanelModes = "menu.panel.modes";
+inline constexpr const char* kMenuPanelWorlds = "menu.panel.worlds";
+inline constexpr const char* kMenuPanelCharacters = "menu.panel.characters";
+inline constexpr const char* kMenuPanelSaveSlots = "menu.panel.save_slots";
+inline constexpr const char* kMenuPanelRules = "menu.panel.rules";
+inline constexpr const char* kMenuModePlayersRange = "menu.mode.players_range";
+inline constexpr const char* kMenuWorldUnavailable = "menu.world.unavailable";
+inline constexpr const char* kMenuCharacterActive = "menu.character.active";
+inline constexpr const char* kMenuSaveSlotEmpty = "menu.save_slot.empty";
+inline constexpr const char* kMenuSaveSlotReady = "menu.save_slot.ready";
+inline constexpr const char* kMenuRuleHostOnly = "menu.rule.host_only";
+inline constexpr const char* kMenuRiskyValue = "menu.risky_value";
+inline constexpr const char* kMenuRiskyBadge = "menu.risky_badge";
+inline constexpr const char* kMenuScrollPrefix = "menu.scroll_prefix";
+
+inline constexpr const char* kActionStatusPending = "action.status.pending";
+inline constexpr const char* kActionStatusFailed = "action.status.failed";
+inline constexpr const char* kActionStatusDenied = "action.status.denied";
+inline constexpr const char* kActionDeniedDefault = "action.denied.default";
+inline constexpr const char* kActionErrorMenuClosed = "action.error.menu_closed";
+inline constexpr const char* kActionErrorNoTabs = "action.error.no_tabs";
+inline constexpr const char* kActionErrorNoRows = "action.error.no_rows";
+inline constexpr const char* kActionErrorUnavailable = "action.error.unavailable";
+
+inline constexpr const char* kServiceMissingClipboard = "service.missing.clipboard";
+inline constexpr const char* kServiceMissingClipboardRead = "service.missing.clipboard_read";
+inline constexpr const char* kServiceMissingSettings = "service.missing.settings";
+inline constexpr const char* kServiceMissingOpenLink = "service.missing.open_link";
+inline constexpr const char* kServiceMissingLog = "service.missing.log";
+inline constexpr const char* kServiceMissingGeneric = "service.missing.generic";
+
+inline constexpr const char* kRosterTitle = "roster.title";
+inline constexpr const char* kRosterTagHost = "roster.tag.host";
+inline constexpr const char* kRosterTagReady = "roster.tag.ready";
+inline constexpr const char* kRosterTagDown = "roster.tag.down";
+inline constexpr const char* kRosterScore = "roster.score";
+inline constexpr const char* kRosterPing = "roster.ping";
+
+inline constexpr const char* kKeyboardActionShift = "keyboard.action.shift";
+inline constexpr const char* kKeyboardActionShiftOn = "keyboard.action.shift_on";
+inline constexpr const char* kKeyboardActionPage = "keyboard.action.page";
+inline constexpr const char* kKeyboardActionShow = "keyboard.action.show";
+inline constexpr const char* kKeyboardActionHide = "keyboard.action.hide";
+inline constexpr const char* kKeyboardActionSpace = "keyboard.action.space";
+inline constexpr const char* kKeyboardActionDelete = "keyboard.action.delete";
+inline constexpr const char* kKeyboardActionDone = "keyboard.action.done";
+inline constexpr const char* kKeyboardHint = "keyboard.hint";
+
+inline constexpr const char* kServerErrorTaken = "server.error.taken";
+inline constexpr const char* kServerErrorFull = "server.error.full";
+inline constexpr const char* kServerErrorUnsupportedGame = "server.error.unsupported_game";
+inline constexpr const char* kServerErrorRoomClosed = "server.error.room_closed";
+inline constexpr const char* kServerErrorUpdateRequired = "server.error.update_required";
+inline constexpr const char* kServerErrorInvalidName = "server.error.invalid_name";
+inline constexpr const char* kServerErrorInvalidRoom = "server.error.invalid_room";
+inline constexpr const char* kServerErrorBlockedName = "server.error.blocked_name";
+inline constexpr const char* kServerErrorRateLimit = "server.error.rate_limit";
+inline constexpr const char* kServerErrorNotFound = "server.error.not_found";
+inline constexpr const char* kServerErrorRoomBusy = "server.error.room_busy";
+inline constexpr const char* kServerErrorBadSignature = "server.error.bad_signature";
+inline constexpr const char* kServerErrorWrongPassword = "server.error.wrong_password";
+inline constexpr const char* kServerErrorFingerprintMismatch = "server.error.fingerprint_mismatch";
+inline constexpr const char* kServerErrorTimeout = "server.error.timeout";
+inline constexpr const char* kServerErrorOffline = "server.error.offline";
+inline constexpr const char* kServerErrorBanned = "server.error.banned";
+inline constexpr const char* kServerErrorKicked = "server.error.kicked";
+inline constexpr const char* kServerErrorUnknown = "server.error.unknown";
+
+} // namespace str_id
+
+struct StringEntry {
+    std::string text;
+    std::vector<std::string> keywords;
+    std::string comment;
+};
+
+struct StringDiagnostic {
+    std::string key;
+    std::string message;
+};
+
+struct StringLoadResult {
+    bool ok = false;
+    std::string locale;
+    std::size_t loaded_count = 0u;
+    std::vector<StringDiagnostic> diagnostics;
+};
+
+struct StringArg {
+    std::string_view name;
+    std::string_view value;
+};
+
+enum class PluralCategory : std::uint8_t {
+    Zero = 0,
+    One,
+    Few,
+    Many,
+    Other,
+};
+
+// Normalizes POSIX or BCP 47 locale tags (e.g. "de_AT.UTF-8" -> "de-AT").
+// Returns "en" for empty, "C", "POSIX", or invalid tags.
+std::string normalize_bcp47_locale(std::string_view raw);
+
+// Returns fallback chain from most specific to "en" (e.g. ["de-AT", "de", "en"]).
+std::vector<std::string> locale_fallback_chain(std::string_view locale);
+
+// Detects system locale from env_override (when non-empty), LC_ALL, LC_MESSAGES, LANG,
+// or std::locale("").name(), normalized to BCP 47 with "en" fallback.
+std::string detect_system_locale(std::string_view env_override = {});
+
+// CLDR-style cardinal plural category for supported languages (handles INT64_MIN safely).
+PluralCategory plural_category_for_locale(std::string_view locale, std::int64_t count) noexcept;
+
+// Returns lowercase plural suffix ("zero", "one", "few", "many", "other").
+const char* plural_category_suffix(PluralCategory category) noexcept;
+
+// UTF-8 aware casing helper used when theme.typography.uppercase_labels is enabled.
+// Returns text unchanged when uppercase is false.
+std::string apply_text_case(std::string_view text, bool uppercase);
+
+// Single-pass, non-recursive "{name}" replacement. Unknown placeholders are kept verbatim.
+std::string format_named_template(std::string_view tmpl, std::initializer_list<StringArg> args);
+
+// Maps a psynet-server or client error code (or raw "PSYRELAY1|CODE|..." line) to a string ID.
+const char* server_error_string_id(std::string_view error_code) noexcept;
+
+// Maps structured message and status enums to their string IDs.
+const char* message_kind_string_id(MessageKind kind) noexcept;
+const char* status_state_string_id(StatusState state) noexcept;
+
+class StringCatalog {
+public:
+    StringCatalog();
+
+    static StringCatalog with_system_locale(std::string_view env_override = {});
+
+    // Validates and loads a catalog JSON document matching schemas/strings.schema.json.
+    // Game overrides take precedence over built-in entries for the same locale and ID.
+    StringLoadResult load_locale_json(const std::string& json, bool is_game_override = true);
+    StringLoadResult load_locale_file(const std::string& path, bool is_game_override = true);
+
+    // Sets a single entry in the given locale (treated as a game override).
+    // Returns false if locale or id fails schema validation or text is empty.
+    bool set_string(std::string_view locale, std::string_view id, std::string text);
+
+    // Switches active locale immediately without restart (normalized to BCP 47).
+    void set_locale(std::string_view bcp47_locale);
+    const std::string& locale() const noexcept { return active_locale_; }
+
+    std::vector<std::string> available_locales() const;
+
+    bool has(std::string_view id) const;
+    const StringEntry* find_entry(std::string_view id) const;
+    std::string get(std::string_view id) const;
+
+    std::string format(std::string_view id, std::initializer_list<StringArg> args) const;
+    std::string format_plural(std::string_view base_id, std::int64_t count,
+                              std::initializer_list<StringArg> extra_args = {}) const;
+
+    // Translates a server/connection error code into a user-facing message.
+    // Unknown codes use server.error.unknown with a sanitized code token, never raw English prose.
+    std::string server_error_text(std::string_view error_code) const;
+
+private:
+    using LocaleTable = std::map<std::string, StringEntry, std::less<>>;
+
+    const StringEntry* lookup_in_chain(const std::vector<std::string>& chain, std::string_view id) const;
+    std::string format_with_args(std::string_view tmpl, const std::vector<StringArg>& args) const;
+
+    std::string active_locale_ = "en";
+    std::map<std::string, LocaleTable, std::less<>> base_locales_;
+    std::map<std::string, LocaleTable, std::less<>> override_locales_;
+};
+
+// Shared read-only English catalog used when callers pass no custom StringCatalog.
+const StringCatalog& default_english_catalog();
+
+std::string status_state_text(StatusState state, const StringCatalog& strings);
+std::string format_hud_message(const HudToast& toast, const StringCatalog& strings, bool uppercase_tag = false);
+
+} // namespace psynet_ui

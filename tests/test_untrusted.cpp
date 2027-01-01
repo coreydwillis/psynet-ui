@@ -84,7 +84,7 @@ void test_text_sanitization_and_literals() {
     frame.toasts.push_back(HudToast{"hi", MessageKind::Chat, 0.0f, 10.0f, "{pick}"});
     const DrawList dl = build_overlay_draw_list(frame, default_theme());
     const std::string formatted = format_draw_list(dl);
-    CHECK(formatted.find("[CHAT] {pick}: hi") != std::string::npos);
+    CHECK(formatted.find("[Chat] {pick}: hi") != std::string::npos);
 }
 
 void test_list_caps_and_numeric_bounds() {

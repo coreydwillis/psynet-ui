@@ -11,24 +11,24 @@ static void test_message_tags_and_status_labels() {
     CHECK(std::string(message_kind_tag(MessageKind::Success)) == "[+]");
     CHECK(std::string(message_kind_tag(MessageKind::Alert)) == "[!]");
     CHECK(std::string(message_kind_tag(MessageKind::Celebrate)) == "[*]");
-    CHECK(std::string(message_kind_tag(MessageKind::Chat)) == "[CHAT]");
+    CHECK(std::string(message_kind_tag(MessageKind::Chat)) == "[Chat]");
     CHECK(std::string(message_kind_tag(MessageKind::Whisper)) == "[W]");
     CHECK(std::string(message_kind_tag(MessageKind::JoinLeave)) == "[<>]");
-    CHECK(std::string(message_kind_tag(MessageKind::Event)) == "[EV]");
+    CHECK(std::string(message_kind_tag(MessageKind::Event)) == "[Ev]");
 
     HudToast plain{"Connected", MessageKind::Info, 0.0f, 10.0f, ""};
     CHECK(format_hud_message(plain) == "[i] Connected");
 
     HudToast chat{"hello", MessageKind::Chat, 0.0f, 10.0f, "Darwin"};
-    CHECK(format_hud_message(chat) == "[CHAT] Darwin: hello");
+    CHECK(format_hud_message(chat) == "[Chat] Darwin: hello");
 
     HudToast whisper{"Meet at gate", MessageKind::Whisper, 0.0f, 10.0f, "Sam"};
     CHECK(format_hud_message(whisper) == "[W] Sam: Meet at gate");
 
-    CHECK(std::string(status_state_label(StatusState::Off)) == "OFF");
-    CHECK(std::string(status_state_label(StatusState::Connecting)) == "CONNECTING");
-    CHECK(std::string(status_state_label(StatusState::Connected)) == "ONLINE");
-    CHECK(std::string(status_state_label(StatusState::Problem)) == "ISSUE");
+    CHECK(std::string(status_state_label(StatusState::Off)) == "Off");
+    CHECK(std::string(status_state_label(StatusState::Connecting)) == "Connecting");
+    CHECK(std::string(status_state_label(StatusState::Connected)) == "Online");
+    CHECK(std::string(status_state_label(StatusState::Problem)) == "Issue");
 }
 
 static void test_structured_menu_rows_and_groups() {
