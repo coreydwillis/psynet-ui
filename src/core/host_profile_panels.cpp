@@ -631,12 +631,22 @@ void HostProfilePanelsController::ensure_defaults(const OverlayHostSnapshot& sna
 }
 
 void HostProfilePanelsController::apply_mode_selection(const std::string& new_mode_id) {
+    const std::string old_mode_id = mode_id_;
+    const std::map<std::string, HostingValue> old_defaults =
+        old_mode_id.empty() ? std::map<std::string, HostingValue>{}
+                            : default_rule_values(config_.hosting_options, old_mode_id);
     mode_id_ = new_mode_id;
     const std::map<std::string, HostingValue> defaults = default_rule_values(config_.hosting_options, new_mode_id);
     for (const auto& kv : defaults) {
         if (is_secret_rule_key(kv.first)) continue;
-        if (rule_values_.find(kv.first) == rule_values_.end()) {
+        const auto cur_it = rule_values_.find(kv.first);
+        if (cur_it == rule_values_.end()) {
             rule_values_[kv.first] = kv.second;
+            continue;
+        }
+        const auto old_it = old_defaults.find(kv.first);
+        if (old_it != old_defaults.end() && cur_it->second == old_it->second) {
+            cur_it->second = kv.second;
         }
     }
 }
