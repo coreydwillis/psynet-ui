@@ -305,6 +305,10 @@ if (PSYNET_UI_BUILD_TOOLS)
     add_executable(psynet_ui_render_samples tools/render_samples.cpp)
     target_link_libraries(psynet_ui_render_samples PRIVATE psynet_ui::core psynet_ui_warnings)
     set_target_properties(psynet_ui_render_samples PROPERTIES CXX_EXTENSIONS OFF)
+
+    add_executable(psynet_ui_showcase tools/showcase.cpp)
+    target_link_libraries(psynet_ui_showcase PRIVATE psynet_ui::core psynet_ui_warnings)
+    set_target_properties(psynet_ui_showcase PROPERTIES CXX_EXTENSIONS OFF)
 endif()
 
 if (PSYNET_UI_BUILD_TESTS)
@@ -459,6 +463,10 @@ if (PSYNET_UI_BUILD_TESTS)
     endif()
     set_target_properties(test_perf_and_budget PROPERTIES CXX_EXTENSIONS OFF)
     add_test(NAME test_perf_and_budget COMMAND test_perf_and_budget)
+
+    if (PSYNET_UI_BUILD_TOOLS)
+        add_test(NAME test_showcase COMMAND psynet_ui_showcase --scene all --simulate-stress --device controller --scale 150)
+    endif()
 
     # Each header has to compile by itself, whatever was included before it
     add_library(header_check OBJECT)
