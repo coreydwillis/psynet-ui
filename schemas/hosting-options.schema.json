@@ -15,6 +15,28 @@
     "schemaVersion": {
       "const": 1
     },
+    "exportFormat": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "exportVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sessionFields": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "showRoomName": { "type": "boolean", "default": true },
+        "showVisibility": { "type": "boolean", "default": true },
+        "showRoomCode": { "type": "boolean", "default": true },
+        "showPassword": { "type": "boolean", "default": true },
+        "showPort": { "type": "boolean", "default": true },
+        "showSaveSlot": { "type": "boolean", "default": true },
+        "defaultPort": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 27777 }
+      }
+    },
     "groups": {
       "type": "array",
       "items": {
@@ -85,6 +107,10 @@
         },
         "titleKey": {
           "$ref": "#/$defs/stringKey"
+        },
+        "useModeTitle": {
+          "type": "boolean",
+          "default": false
         }
       }
     },
@@ -108,6 +134,27 @@
         },
         "picksWorld": {
           "type": "boolean"
+        },
+        "worldVisibleWhen": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rule",
+            "equals"
+          ],
+          "properties": {
+            "rule": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "equals": {
+              "type": [
+                "boolean",
+                "number",
+                "string"
+              ]
+            }
+          }
         }
       }
     },
@@ -187,7 +234,10 @@
       "properties": {
         "key": {
           "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*$"
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "not": {
+            "pattern": "(password|passcode|secret|token)"
+          }
         },
         "labelKey": {
           "$ref": "#/$defs/stringKey"
@@ -240,6 +290,16 @@
           "items": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,24}$"
+          }
+        },
+        "modeDefaults": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "boolean",
+              "number",
+              "string"
+            ]
           }
         },
         "platforms": {

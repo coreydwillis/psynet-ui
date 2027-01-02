@@ -738,6 +738,90 @@ void test_gamepad_and_persistence_and_qps_ploc() {
     }
 }
 
+static void test_mode_defaults_switch() {
+    const std::string json = R"({
+        "schemaVersion": 1,
+        "modes": [
+            {
+                "id": "coop",
+                "nameKey": "m.coop",
+                "picksWorld": true,
+                "worldVisibleWhen": {"rule": "start_mode", "equals": "custom"}
+            },
+            {
+                "id": "arena",
+                "nameKey": "m.arena",
+                "picksWorld": true,
+                "worldVisibleWhen": {"rule": "start_mode", "equals": "custom"}
+            }
+        ],
+        "worlds": [{"id": "w1", "nameKey": "w.one"}],
+        "rules": [
+            {
+                "key": "start_mode",
+                "labelKey": "r.start",
+                "type": "choice",
+                "default": "lobby",
+                "choices": [
+                    {"value": "lobby", "labelKey": "c.lobby"},
+                    {"value": "custom", "labelKey": "c.custom"}
+                ],
+                "modeDefaults": {"arena": "custom", "*": "lobby"}
+            },
+            {
+                "key": "score_limit",
+                "labelKey": "r.score",
+                "type": "number",
+                "default": 10,
+                "min": 5,
+                "max": 50,
+                "step": 5,
+                "whole": true,
+                "modeDefaults": {"arena": 25}
+            }
+        ]
+    })";
+    const HostingOptionsLoadResult loaded = parse_hosting_options_json(json);
+    CHECK(loaded.ok);
+
+    HostProfileConfig cfg = make_demo_config("linux");
+    cfg.hosting_options = loaded.options;
+    FakeHostServices fhs;
+    FakeOverlayHost host;
+    OverlayHostSnapshot snap = make_sample_snapshot(fhs);
+
+    HostProfilePanelsController ctrl;
+    ctrl.configure(cfg);
+    ctrl.open_host_quick(snap);
+    // Initial mode is coop: start_mode="lobby", world hidden, score_limit=10.
+    select_row(ctrl, "host:start", PhysicalKey::ArrowDown, snap, host);
+    tap_key(ctrl, PhysicalKey::Enter, snap, host);
+    CHECK(ctrl.last_host_request().mode_id == "coop");
+    CHECK(ctrl.last_host_request().world_id.empty());
+    CHECK(ctrl.last_host_request().rules.at("start_mode") == HostingValue::make_string("lobby"));
+    CHECK(ctrl.last_host_request().rules.at("score_limit") == HostingValue::make_number(10.0));
+
+    // Edit score_limit in coop (10 -> 15) so it is user-modified.
+    ctrl.open_host_advanced(snap);
+    select_row(ctrl, "host:rules", PhysicalKey::ArrowDown, snap, host);
+    tap_key(ctrl, PhysicalKey::Enter, snap, host);
+    select_row(ctrl, "rule:score_limit", PhysicalKey::ArrowDown, snap, host);
+    tap_key(ctrl, PhysicalKey::ArrowRight, snap, host);
+    tap_key(ctrl, PhysicalKey::Escape, snap, host);
+
+    // Switch mode from coop -> arena via host:mode.
+    select_row(ctrl, "host:mode", PhysicalKey::ArrowUp, snap, host);
+    tap_key(ctrl, PhysicalKey::ArrowRight, snap, host);
+    select_row(ctrl, "host:start", PhysicalKey::ArrowDown, snap, host);
+    tap_key(ctrl, PhysicalKey::Enter, snap, host);
+    CHECK(ctrl.last_host_request().mode_id == "arena");
+    // Untouched start_mode adopts arena's modeDefault ("custom"), making world visible.
+    CHECK(ctrl.last_host_request().rules.at("start_mode") == HostingValue::make_string("custom"));
+    CHECK(!ctrl.last_host_request().world_id.empty());
+    // User-edited score_limit stays at 15.
+    CHECK(ctrl.last_host_request().rules.at("score_limit") == HostingValue::make_number(15.0));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -749,5 +833,6 @@ int main(int argc, char** argv) {
     test_validation_and_code_gen();
     test_goldens_and_host_flows();
     test_gamepad_and_persistence_and_qps_ploc();
+    test_mode_defaults_switch();
     return failures ? 1 : 0;
 }

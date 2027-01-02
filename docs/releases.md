@@ -6,7 +6,7 @@
 
 | `psynet-ui` Version | C ABI Version | Theme Schema | Hosting Options Pin (`Psylaunch`) | Minimum OS / Runtime |
 | :--- | :--- | :--- | :--- | :--- |
-| `0.1.0` (current `main`) | `0.1.0` (`c-abi-lock.json`) | `1` | `fcc7f62` | Windows 10 (MSVC 2022, x86/x64), Linux glibc 2.35+ (32/64-bit), macOS 13+ |
+| `0.1.0` (current `main`) | `0.1.0` (`c-abi-lock.json`) | `1` | `v0.1.0` (`49f0c87`) | Windows 10 (MSVC 2022, x86/x64), Linux glibc 2.35+ (32/64-bit), macOS 13+ |
 
 Keep old C ABI calls working for at least one minor version once major version `1` is reached. During `0.x`, `tools/check_c_abi.py` enforces declaration hashing and requires a version bump whenever `include/psynet_ui/c_api.h` changes.
 

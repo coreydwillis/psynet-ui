@@ -4,7 +4,7 @@ How `psynet-ui` separates user-facing copy from core C++ code, reuses Psylaunch'
 
 ## File Format
 
-Translation catalogs live under `strings/` and follow [`schemas/strings.schema.json`](../schemas/strings.schema.json), pinned verbatim from `coreydwillis/Psylaunch` at commit `fcc7f62` (see `schemas/psylaunch-pin.json` and `THIRD_PARTY.md`).
+Translation catalogs live under `strings/` and follow [`schemas/strings.schema.json`](../schemas/strings.schema.json), pinned verbatim from `coreydwillis/Psylaunch` at `v0.1.0` (commit `49f0c87`; see `schemas/psylaunch-pin.json` and `THIRD_PARTY.md`).
 
 Each file has:
 

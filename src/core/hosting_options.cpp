@@ -19,6 +19,14 @@ bool is_valid_platform(const std::string& p) { return p == "windows" || p == "ma
 
 bool is_valid_environment(const std::string& e) { return e == "native" || e == "flatpak" || e == "steam_deck"; }
 
+bool is_forbidden_rule_key(const std::string& key) {
+    static constexpr const char* kForbidden[] = {"password", "passcode", "secret", "token"};
+    for (const char* term : kForbidden) {
+        if (key.find(term) != std::string::npos) return true;
+    }
+    return false;
+}
+
 bool parse_string_list_enum(const detail::JsonValue& arr, const std::string& key, std::size_t min_items,
                             std::size_t max_items, bool (*validator)(const std::string&),
                             std::vector<std::string>& out, std::vector<ConfigDiagnostic>& diags) {
@@ -175,7 +183,7 @@ HostingOptionsLoadResult parse_hosting_options_json(const std::string& json) {
     result.options.schema_version = kHostingOptionsSchemaVersion;
 
     bool ok = true;
-    static constexpr const char* kTopKeys[] = {"schemaVersion", "groups", "modes", "worlds", "rules"};
+    static constexpr const char* kTopKeys[] = {"schemaVersion", "sessionFields", "groups", "modes", "worlds", "rules"};
     detail::warn_unknown_object_keys(root, kTopKeys, sizeof(kTopKeys) / sizeof(kTopKeys[0]), "", result.diagnostics);
 
     // groups (optional)
@@ -228,7 +236,7 @@ HostingOptionsLoadResult parse_hosting_options_json(const std::string& json) {
                               "expected non-empty array");
             ok = false;
         } else {
-            static constexpr const char* kModeKeys[] = {"id", "nameKey", "helpKey", "picksWorld"};
+            static constexpr const char* kModeKeys[] = {"id", "nameKey", "helpKey", "picksWorld", "worldVisibleWhen"};
             for (std::size_t i = 0; i < modes->array.size(); ++i) {
                 const std::string pfx = "modes[" + std::to_string(i) + "]";
                 const detail::JsonValue& item = modes->array[i];
@@ -267,6 +275,49 @@ HostingOptionsLoadResult parse_hosting_options_json(const std::string& json) {
                         mok = false;
                     } else {
                         m.picks_world = pw->boolean;
+                    }
+                }
+                if (const detail::JsonValue* wvw = item.find("worldVisibleWhen")) {
+                    const std::string wpfx = pfx + ".worldVisibleWhen";
+                    if (wvw->kind != detail::JsonValue::Kind::Object) {
+                        detail::push_diag(result.diagnostics, DiagnosticSeverity::Error, wpfx, "expected object");
+                        mok = false;
+                    } else {
+                        static constexpr const char* kWorldVisKeys[] = {"rule", "equals"};
+                        detail::warn_unknown_object_keys(*wvw, kWorldVisKeys,
+                                                         sizeof(kWorldVisKeys) / sizeof(kWorldVisKeys[0]), wpfx,
+                                                         result.diagnostics);
+                        bool wok = true;
+                        if (const detail::JsonValue* rkey = wvw->find("rule")) {
+                            if (rkey->kind != detail::JsonValue::Kind::String ||
+                                !detail::is_lower_snake_key(rkey->text)) {
+                                detail::push_diag(result.diagnostics, DiagnosticSeverity::Error, wpfx + ".rule",
+                                                  "expected key matching ^[a-z][a-z0-9_]*$");
+                                wok = false;
+                            } else {
+                                m.world_visible_when.rule = rkey->text;
+                            }
+                        } else {
+                            detail::push_diag(result.diagnostics, DiagnosticSeverity::Error, wpfx + ".rule",
+                                              "missing required string");
+                            wok = false;
+                        }
+                        if (const detail::JsonValue* eq = wvw->find("equals")) {
+                            if (!parse_hosting_value(*eq, true, m.world_visible_when.equals)) {
+                                detail::push_diag(result.diagnostics, DiagnosticSeverity::Error, wpfx + ".equals",
+                                                  "expected boolean, number, or string");
+                                wok = false;
+                            }
+                        } else {
+                            detail::push_diag(result.diagnostics, DiagnosticSeverity::Error, wpfx + ".equals",
+                                              "missing required value");
+                            wok = false;
+                        }
+                        if (wok) {
+                            m.has_world_visible_when = true;
+                        } else {
+                            mok = false;
+                        }
                     }
                 }
                 if (mok) {
@@ -336,7 +387,7 @@ HostingOptionsLoadResult parse_hosting_options_json(const std::string& json) {
         } else {
             static constexpr const char* kRuleKeys[] = {
                 "key", "labelKey", "helpKey", "groupKey", "type", "default", "min", "max",
-                "step", "whole", "choices", "modes", "platforms", "environments", "platformReason",
+                "step", "whole", "choices", "modes", "modeDefaults", "platforms", "environments", "platformReason",
             };
             static constexpr const char* kChoiceKeys[] = {
                 "value", "labelKey", "platforms", "environments", "platformReason",
@@ -358,6 +409,10 @@ HostingOptionsLoadResult parse_hosting_options_json(const std::string& json) {
                     if (rk->kind != detail::JsonValue::Kind::String || !detail::is_lower_snake_key(rk->text)) {
                         detail::push_diag(result.diagnostics, DiagnosticSeverity::Error, pfx + ".key",
                                           "expected key matching ^[a-z][a-z0-9_]*$");
+                        rok = false;
+                    } else if (is_forbidden_rule_key(rk->text)) {
+                        detail::push_diag(result.diagnostics, DiagnosticSeverity::Error, pfx + ".key",
+                                          "rule key must not contain password, passcode, secret, or token");
                         rok = false;
                     } else if (!rule_keys.insert(rk->text).second) {
                         detail::push_diag(result.diagnostics, DiagnosticSeverity::Error, pfx + ".key",
@@ -548,6 +603,26 @@ HostingOptionsLoadResult parse_hosting_options_json(const std::string& json) {
                     }
                 }
 
+                if (const detail::JsonValue* mdefs = item.find("modeDefaults")) {
+                    const std::string mdpfx = pfx + ".modeDefaults";
+                    if (mdefs->kind != detail::JsonValue::Kind::Object) {
+                        detail::push_diag(result.diagnostics, DiagnosticSeverity::Error, mdpfx, "expected object");
+                        rok = false;
+                    } else {
+                        for (const auto& entry : mdefs->object) {
+                            HostingValue mv;
+                            if (!parse_hosting_value(entry.second, true, mv)) {
+                                detail::push_diag(result.diagnostics, DiagnosticSeverity::Error,
+                                                  mdpfx + "." + entry.first,
+                                                  "expected boolean, number, or string");
+                                rok = false;
+                            } else {
+                                r.mode_defaults[entry.first] = std::move(mv);
+                            }
+                        }
+                    }
+                }
+
                 if (const detail::JsonValue* rp = item.find("platforms")) {
                     rok = parse_string_list_enum(*rp, pfx + ".platforms", 1u, 3u, &is_valid_platform, r.platforms,
                                                  result.diagnostics) &&
@@ -579,6 +654,14 @@ HostingOptionsLoadResult parse_hosting_options_json(const std::string& json) {
                         detail::push_diag(result.diagnostics, DiagnosticSeverity::Error, pfx + ".default", val_err);
                         rok = false;
                     }
+                    for (const auto& kv : r.mode_defaults) {
+                        std::string md_err;
+                        if (!validate_rule_value(r, kv.second, md_err)) {
+                            detail::push_diag(result.diagnostics, DiagnosticSeverity::Error,
+                                              pfx + ".modeDefaults." + kv.first, md_err);
+                            rok = false;
+                        }
+                    }
                 }
 
                 if (rok) {
@@ -609,6 +692,13 @@ HostingOptionsLoadResult load_hosting_options_file(const std::string& path) {
     return parse_hosting_options_json(text);
 }
 
+bool is_world_visible(const HostingMode& mode, const std::map<std::string, HostingValue>& rule_values) {
+    if (!mode.picks_world) return false;
+    if (!mode.has_world_visible_when) return true;
+    const auto it = rule_values.find(mode.world_visible_when.rule);
+    return it != rule_values.end() && it->second == mode.world_visible_when.equals;
+}
+
 std::vector<const HostingRule*> rules_for_mode(const HostingOptions& opts, const std::string& mode_id,
                                                const std::string& platform, const std::string& environment) {
     std::vector<const HostingRule*> out;
@@ -637,6 +727,16 @@ std::vector<const HostingRuleChoice*> choices_for_rule(const HostingRule& rule, 
 std::map<std::string, HostingValue> default_rule_values(const HostingOptions& opts, const std::string& mode_id) {
     std::map<std::string, HostingValue> out;
     for (const HostingRule* rule : rules_for_mode(opts, mode_id)) {
+        const auto mode_it = rule->mode_defaults.find(mode_id);
+        if (mode_it != rule->mode_defaults.end()) {
+            out[rule->key] = mode_it->second;
+            continue;
+        }
+        const auto any_it = rule->mode_defaults.find("*");
+        if (any_it != rule->mode_defaults.end()) {
+            out[rule->key] = any_it->second;
+            continue;
+        }
         out[rule->key] = rule->default_value;
     }
     return out;

@@ -168,9 +168,117 @@ static void test_validation_errors_and_limits() {
     CHECK(!parse_hosting_options_json("{\"schemaVersion\":1").ok);
 }
 
+static void test_v010_contract_rules() {
+    // Forbidden rule keys must be rejected by the runtime parser as well as the schema.
+    const char* forbidden_keys[] = {"password", "room_passcode", "secret_key", "auth_token"};
+    for (const char* fk : forbidden_keys) {
+        const std::string json = std::string(R"({
+            "schemaVersion": 1,
+            "modes": [{"id": "coop", "nameKey": "m.coop"}],
+            "worlds": [],
+            "rules": [{"key": ")") +
+                                 fk + R"(", "labelKey": "r.x", "type": "text", "default": ""}]
+        })";
+        const HostingOptionsLoadResult res = parse_hosting_options_json(json);
+        CHECK(!res.ok);
+        CHECK(has_error_key(res, "rules[0].key"));
+    }
+
+    // worldVisibleWhen parsing and evaluation.
+    const std::string wvw_json = R"({
+        "schemaVersion": 1,
+        "modes": [
+            {
+                "id": "coop",
+                "nameKey": "m.coop",
+                "picksWorld": true,
+                "worldVisibleWhen": {"rule": "start_mode", "equals": "custom"}
+            },
+            {
+                "id": "arena",
+                "nameKey": "m.arena",
+                "picksWorld": false,
+                "worldVisibleWhen": {"rule": "start_mode", "equals": "custom"}
+            }
+        ],
+        "worlds": [{"id": "w1", "nameKey": "w.one"}],
+        "rules": [
+            {
+                "key": "start_mode",
+                "labelKey": "r.start",
+                "type": "choice",
+                "default": "lobby",
+                "choices": [
+                    {"value": "lobby", "labelKey": "c.lobby"},
+                    {"value": "custom", "labelKey": "c.custom"}
+                ],
+                "modeDefaults": {"arena": "custom", "*": "lobby"}
+            },
+            {
+                "key": "score_limit",
+                "labelKey": "r.score",
+                "type": "number",
+                "default": 10,
+                "min": 5,
+                "max": 50,
+                "modeDefaults": {"arena": 25}
+            }
+        ]
+    })";
+    const HostingOptionsLoadResult ok_res = parse_hosting_options_json(wvw_json);
+    CHECK(ok_res.ok);
+    CHECK(ok_res.diagnostics.empty());
+    CHECK(ok_res.options.modes[0].has_world_visible_when);
+    CHECK(ok_res.options.modes[0].world_visible_when.rule == "start_mode");
+    CHECK(ok_res.options.modes[0].world_visible_when.equals == HostingValue::make_string("custom"));
+
+    std::map<std::string, HostingValue> vals;
+    CHECK(!is_world_visible(ok_res.options.modes[0], vals));
+    vals["start_mode"] = HostingValue::make_string("lobby");
+    CHECK(!is_world_visible(ok_res.options.modes[0], vals));
+    vals["start_mode"] = HostingValue::make_string("custom");
+    CHECK(is_world_visible(ok_res.options.modes[0], vals));
+    CHECK(!is_world_visible(ok_res.options.modes[1], vals));
+
+    // modeDefaults precedence: exact mode > "*" > default.
+    const auto coop_defs = default_rule_values(ok_res.options, "coop");
+    CHECK(coop_defs.at("start_mode") == HostingValue::make_string("lobby"));
+    CHECK(coop_defs.at("score_limit") == HostingValue::make_number(10.0));
+    const auto arena_defs = default_rule_values(ok_res.options, "arena");
+    CHECK(arena_defs.at("start_mode") == HostingValue::make_string("custom"));
+    CHECK(arena_defs.at("score_limit") == HostingValue::make_number(25.0));
+
+    // Invalid worldVisibleWhen and invalid modeDefaults value.
+    const std::string bad_v010 = R"({
+        "schemaVersion": 1,
+        "modes": [{
+            "id": "coop",
+            "nameKey": "m.coop",
+            "picksWorld": true,
+            "worldVisibleWhen": {"rule": "BAD KEY"}
+        }],
+        "worlds": [],
+        "rules": [{
+            "key": "score_limit",
+            "labelKey": "r.score",
+            "type": "number",
+            "default": 10,
+            "min": 5,
+            "max": 50,
+            "modeDefaults": {"coop": 999}
+        }]
+    })";
+    const HostingOptionsLoadResult bad_res = parse_hosting_options_json(bad_v010);
+    CHECK(!bad_res.ok);
+    CHECK(has_error_key(bad_res, "modes[0].worldVisibleWhen.rule"));
+    CHECK(has_error_key(bad_res, "modes[0].worldVisibleWhen.equals"));
+    CHECK(has_error_key(bad_res, "rules[0].modeDefaults.coop"));
+}
+
 int main() {
     test_pinned_psylaunch_examples();
     test_rule_value_validation();
     test_validation_errors_and_limits();
+    test_v010_contract_rules();
     return failures == 0 ? 0 : 1;
 }
