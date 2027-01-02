@@ -7,10 +7,12 @@
 #include "psynet_ui/font.h"
 #include "psynet_ui/hints.h"
 #include "psynet_ui/layout.h"
+#include "psynet_ui/session_files.h"
 #include "psynet_ui/strings.h"
 #include "psynet_ui/theme.h"
 #include "psynet_ui/triangle_handoff.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -23,12 +25,16 @@ namespace {
 struct ShowcaseOptions {
     std::string scene = "all";
     std::string theme_path;
+    std::string session_path;
+    std::string status_out_path;
     std::string lang = "en";
     std::string device = "keyboard";
     int width = 1280;
     int height = 720;
     int scale_percent = 100;
     bool simulate_stress = false;
+    bool invalid_arg = false;
+    std::string arg_error;
 };
 
 ShowcaseOptions parse_args(int argc, char** argv) {
@@ -40,6 +46,19 @@ ShowcaseOptions parse_args(int argc, char** argv) {
         };
         if (arg == "--scene") opt.scene = next();
         else if (arg == "--theme") opt.theme_path = next();
+        else if (arg == "--session") {
+            opt.session_path = next();
+            if (opt.session_path.empty()) {
+                opt.invalid_arg = true;
+                opt.arg_error = "--session requires a path";
+            }
+        } else if (arg == "--write-status") {
+            opt.status_out_path = next();
+            if (opt.status_out_path.empty()) {
+                opt.invalid_arg = true;
+                opt.arg_error = "--write-status requires a path";
+            }
+        }
         else if (arg == "--lang") opt.lang = next();
         else if (arg == "--device") opt.device = next();
         else if (arg == "--width") opt.width = std::max(320, std::atoi(next().c_str()));
@@ -169,6 +188,10 @@ bool run_scene(const std::string& name, const psynet_ui::DrawList& list, const p
 
 int main(int argc, char** argv) {
     const ShowcaseOptions opt = parse_args(argc, argv);
+    if (opt.invalid_arg) {
+        std::cerr << opt.arg_error << "\n";
+        return 1;
+    }
 
     psynet_ui::Theme theme = psynet_ui::default_theme();
     if (!opt.theme_path.empty() && std::filesystem::exists(opt.theme_path)) {
@@ -180,6 +203,29 @@ int main(int argc, char** argv) {
             std::cerr << "Failed to load theme: " << opt.theme_path << "\n";
             return 1;
         }
+    }
+
+    const std::int64_t now_unix = static_cast<std::int64_t>(
+        std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count());
+
+    psynet_ui::SessionStatusFile out_status;
+    out_status.game_id = "showcase";
+    out_status.state = psynet_ui::ConnectionState::Disconnected;
+    out_status.updated_at_unix = now_unix;
+
+    if (!opt.session_path.empty()) {
+        const auto loaded = psynet_ui::load_session_request_file(opt.session_path, now_unix);
+        std::cout << "session_status=" << static_cast<int>(loaded.status)
+                  << " game=" << loaded.session.game_id
+                  << " room=" << loaded.session.room_code << "\n";
+        if (loaded.status != psynet_ui::SessionLoadStatus::Ok) {
+            std::cerr << "Session load failed: " << loaded.user_message << "\n";
+            return 1;
+        }
+        out_status.game_id = loaded.session.game_id;
+        out_status.room_code = loaded.session.room_code;
+        out_status.state = psynet_ui::ConnectionState::Disconnected;
     }
 
     psynet_ui::FontAtlas atlas;
@@ -205,6 +251,15 @@ int main(int argc, char** argv) {
         ok = run_scene("stress_flood", build_hud_scene(opt, false, true), theme, atlas, handoff, opt) && ok;
         ok = run_scene("stress_slow_server", build_lobby_scene(opt, true, false), theme, atlas, handoff, opt) && ok;
         ok = run_scene("stress_host_change", build_lobby_scene(opt, false, true), theme, atlas, handoff, opt) && ok;
+    }
+
+    if (!opt.status_out_path.empty()) {
+        std::string err;
+        if (!psynet_ui::write_session_status_file(opt.status_out_path, out_status, err)) {
+            std::cerr << "Failed to write status file: " << err << "\n";
+            return 1;
+        }
+        std::cout << "status_written=" << opt.status_out_path << "\n";
     }
 
     std::cout << "showcase=" << (ok ? "ok" : "failed") << "\n";

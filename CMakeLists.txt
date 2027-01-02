@@ -465,7 +465,9 @@ if (PSYNET_UI_BUILD_TESTS)
     add_test(NAME test_perf_and_budget COMMAND test_perf_and_budget)
 
     if (PSYNET_UI_BUILD_TOOLS)
-        add_test(NAME test_showcase COMMAND psynet_ui_showcase --scene all --simulate-stress --device controller --scale 150)
+        add_test(NAME test_showcase
+            COMMAND psynet_ui_showcase --scene all --simulate-stress --device controller --scale 150
+                --write-status "${CMAKE_CURRENT_BINARY_DIR}/showcase-status.json")
     endif()
 
     # Each header has to compile by itself, whatever was included before it
