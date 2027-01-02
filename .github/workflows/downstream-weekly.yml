@@ -30,10 +30,15 @@ jobs:
           project(psynet_ui_consumer LANGUAGES C CXX)
           set(CMAKE_CXX_STANDARD 17)
           set(CMAKE_CXX_STANDARD_REQUIRED ON)
+          include(FetchContent)
           set(PSYNET_UI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
           set(PSYNET_UI_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
           set(PSYNET_UI_WERROR ON CACHE BOOL "" FORCE)
-          add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../psynet-ui psynet_ui_build)
+          FetchContent_Declare(
+            psynet_ui
+            SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../psynet-ui
+          )
+          FetchContent_MakeAvailable(psynet_ui)
           add_executable(consumer_main main.cpp)
           target_link_libraries(consumer_main PRIVATE psynet_ui::core psynet_ui::c_static)
           EOF
@@ -54,7 +59,7 @@ jobs:
           cmake -S consumer -B consumer/build -DCMAKE_BUILD_TYPE=Release
           cmake --build consumer/build --parallel
           ./consumer/build/consumer_main
-      - name: Check C ABI and repository rules
+      - name: Check C ABI lock and repository rules
         run: |
           python3 psynet-ui/tools/check_repository.py
-          python3 psynet-ui/tools/check_c_abi.py --self-test
+          python3 psynet-ui/tools/check_c_abi.py
