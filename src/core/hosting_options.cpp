@@ -175,7 +175,7 @@ HostingOptionsLoadResult parse_hosting_options_json(const std::string& json) {
     result.options.schema_version = kHostingOptionsSchemaVersion;
 
     bool ok = true;
-    static constexpr const char* kTopKeys[] = {"schemaVersion", "groups", "modes", "worlds", "rules"};
+    static constexpr const char* kTopKeys[] = {"schemaVersion", "sessionFields", "groups", "modes", "worlds", "rules"};
     detail::warn_unknown_object_keys(root, kTopKeys, sizeof(kTopKeys) / sizeof(kTopKeys[0]), "", result.diagnostics);
 
     // groups (optional)

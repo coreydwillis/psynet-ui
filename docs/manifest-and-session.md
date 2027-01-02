@@ -30,7 +30,7 @@ Validation rules:
 
 ## Shared Hosting Options (`hosting-options.schema.json`)
 
-Schema: [`schemas/hosting-options.schema.json`](../schemas/hosting-options.schema.json) (pinned verbatim from `coreydwillis/Psylaunch` at commit `fcc7f62`)
+Schema: [`schemas/hosting-options.schema.json`](../schemas/hosting-options.schema.json) (pinned verbatim from `coreydwillis/Psylaunch` at `v0.1.0`, commit `49f0c87`)
 Pin record: [`schemas/psylaunch-pin.json`](../schemas/psylaunch-pin.json)
 Pinned examples: [`demo-game.hosting-options.json`](../examples/hosting/demo-game.hosting-options.json), [`stress-strings.hosting-options.json`](../examples/hosting/stress-strings.hosting-options.json)
 API: [`include/psynet_ui/hosting_options.h`](../include/psynet_ui/hosting_options.h)
