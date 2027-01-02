@@ -12,7 +12,15 @@ Keep old C ABI calls working for at least one minor version once major version `
 
 ## Release Workflow
 
-Pushing a tag matching `v*` (for example `v0.1.0`) triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml):
+You can cut a release either by pushing a tag matching `v*` (for example `v0.1.0`) or by running [`.github/workflows/release.yml`](../.github/workflows/release.yml) via `workflow_dispatch`:
+
+```sh
+gh workflow run release.yml --ref main -f create_release=true
+# Or pass an explicit version matching include/psynet_ui/version.h:
+gh workflow run release.yml --ref main -f version=0.1.0 -f create_release=true
+```
+
+When `create_release=true` (or on a `v*` tag push), the workflow:
 
 1. Verifies repository rules, string catalog, Psylaunch schema pin, and C ABI lock.
 2. Builds and runs the full test suite (including `test_backend_parity` and `test_perf_and_budget`) on:
