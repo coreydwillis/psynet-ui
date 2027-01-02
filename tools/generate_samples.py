@@ -123,6 +123,29 @@ def build_diff_image(width: int, height: int, expected: bytes, actual: bytes):
     return bytes(diff), changed, first
 
 
+def build_size_mismatch_diff(ew: int, eh: int, expected: bytes, aw: int, ah: int, actual: bytes):
+    dw = max(ew, aw)
+    dh = max(eh, ah)
+    diff = bytearray(dw * dh * 3)
+    for y in range(dh):
+        for x in range(dw):
+            di = (y * dw + x) * 3
+            in_e = x < ew and y < eh
+            in_a = x < aw and y < ah
+            if in_e and in_a:
+                ei = (y * ew + x) * 3
+                ai = (y * aw + x) * 3
+                er, eg, eb = expected[ei], expected[ei + 1], expected[ei + 2]
+                ar, ag, ab = actual[ai], actual[ai + 1], actual[ai + 2]
+                if (er, eg, eb) != (ar, ag, ab):
+                    diff[di], diff[di + 1], diff[di + 2] = 255, 0, 255
+                else:
+                    diff[di], diff[di + 1], diff[di + 2] = er // 3, eg // 3, eb // 3
+            else:
+                diff[di], diff[di + 1], diff[di + 2] = 255, 0, 255
+    return dw, dh, bytes(diff)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, help="Path to psynet_ui_render_samples executable")
@@ -161,6 +184,10 @@ def main() -> int:
                     stale += 1
                     if (w, h) != (ew, eh):
                         msg = f"STALE: {name} size mismatch expected={ew}x{eh} actual={w}x{h}"
+                        if diff_dir:
+                            diff_dir.mkdir(parents=True, exist_ok=True)
+                            dw, dh, diff_rgb = build_size_mismatch_diff(ew, eh, ergb, w, h, rgb)
+                            (diff_dir / f"{name}-diff.png").write_bytes(encode_png(dw, dh, diff_rgb))
                     else:
                         diff_rgb, changed, first = build_diff_image(w, h, ergb, rgb)
                         msg = (

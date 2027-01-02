@@ -35,7 +35,7 @@ jobs:
           set(PSYNET_UI_WERROR ON CACHE BOOL "" FORCE)
           add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../psynet-ui psynet_ui_build)
           add_executable(consumer_main main.cpp)
-          target_link_libraries(consumer_main PRIVATE psynet_ui::core psynet_ui::c)
+          target_link_libraries(consumer_main PRIVATE psynet_ui::core psynet_ui::c_static)
           EOF
           cat <<'EOF' > consumer/main.cpp
           #include "psynet_ui/c_api.h"
@@ -44,9 +44,9 @@ jobs:
           #include <cstdio>
           int main() {
               const psynet_ui::Theme t = psynet_ui::default_theme();
-              std::printf("version=%s abi=%s tokens=%zu\n",
+              std::printf("version=%s abi=%u tokens=%zu\n",
                           psynet_ui::version(),
-                          psynet_ui_version(),
+                          psynet_ui_abi_version(),
                           t.colors.size());
               return 0;
           }

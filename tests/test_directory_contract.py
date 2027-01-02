@@ -150,12 +150,14 @@ class DirectoryContractTest(unittest.TestCase):
                 pass
             peer.close()
 
-    def test_showcase_session_roundtrip(self) -> None:
+    def test_showcase_session_file_and_status(self) -> None:
+        """Verify live directory lookup plus offline showcase session/status file handling."""
         showcase_bin = os.environ.get("PSYNET_SHOWCASE_BIN", "")
         if not showcase_bin or not os.path.isfile(showcase_bin):
             raise unittest.SkipTest("PSYNET_SHOWCASE_BIN not set")
 
-        # Confirm the live room is discoverable before launching the showcase.
+        # Live server discovery is exercised by psynet_directory_probe; psynet_ui_showcase
+        # is intentionally offline and reports disconnected after validating the session file.
         lookup = self.run_probe("lookup", self.server_arg, self.game_id, "TEST01")
         self.assertEqual(lookup.returncode, 0, lookup.stderr + lookup.stdout)
         self.assertIn("ok=1 found=1", lookup.stdout)
