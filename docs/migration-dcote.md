@@ -9,7 +9,7 @@ Integration plan for adopting `psynet-ui` across Windows (`CoCHD.asi`) and `DCot
 | Overlay data (`mp_overlay.h`) | `OverlayHostSnapshot` + `HudController` | Maps `hud[0..2]`, structured `feed[i]` (`kind = 0..3`), `roster[0..7]`, and 8-action single-tab menu (see [architecture.md](architecture.md)) |
 | Slash commands (`mp_commands.h`) | `ChatController` command registry | Game registers handlers; core enforces byte limits, secret masking, and anti-spoofing |
 | Windows rendering (`CoCHD.asi`) | `psynet_ui::d3d9` via prebuilt `psynet-ui-vX.Y.Z-windows-x86.zip` | PowerShell `cl.exe` build links prebuilt libs and `include/psynet_ui/c_api.h` ([releases.md](releases.md)) |
-| Linux rendering (`DCotE-Recomp`) | `psynet_ui::d3d9` or `TriangleHandoff` | Replaces DejaVu Sans Bold single-line draw |
+| Linux rendering (`DCotE-Recomp`) | `psynet_ui::gl21` or `TriangleHandoff` | Replaces DejaVu Sans Bold single-line draw |
 | macOS rendering (`DCotE-Recomp`) | `TriangleHandoff` (Metal example) | Replaces system text label overlay |
 | Modes and rules | `hosting-options.json` | Shared verbatim with Psylaunch |
 | Session/status files | `psynet-session.json` / `psynet-status.json` | Keep `multiplayer-session.txt` and `multiplayer-status.txt` until launcher migrates |

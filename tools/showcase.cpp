@@ -208,7 +208,7 @@ int main(int argc, char** argv) {
         }
         out_status.game_id = loaded.session.game_id;
         out_status.room_code = loaded.session.room_code;
-        out_status.state = psynet_ui::ConnectionState::Connected;
+        out_status.state = psynet_ui::ConnectionState::Disconnected;
     }
 
     psynet_ui::FontAtlas atlas;

@@ -10,6 +10,7 @@ Inventory of every file in `brain-tumbler/src/ui/` and where it moves during the
 | `hud_layout.h` | `include/psynet_ui/hud_layout.h` | Moved |
 | `mode_hud_types.h` | `include/psynet_ui/mode_hud_types.h` | Moved |
 | `pad_input.h` | `include/psynet_ui/pad_input.h` | Moved |
+| `overlay_mouse.h` | `include/psynet_ui/overlay_mouse.h` | Moved |
 | `screen_keyboard.h` | `include/psynet_ui/screen_keyboard.h` | Moved |
 | `clipboard.h` / `clipboard.cpp` | `include/psynet_ui/clipboard.h` | Optional `psynet_ui::clipboard` library |
 | `triangle_recorder.h` | `include/psynet_ui/triangle_recorder.h` + `triangle_handoff.h` | Prefer `TriangleHandoff` for textured Metal/Vulkan output |
