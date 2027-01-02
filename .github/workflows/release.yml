@@ -59,7 +59,7 @@ jobs:
           raw_ver = os.environ.get("INPUT_VERSION", "").strip()
           create_flag = os.environ.get("INPUT_CREATE", "false").lower() == "true"
 
-          if ref.startswith("refs/tags/v"):
+          if event == "push" and ref.startswith("refs/tags/v"):
               tag = ref_name
               should_publish = True
           elif event == "workflow_dispatch":
@@ -72,7 +72,10 @@ jobs:
               tag = f"v{header_ver}"
               should_publish = False
 
-          m = re.fullmatch(r"v(\d+\.\d+\.\d+)(?:[.-][0-9A-Za-z.-]+)?", tag)
+          m = re.fullmatch(
+              r"v(\d+\.\d+\.\d+)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?",
+              tag,
+          )
           if not m:
               raise SystemExit(f"Invalid release tag format: {tag!r}")
           if should_publish and m.group(1) != header_ver:
@@ -187,7 +190,13 @@ jobs:
           TAG: ${{ needs.checks.outputs.tag }}
         run: |
           if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
-            echo "Tag ${TAG} already exists on origin."
+            git fetch --no-tags origin "refs/tags/${TAG}:refs/tags/${TAG}"
+            TAG_SHA="$(git rev-list -n 1 "refs/tags/${TAG}")"
+            if [ "${TAG_SHA}" != "${GITHUB_SHA}" ]; then
+              echo "Tag ${TAG} already points to ${TAG_SHA}, not ${GITHUB_SHA}." >&2
+              exit 1
+            fi
+            echo "Tag ${TAG} already exists and matches ${GITHUB_SHA}."
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
