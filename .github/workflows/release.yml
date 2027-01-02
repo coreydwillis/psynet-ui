@@ -73,14 +73,17 @@ jobs:
               should_publish = False
 
           m = re.fullmatch(
-              r"v(\d+\.\d+\.\d+)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?",
+              r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+              r"(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?"
+              r"(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?",
               tag,
           )
           if not m:
               raise SystemExit(f"Invalid release tag format: {tag!r}")
-          if should_publish and m.group(1) != header_ver:
+          base_ver = f"{m.group(1)}.{m.group(2)}.{m.group(3)}"
+          if should_publish and base_ver != header_ver:
               raise SystemExit(
-                  f"Tag base version {m.group(1)} does not match include/psynet_ui/version.h ({header_ver})"
+                  f"Tag base version {base_ver} does not match include/psynet_ui/version.h ({header_ver})"
               )
 
           print(f"Resolved tag={tag} should_publish={str(should_publish).lower()}")
