@@ -33,6 +33,8 @@ struct ShowcaseOptions {
     int height = 720;
     int scale_percent = 100;
     bool simulate_stress = false;
+    bool invalid_arg = false;
+    std::string arg_error;
 };
 
 ShowcaseOptions parse_args(int argc, char** argv) {
@@ -44,8 +46,19 @@ ShowcaseOptions parse_args(int argc, char** argv) {
         };
         if (arg == "--scene") opt.scene = next();
         else if (arg == "--theme") opt.theme_path = next();
-        else if (arg == "--session") opt.session_path = next();
-        else if (arg == "--write-status") opt.status_out_path = next();
+        else if (arg == "--session") {
+            opt.session_path = next();
+            if (opt.session_path.empty()) {
+                opt.invalid_arg = true;
+                opt.arg_error = "--session requires a path";
+            }
+        } else if (arg == "--write-status") {
+            opt.status_out_path = next();
+            if (opt.status_out_path.empty()) {
+                opt.invalid_arg = true;
+                opt.arg_error = "--write-status requires a path";
+            }
+        }
         else if (arg == "--lang") opt.lang = next();
         else if (arg == "--device") opt.device = next();
         else if (arg == "--width") opt.width = std::max(320, std::atoi(next().c_str()));
@@ -175,6 +188,10 @@ bool run_scene(const std::string& name, const psynet_ui::DrawList& list, const p
 
 int main(int argc, char** argv) {
     const ShowcaseOptions opt = parse_args(argc, argv);
+    if (opt.invalid_arg) {
+        std::cerr << opt.arg_error << "\n";
+        return 1;
+    }
 
     psynet_ui::Theme theme = psynet_ui::default_theme();
     if (!opt.theme_path.empty() && std::filesystem::exists(opt.theme_path)) {
