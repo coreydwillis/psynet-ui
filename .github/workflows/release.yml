@@ -5,6 +5,17 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 0.1.0 or v0.1.0). Leave empty to read include/psynet_ui/version.h."
+        required: false
+        type: string
+        default: ""
+      create_release:
+        description: "Create/push the git tag and publish a GitHub Release"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -13,11 +24,67 @@ jobs:
   checks:
     name: Repository and parity checks
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      should_publish: ${{ steps.meta.outputs.should_publish }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Determine release version
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_CREATE: ${{ inputs.create_release }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+        run: |
+          python3 - <<'PY'
+          import os, re, pathlib
+
+          header = pathlib.Path("include/psynet_ui/version.h").read_text(encoding="utf-8")
+          parts = {}
+          for key in ("MAJOR", "MINOR", "PATCH"):
+              m = re.search(rf"^#define\s+PSYNET_UI_VERSION_{key}\s+(\d+)\s*$", header, re.M)
+              if not m:
+                  raise SystemExit(f"Missing PSYNET_UI_VERSION_{key} in include/psynet_ui/version.h")
+              parts[key] = m.group(1)
+          header_ver = f"{parts['MAJOR']}.{parts['MINOR']}.{parts['PATCH']}"
+
+          event = os.environ.get("EVENT_NAME", "")
+          ref = os.environ.get("REF", "")
+          ref_name = os.environ.get("REF_NAME", "")
+          raw_ver = os.environ.get("INPUT_VERSION", "").strip()
+          create_flag = os.environ.get("INPUT_CREATE", "false").lower() == "true"
+
+          if ref.startswith("refs/tags/v"):
+              tag = ref_name
+              should_publish = True
+          elif event == "workflow_dispatch":
+              if raw_ver:
+                  tag = raw_ver if raw_ver.startswith("v") else f"v{raw_ver}"
+              else:
+                  tag = f"v{header_ver}"
+              should_publish = create_flag
+          else:
+              tag = f"v{header_ver}"
+              should_publish = False
+
+          m = re.fullmatch(r"v(\d+\.\d+\.\d+)(?:[.-][0-9A-Za-z.-]+)?", tag)
+          if not m:
+              raise SystemExit(f"Invalid release tag format: {tag!r}")
+          if should_publish and m.group(1) != header_ver:
+              raise SystemExit(
+                  f"Tag base version {m.group(1)} does not match include/psynet_ui/version.h ({header_ver})"
+              )
+
+          print(f"Resolved tag={tag} should_publish={str(should_publish).lower()}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"tag={tag}\n")
+              out.write(f"should_publish={str(should_publish).lower()}\n")
+          PY
       - name: Run repository, schema, and string checks
         run: |
           python3 tools/check_repository.py
@@ -81,8 +148,9 @@ jobs:
 
       - name: Stage archive
         shell: bash
+        env:
+          VER: ${{ needs.checks.outputs.tag }}
         run: |
-          VER="${GITHUB_REF_NAME:-dev}"
           PKG="psynet-ui-${VER}-${{ matrix.label }}"
           mkdir -p "dist/${PKG}/lib"
           cp -r include themes strings "dist/${PKG}/"
@@ -105,14 +173,27 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    if: needs.checks.outputs.should_publish == 'true'
+    needs: [checks, build]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
+      - name: Ensure git tag exists
+        env:
+          TAG: ${{ needs.checks.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Tag ${TAG} already exists on origin."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "${TAG}" "${GITHUB_SHA}" -m "psynet-ui ${TAG}"
+            git push origin "refs/tags/${TAG}"
+          fi
       - name: Generate SHA256SUMS.txt
         run: |
           cd artifacts
@@ -121,7 +202,9 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.checks.outputs.tag }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" artifacts/*.tar.gz artifacts/*.zip artifacts/SHA256SUMS.txt \
-            --title "psynet-ui ${GITHUB_REF_NAME}" \
+          gh release create "${TAG}" artifacts/*.tar.gz artifacts/*.zip artifacts/SHA256SUMS.txt \
+            --target "${GITHUB_SHA}" \
+            --title "psynet-ui ${TAG}" \
             --notes "See CHANGELOG.md and docs/releases.md for compatibility and pinning instructions."
