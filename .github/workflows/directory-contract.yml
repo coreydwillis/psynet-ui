@@ -33,12 +33,13 @@ jobs:
         run: |
           cmake -S psynet-server -B psynet-server/build -DCMAKE_BUILD_TYPE=Release -DPSYNET_BUILD_TESTS=OFF
           cmake --build psynet-server/build --target psynet_server --parallel
-      - name: Build psynet_directory_probe
+      - name: Build psynet_directory_probe and psynet_ui_showcase
         run: |
           cmake -S psynet-ui -B psynet-ui/build -DCMAKE_BUILD_TYPE=Release -DPSYNET_UI_WERROR=ON -DPSYNET_UI_BUILD_TESTS=OFF -DPSYNET_UI_BUILD_DIRECTORY=ON -DPSYNET_UI_BUILD_TOOLS=ON
-          cmake --build psynet-ui/build --target psynet_directory_probe --parallel
+          cmake --build psynet-ui/build --target psynet_directory_probe psynet_ui_showcase --parallel
       - name: Run directory contract tests
         env:
           PSYNET_SERVER_BIN: ${{ github.workspace }}/psynet-server/build/psynet_server
           PSYNET_DIR_PROBE_BIN: ${{ github.workspace }}/psynet-ui/build/psynet_directory_probe
+          PSYNET_SHOWCASE_BIN: ${{ github.workspace }}/psynet-ui/build/psynet_ui_showcase
         run: python3 psynet-ui/tests/test_directory_contract.py -v
