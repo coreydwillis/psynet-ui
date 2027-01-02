@@ -915,7 +915,7 @@ void HostProfilePanelsController::dispatch_host_start(const OverlayHostSnapshot&
 
     const HostingMode* hm = find_mode(mode_id_);
     const std::string eff_world =
-        (hm == nullptr || hm->picks_world) ? world_id_ : std::string();
+        (hm == nullptr || is_world_visible(*hm, rule_values_)) ? world_id_ : std::string();
     const std::string eff_name = room_name_.empty() ? std::string() : sanitize_single_line(room_name_, kMaxRoomNameBytes);
 
     last_host_request_ = HostRoomRequest{};
@@ -1128,7 +1128,7 @@ std::vector<MenuRow> HostProfilePanelsController::build_host_quick_rows(const Ov
         rows.push_back(std::move(r));
     }
     const HostingMode* hm = find_mode(mode_id_);
-    const bool show_world = (hm == nullptr || hm->picks_world) &&
+    const bool show_world = (hm == nullptr || is_world_visible(*hm, rule_values_)) &&
                             (!config_.hosting_options.worlds.empty() || !snapshot.catalog.worlds.empty());
     if (show_world) {
         MenuRow r;
@@ -1198,7 +1198,7 @@ std::vector<MenuRow> HostProfilePanelsController::build_host_advanced_rows(const
         rows.push_back(std::move(r));
     }
     const HostingMode* hm = find_mode(mode_id_);
-    const bool show_world = (hm == nullptr || hm->picks_world) &&
+    const bool show_world = (hm == nullptr || is_world_visible(*hm, rule_values_)) &&
                             (!config_.hosting_options.worlds.empty() || !snapshot.catalog.worlds.empty());
     if (show_world) {
         MenuRow r;
