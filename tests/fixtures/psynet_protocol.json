@@ -33,6 +33,23 @@
         "version": 2,
         "ping_ms": 19
       }
+    },
+    {
+      "packet": "PSYRELAY1|LOBBY|GAMMA3|198.51.100.30|27779|1|2|coop|10_AIR_FILLED_TUNNELS|Sasha|0|US-West|2",
+      "expected": {
+        "code": "GAMMA3",
+        "host_ip": "198.51.100.30",
+        "port": 27779,
+        "players": 1,
+        "max_players": 2,
+        "mode": "coop",
+        "level": "10_AIR_FILLED_TUNNELS",
+        "host_name": "Sasha",
+        "has_password": false,
+        "server_name": "US-West",
+        "version": 2,
+        "ping_ms": null
+      }
     }
   ],
   "invalid_packets": [
@@ -68,6 +85,21 @@
       "packet": "PSYRELAY1|RATE_LIMIT",
       "kind": "RATE_LIMIT",
       "error_key": "ui.psynet.rate_limit"
+    },
+    {
+      "packet": "PSYRELAY1|ROOM_CLOSED",
+      "kind": "ROOM_CLOSED",
+      "error_key": "ui.psynet.room_closed"
+    },
+    {
+      "packet": "PSYRELAY1|INVALID_ROOM",
+      "kind": "INVALID_ROOM",
+      "error_key": "ui.psynet.invalid_room"
+    },
+    {
+      "packet": "PSYRELAY1|BLOCKED_NAME",
+      "kind": "BLOCKED_NAME",
+      "error_key": "ui.psynet.blocked_name"
     }
   ],
   "valid_invites": [
@@ -106,6 +138,15 @@
       "fingerprint": null,
       "scheme": "braintumbler",
       "server": "127.0.0.1:27779"
+    },
+    {
+      "raw": "ABCD12@relay.example.com:27779#SHA256:abcd",
+      "code": "ABCD12",
+      "host": "relay.example.com",
+      "port": 27779,
+      "fingerprint": "SHA256:abcd",
+      "scheme": null,
+      "server": "relay.example.com:27779"
     }
   ],
   "invalid_invites": [

@@ -59,7 +59,10 @@ void test_protocol_fixture() {
             CHECK(parsed.lobby.has_password == exp->find("has_password")->boolean);
             CHECK(parsed.lobby.server_name == exp->find("server_name")->text);
             CHECK(parsed.lobby.version == static_cast<std::uint32_t>(exp->find("version")->number));
-            CHECK(parsed.lobby.ping_ms == static_cast<int>(exp->find("ping_ms")->number));
+            const auto* pm = exp->find("ping_ms");
+            const int expected_ping =
+                (pm && pm->kind == psynet_ui::detail::JsonValue::Kind::Number) ? static_cast<int>(pm->number) : -1;
+            CHECK(parsed.lobby.ping_ms == expected_ping);
 
             const psynet_ui::RoomEntry re = to_room_entry(parsed.lobby, "relay.example.org:27779", 2u);
             CHECK(re.code == parsed.lobby.code);

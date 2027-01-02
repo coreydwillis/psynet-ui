@@ -161,7 +161,7 @@ bool parse_lobby_fields(const std::vector<std::string_view>& parts, ParsedLobby&
     std::string host_name;
     std::string server_name;
     if (!sanitize_utf8_exact(parts[7], 24u, mode)) return false;
-    if (!sanitize_utf8_exact(parts[8], 16u, level)) return false;
+    if (!sanitize_utf8_exact(parts[8], 32u, level)) return false;
     if (!sanitize_utf8_exact(parts[9], 32u, host_name)) return false;
     if (!sanitize_utf8_exact(parts[11], 48u, server_name)) return false;
     if ((!mode.empty() && !is_valid_room_code(mode)) || (!level.empty() && !is_valid_room_code(level))) {
@@ -218,7 +218,7 @@ bool parse_room_fields(const std::vector<std::string_view>& parts, ParsedRoom& o
     std::string host_name;
     std::string server_name;
     if (!sanitize_utf8_exact(parts[8], 24u, mode)) return false;
-    if (!sanitize_utf8_exact(parts[9], 16u, level)) return false;
+    if (!sanitize_utf8_exact(parts[9], 32u, level)) return false;
     if (!sanitize_utf8_exact(parts[10], 32u, host_name)) return false;
     if (!sanitize_utf8_exact(parts[11], 48u, server_name)) return false;
     if ((!mode.empty() && !is_valid_room_code(mode)) || (!level.empty() && !is_valid_room_code(level))) {
@@ -535,10 +535,10 @@ ParsedPacket parse_server_packet(std::string_view packet) {
         res.error_kind = DirectoryErrorKind::RateLimit;
         return res;
     }
-    if (cmd == "ROOM_CLOSED" && parts.size() >= 3u) {
+    if (cmd == "ROOM_CLOSED") {
         res.kind = PacketKind::RoomClosed;
         res.error_kind = DirectoryErrorKind::RoomClosed;
-        res.code = sanitize_protocol_text(parts[2], 32u);
+        if (parts.size() >= 3u) res.code = sanitize_protocol_text(parts[2], 32u);
         return res;
     }
     if (cmd == "TAKEN" && parts.size() >= 3u) {
