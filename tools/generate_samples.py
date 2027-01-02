@@ -100,16 +100,43 @@ def decode_png_rgb(path: Path):
     return width, height, bytes(rgb)
 
 
+def build_diff_image(width: int, height: int, expected: bytes, actual: bytes):
+    diff = bytearray(len(expected))
+    changed = 0
+    first = None
+    for i in range(0, len(expected), 3):
+        er, eg, eb = expected[i], expected[i + 1], expected[i + 2]
+        ar, ag, ab = actual[i], actual[i + 1], actual[i + 2]
+        if (er, eg, eb) != (ar, ag, ab):
+            changed += 1
+            if first is None:
+                px = i // 3
+                first = (px % width, px // width, (er, eg, eb), (ar, ag, ab))
+            diff[i] = 255
+            diff[i + 1] = 0
+            diff[i + 2] = 255
+        else:
+            # Dim unchanged pixels so differences stand out clearly.
+            diff[i] = er // 3
+            diff[i + 1] = eg // 3
+            diff[i + 2] = eb // 3
+    return bytes(diff), changed, first
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, help="Path to psynet_ui_render_samples executable")
     parser.add_argument("--check", action="store_true", help="Verify docs/images/ matches freshly rendered output")
+    parser.add_argument("--diff-dir", help="Directory to write expected/actual/diff PNGs and summary on mismatch")
     args = parser.parse_args()
 
     binary = Path(args.binary).resolve()
     if not binary.is_file():
         print(f"Missing renderer binary: {binary}", file=sys.stderr)
         return 1
+
+    diff_dir = Path(args.diff_dir) if args.diff_dir else None
+    summary_lines = []
 
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([str(binary), str(ROOT), tmp], check=True)
@@ -121,18 +148,42 @@ def main() -> int:
             out_path = OUT_DIR / f"{name}.png"
             if args.check:
                 if not out_path.is_file():
-                    print(f"MISSING: {out_path}")
+                    msg = f"MISSING: {out_path}"
+                    print(msg)
+                    summary_lines.append(msg)
+                    if diff_dir:
+                        diff_dir.mkdir(parents=True, exist_ok=True)
+                        (diff_dir / f"{name}-actual.png").write_bytes(encode_png(w, h, rgb))
                     stale += 1
                     continue
                 ew, eh, ergb = decode_png_rgb(out_path)
                 if (w, h, rgb) != (ew, eh, ergb):
-                    print(f"STALE: {out_path} differs from fresh render")
                     stale += 1
+                    if (w, h) != (ew, eh):
+                        msg = f"STALE: {name} size mismatch expected={ew}x{eh} actual={w}x{h}"
+                    else:
+                        diff_rgb, changed, first = build_diff_image(w, h, ergb, rgb)
+                        msg = (
+                            f"STALE: {name} changed_pixels={changed} "
+                            f"first=({first[0]},{first[1]}) expected={first[2]} actual={first[3]}"
+                        )
+                        if diff_dir:
+                            diff_dir.mkdir(parents=True, exist_ok=True)
+                            (diff_dir / f"{name}-diff.png").write_bytes(encode_png(w, h, diff_rgb))
+                    print(msg)
+                    summary_lines.append(msg)
+                    if diff_dir:
+                        diff_dir.mkdir(parents=True, exist_ok=True)
+                        (diff_dir / f"{name}-expected.png").write_bytes(out_path.read_bytes())
+                        (diff_dir / f"{name}-actual.png").write_bytes(encode_png(w, h, rgb))
             else:
                 out_path.write_bytes(encode_png(w, h, rgb))
                 print(f"wrote {out_path.relative_to(ROOT)} ({out_path.stat().st_size} bytes)")
         if args.check:
             if stale:
+                if diff_dir:
+                    diff_dir.mkdir(parents=True, exist_ok=True)
+                    (diff_dir / "summary.txt").write_text("\n".join(summary_lines) + "\n", encoding="utf-8")
                 print(f"{stale} sample image(s) out of date", file=sys.stderr)
                 return 1
             print(f"All {len(SAMPLES)} sample images are up to date")

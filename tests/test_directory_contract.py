@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Contract test suite running psynet_directory_probe against a real psynet_server binary."""
+import json
 import os
 import re
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -147,6 +149,53 @@ class DirectoryContractTest(unittest.TestCase):
             except OSError:
                 pass
             peer.close()
+
+    def test_showcase_session_roundtrip(self) -> None:
+        showcase_bin = os.environ.get("PSYNET_SHOWCASE_BIN", "")
+        if not showcase_bin or not os.path.isfile(showcase_bin):
+            raise unittest.SkipTest("PSYNET_SHOWCASE_BIN not set")
+
+        # Confirm the live room is discoverable before launching the showcase.
+        lookup = self.run_probe("lookup", self.server_arg, self.game_id, "TEST01")
+        self.assertEqual(lookup.returncode, 0, lookup.stderr + lookup.stdout)
+        self.assertIn("ok=1 found=1", lookup.stdout)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            session_path = os.path.join(tmp, "psynet-session.json")
+            status_path = os.path.join(tmp, "psynet-status.json")
+            session = {
+                "schemaVersion": 1,
+                "game_id": self.game_id,
+                "protocol_version": 1,
+                "action": "join",
+                "room_code": "TEST01",
+                "created_at_unix": int(time.time()),
+                "ttl_seconds": 60,
+            }
+            with open(session_path, "w", encoding="utf-8") as fh:
+                json.dump(session, fh)
+
+            res = subprocess.run(
+                [
+                    showcase_bin,
+                    "--session",
+                    session_path,
+                    "--write-status",
+                    status_path,
+                    "--simulate-stress",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            self.assertIn("showcase=ok", res.stdout)
+            self.assertIn("status_written=", res.stdout)
+            with open(status_path, "r", encoding="utf-8") as fh:
+                status = json.load(fh)
+            self.assertEqual(status.get("game_id"), self.game_id)
+            self.assertEqual(status.get("room_code"), "TEST01")
+            self.assertEqual(status.get("state"), "disconnected")
 
 
 if __name__ == "__main__":

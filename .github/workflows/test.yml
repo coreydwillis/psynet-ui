@@ -59,7 +59,14 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
       - name: Verify sample images
         if: runner.os == 'Linux' && matrix.bits == 64
-        run: python3 tools/generate_samples.py --binary build/psynet_ui_render_samples --check
+        run: python3 tools/generate_samples.py --binary build/psynet_ui_render_samples --check --diff-dir build/sample-diffs
+      - name: Upload sample image diffs
+        if: failure() && runner.os == 'Linux' && matrix.bits == 64
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-image-diffs
+          path: build/sample-diffs
+          if-no-files-found: ignore
 
   sanitize:
     name: Linux ASan + UBSan

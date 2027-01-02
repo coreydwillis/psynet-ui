@@ -1,0 +1,60 @@
+name: Downstream Integration Check
+
+on:
+  schedule:
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  consumer-check:
+    name: Consumer FetchContent & C ABI check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: psynet-ui
+          persist-credentials: false
+      - name: Build minimal CMake consumer against main
+        run: |
+          mkdir -p consumer
+          cat <<'EOF' > consumer/CMakeLists.txt
+          cmake_minimum_required(VERSION 3.16)
+          project(psynet_ui_consumer LANGUAGES C CXX)
+          set(CMAKE_CXX_STANDARD 17)
+          set(CMAKE_CXX_STANDARD_REQUIRED ON)
+          set(PSYNET_UI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+          set(PSYNET_UI_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+          set(PSYNET_UI_WERROR ON CACHE BOOL "" FORCE)
+          add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../psynet-ui psynet_ui_build)
+          add_executable(consumer_main main.cpp)
+          target_link_libraries(consumer_main PRIVATE psynet_ui::core psynet_ui::c)
+          EOF
+          cat <<'EOF' > consumer/main.cpp
+          #include "psynet_ui/c_api.h"
+          #include "psynet_ui/theme.h"
+          #include "psynet_ui/version.h"
+          #include <cstdio>
+          int main() {
+              const psynet_ui::Theme t = psynet_ui::default_theme();
+              std::printf("version=%s abi=%s tokens=%zu\n",
+                          psynet_ui::version(),
+                          psynet_ui_version(),
+                          t.colors.size());
+              return 0;
+          }
+          EOF
+          cmake -S consumer -B consumer/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build consumer/build --parallel
+          ./consumer/build/consumer_main
+      - name: Check C ABI and repository rules
+        run: |
+          python3 psynet-ui/tools/check_repository.py
+          python3 psynet-ui/tools/check_c_abi.py --self-test
